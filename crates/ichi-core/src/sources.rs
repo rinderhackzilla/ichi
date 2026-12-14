@@ -1,9 +1,12 @@
 //! Source management (ADR-0016): which platforms the user added, local detection on/off, the launcher path.
 //! Detection only suggests and never writes configuration (A2). Nothing here deletes listings, installations,
 //! sessions or files; an inactive source is only not scanned, shown, indexed or launched (A8).
+use crate::adapters::battlenet::{self, BattlenetAdapter};
+use crate::adapters::ea::{self, EaAdapter};
 use crate::adapters::epic::{self, EpicAdapter};
 use crate::adapters::gog::{self, GogAdapter};
 use crate::adapters::steam::{self, SteamAdapter};
+use crate::adapters::ubisoft::{self, UbisoftAdapter};
 use crate::domain::{Availability, CoreErrorCode, Platform, PlatformAdapter};
 use crate::library::{self, ScanWorker};
 use crate::store::repo::{self, AdapterStatusRow};
@@ -14,7 +17,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Platforms with an adapter in this build, in E3 order. Manual games (`local`) are no source and always active.
-pub const SUPPORTED: &[Platform] = &[Platform::Steam, Platform::Epic, Platform::Gog];
+pub const SUPPORTED: &[Platform] = &[
+    Platform::Steam,
+    Platform::Epic,
+    Platform::Gog,
+    Platform::Ubisoft,
+    Platform::Ea,
+    Platform::Battlenet,
+];
 
 pub fn require_supported(platform: Platform) -> Result<(), CoreErrorCode> {
     if SUPPORTED.contains(&platform) {
@@ -62,6 +72,9 @@ pub fn detect_at(platform: Platform, path: &Path) -> Result<PathBuf, CoreErrorCo
         Platform::Steam => steam::detect_at(path).ok_or(CoreErrorCode::SourcePathInvalid),
         Platform::Epic => epic::detect_at(path),
         Platform::Gog => gog::detect_at(path),
+        Platform::Ubisoft => ubisoft::detect_at(path),
+        Platform::Ea => ea::detect_at(path),
+        Platform::Battlenet => battlenet::detect_at(path),
         Platform::Local => Err(CoreErrorCode::AdapterUnavailable),
     }
 }
@@ -75,6 +88,9 @@ pub fn adapter(
         Platform::Steam => Some(Arc::new(SteamAdapter::with_root(root_override))),
         Platform::Epic => Some(Arc::new(EpicAdapter::with_root(root_override))),
         Platform::Gog => Some(Arc::new(GogAdapter::with_root(root_override))),
+        Platform::Ubisoft => Some(Arc::new(UbisoftAdapter::with_root(root_override))),
+        Platform::Ea => Some(Arc::new(EaAdapter::with_root(root_override))),
+        Platform::Battlenet => Some(Arc::new(BattlenetAdapter::with_root(root_override))),
         Platform::Local => None,
     }
 }

@@ -387,7 +387,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_platforms_report_adapter_unavailable() {
+    fn source_platforms_map_both_ways() {
         assert_eq!(
             Platform::try_from(SourcePlatform::Steam),
             Ok(Platform::Steam)
@@ -398,15 +398,14 @@ mod tests {
             SourcePlatform::try_from(Platform::Gog),
             Ok(SourcePlatform::Gog)
         );
-        for platform in [
-            SourcePlatform::Ubisoft,
-            SourcePlatform::Battlenet,
-            SourcePlatform::Ea,
+        // ADR-0018: Ubisoft, Battle.net and EA have local adapters now.
+        for (source, platform) in [
+            (SourcePlatform::Ubisoft, Platform::Ubisoft),
+            (SourcePlatform::Battlenet, Platform::Battlenet),
+            (SourcePlatform::Ea, Platform::Ea),
         ] {
-            assert_eq!(
-                Platform::try_from(platform),
-                Err(CoreErrorCode::AdapterUnavailable)
-            );
+            assert_eq!(Platform::try_from(source), Ok(platform));
+            assert_eq!(SourcePlatform::try_from(platform), Ok(source));
         }
     }
 }

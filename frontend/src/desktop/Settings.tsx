@@ -66,7 +66,7 @@ function General({ preferences: p, onChange }: SectionProps) {
   );
 }
 
-const platforms: GameDto['platform'][] = ['steam', 'epic', 'gog', 'local'];
+const platforms: GameDto['platform'][] = ['steam', 'epic', 'gog', 'ubisoft', 'ea', 'battlenet', 'local'];
 
 function Library({ preferences: p, onChange }: SectionProps) {
   const t = useTranslation();

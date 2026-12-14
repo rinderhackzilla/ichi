@@ -476,7 +476,7 @@ export type PickedPath = {
 	displayPath: string,
 };
 
-export type PlatformDto = "steam" | "epic" | "gog" | "local";
+export type PlatformDto = "steam" | "epic" | "gog" | "ubisoft" | "ea" | "battlenet" | "local";
 
 export type PlaytimeSourceDto = "platform" | "ichi";
 

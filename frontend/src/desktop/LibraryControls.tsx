@@ -4,7 +4,7 @@ import type { LibraryQuery } from '../shared/library/select';
 
 export function LibraryControls({ games, query, onChange }: { games: GameDto[]; query: LibraryQuery; onChange: (query: LibraryQuery) => void }) {
   const { sourceName, status, ui } = useI18n();
-  const platforms = (['steam', 'epic', 'gog', 'local'] as const).filter(platform => games.some(game => game.platform === platform));
+  const platforms = (['steam', 'epic', 'gog', 'ubisoft', 'ea', 'battlenet', 'local'] as const).filter(platform => games.some(game => game.platform === platform));
   return (
     <div className="library-filters">
       {platforms.length > 1 && (

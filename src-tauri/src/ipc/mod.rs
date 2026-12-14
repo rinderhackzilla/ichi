@@ -18,6 +18,9 @@ pub enum PlatformDto {
     Steam,
     Epic,
     Gog,
+    Ubisoft,
+    Ea,
+    Battlenet,
     Local,
 }
 
@@ -27,6 +30,9 @@ impl From<Platform> for PlatformDto {
             Platform::Steam => PlatformDto::Steam,
             Platform::Epic => PlatformDto::Epic,
             Platform::Gog => PlatformDto::Gog,
+            Platform::Ubisoft => PlatformDto::Ubisoft,
+            Platform::Ea => PlatformDto::Ea,
+            Platform::Battlenet => PlatformDto::Battlenet,
             Platform::Local => PlatformDto::Local,
         }
     }

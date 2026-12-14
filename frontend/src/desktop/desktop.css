@@ -614,6 +614,9 @@ main:not(:has(> .banner)) .detail-stage { padding-top: calc(var(--nav-height) + 
 .source-row[data-platform=steam] .name::before { background: var(--color-platform-steam); }
 .source-row[data-platform=epic] .name::before { background: var(--color-platform-epic); }
 .source-row[data-platform=gog] .name::before { background: var(--color-platform-gog); }
+.source-row[data-platform=ubisoft] .name::before { background: var(--color-platform-ubisoft); }
+.source-row[data-platform=ea] .name::before { background: var(--color-platform-ea); }
+.source-row[data-platform=battlenet] .name::before { background: var(--color-platform-battlenet); }
 .source-row .path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-text-secondary); font-size: 13px; }
 .source-row .sub { margin: 0; color: var(--color-text-secondary); font-size: 13px; overflow-wrap: anywhere; }
 .source-row .head .sub { flex: 1; }
