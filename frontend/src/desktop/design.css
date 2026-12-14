@@ -327,8 +327,9 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
 .deal-tiles { gap: 14px; margin: 0 0 40px; overflow: visible; }
 .deal-tile, .deal-tile:first-child, .deal-tile:last-child { margin: 0; clip-path: none; border-radius: var(--radius-xl); box-shadow: var(--shadow-cover); transition: transform 260ms var(--ease), box-shadow 260ms var(--ease); }
 .deal-tile:hover:not(:disabled), .deal-tile:focus-visible { transform: translateY(-3px) scale(1.015); box-shadow: var(--lift-shadow); }
-.deal-copy { inset: auto 20px 22px; }
-.deal-copy strong { text-transform: none; }
+.deal-copy { inset: auto 22px 22px; justify-items: start; gap: 8px; text-align: start; }
+.deal-copy strong { text-transform: none; font: 720 clamp(18px, 1.7vw, 24px)/1.1 var(--font-display); letter-spacing: -0.015em; }
+.deal-copy .tag { padding: 3px 10px; background: var(--color-accent); border: 0; color: var(--color-on-accent); font: 700 12px/1.4 var(--font-display); letter-spacing: 0; backdrop-filter: none; }
 .store-rail { margin: 0 0 32px; }
 .store-tabs { padding: 0; gap: 4px; }
 .store-tabs button { min-height: 34px; padding: 0 16px; border-radius: var(--radius-pill); font: 600 13px/1 var(--font); letter-spacing: 0; text-transform: none; }
@@ -351,10 +352,15 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
 .settings-categories button { min-height: 34px; padding: 0 16px; border-radius: var(--radius-pill); }
 .settings-categories button[aria-current] { box-shadow: none; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); }
 .settings-content > h2 { font-family: var(--font-display); }
-.settings-content > fieldset { gap: 0 28px; padding: 4px 20px; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); }
-.settings-row { border-bottom-color: var(--color-line-subtle); }
+.settings-content > fieldset { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 860px; padding: 4px 22px; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); box-shadow: var(--glass-highlight) 0 1px 0 inset; }
+/* One grouped list, label left and control right (tvOS settings). */
+.settings-row { flex-wrap: nowrap; min-height: 60px; border-bottom-color: var(--color-line-subtle); }
+.settings-row > span { flex: 1 1 auto; }
+.settings-row select { flex: 0 0 auto; width: min(280px, 45%); }
+.settings-content > fieldset > :last-child { border-bottom: 0; }
+.settings-content > h2 { max-width: 860px; }
 .settings-hint { display: block; margin-top: 2px; color: var(--color-text-tertiary); font-size: 12px; line-height: 16px; }
-.accent-picker { min-width: 0; margin: 0; border: 0; border-bottom: 1px solid var(--color-line-subtle); justify-content: flex-start; }
+.accent-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-width: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--color-line-subtle); justify-content: flex-end; }
 .accent-picker legend { float: left; flex: 1 1 200px; padding: 0; }
 .accent-swatch { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 12px; cursor: pointer; }
 .accent-swatch input { appearance: none; width: 28px; height: 28px; margin: 0; border-radius: 50%; background: var(--swatch-blue); box-shadow: 0 0 0 2px var(--color-bg-surface); cursor: pointer; }
@@ -363,7 +369,7 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
 .accent-swatch[data-swatch=pink] input { background: var(--swatch-pink); }
 .accent-swatch input:checked { box-shadow: 0 0 0 2px var(--color-bg-surface), 0 0 0 4px var(--color-focus); }
 .accent-swatch:has(input:checked) { color: var(--color-text-primary); }
-.settings-about { border-color: var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); }
+.settings-about { max-width: 860px; border-color: var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); }
 .source-row { border-color: var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); }
 .source-local, .source-account { border-radius: var(--radius-lg); }
 
@@ -470,3 +476,8 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
   .stats-ranking button { grid-template-columns: 24px 40px minmax(0, 1fr) 90px; }
   .stats-ranking .stats-bar { display: none; }
 }
+
+/* Short windows: the sidebar scrolls instead of squeezing, and the dock shows fewer friends. */
+.desktop-shell > nav > * { flex-shrink: 0; }
+@media (max-height: 860px) { .friends-dock li:nth-child(n+4) { display: none; } }
+@media (max-height: 700px) { .friends-dock li:nth-child(n+2) { display: none; } }

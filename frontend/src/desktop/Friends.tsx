@@ -110,9 +110,14 @@ export function FriendsPage({ friends, onOpenGame, onOpenAccounts }: {
       </div>
       {data && (
         <ul className="friend-sources" aria-label={t('Plattformen', 'Platforms')}>
-          {data.sources.map(source => (
+          {data.sources.filter(source => source.state !== 'unsupported').map(source => (
             <li key={source.platform} data-platform={source.platform} data-state={source.state}>{sourceText(source, sourceName[source.platform], t)}</li>
           ))}
+          {/* Platforms without a friends connector share one quiet note instead of a chip each. */}
+          {(() => {
+            const names = data.sources.filter(source => source.state === 'unsupported').map(source => sourceName[source.platform]);
+            return names.length > 0 && <li data-state="unsupported">{t(`Noch ohne Freundesliste: ${names.join(', ')}`, `No friends list yet: ${names.join(', ')}`)}</li>;
+          })()}
         </ul>
       )}
       {friends.failed && <div className="banner" role="alert"><span aria-hidden="true">⚠</span>{t('Die Freundesliste konnte nicht geladen werden.', 'The friends list could not be loaded.')}</div>}
