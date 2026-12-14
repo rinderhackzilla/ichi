@@ -684,6 +684,11 @@ export type SourceSuggestionDto = {
 	detectedRoot: string,
 };
 
+/**  Which page the desktop mode opens on (the fullscreen mode always opens on Home). */
+export type StartView = 
+/**  The desktop Start page (shelves and hero). */
+"home" | "library";
+
 export type StartupMode = "windowed" | "fullscreen";
 
 export type Status = Status_Serialize | Status_Deserialize;
@@ -786,6 +791,9 @@ export type StoreItemDto_Serialize = {
 
 export type TargetCheck = { state: "available" } | { state: "duplicate"; gameId: string } | { state: "platformOwned"; gameId: string } | { state: "reactivatable"; gameId: string; title: string; linked: boolean };
 
+/**  ADR-0017: text and control size, mainly for the fullscreen mode on a TV. */
+export type TextScale = "normal" | "large" | "larger";
+
 /**  ADR-0017: background of the whole app. */
 export type Theme = 
 /**  Neutral dark grey layers (tvOS-like), the default. */
@@ -817,6 +825,14 @@ export type UserPreferences = {
 	accent: Accent,
 	/**  Opaque surfaces instead of glass (also for slow GPUs). */
 	reduceTransparency: boolean,
+	/**  No animations, also when Windows does not ask for it. */
+	reduceMotion: boolean,
+	textScale: TextScale,
+	startView: StartView,
+	/**  ADR-0020: a short notice when a friend comes online or starts a game. */
+	friendAlerts: boolean,
+	/**  The Store page in the navigation (ADR-0017); off hides it everywhere. */
+	showStore: boolean,
 };
 
 export type WindowModeChanged = {

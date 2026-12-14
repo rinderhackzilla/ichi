@@ -87,6 +87,26 @@ pub enum Accent {
     Pink,
 }
 
+/// ADR-0017: text and control size, mainly for the fullscreen mode on a TV.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum TextScale {
+    #[default]
+    Normal,
+    Large,
+    Larger,
+}
+
+/// Which page the desktop mode opens on (the fullscreen mode always opens on Home).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum StartView {
+    /// The desktop Start page (shelves and hero).
+    #[default]
+    Home,
+    Library,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UserPreferences {
@@ -109,6 +129,14 @@ pub struct UserPreferences {
     pub accent: Accent,
     /// Opaque surfaces instead of glass (also for slow GPUs).
     pub reduce_transparency: bool,
+    /// No animations, also when Windows does not ask for it.
+    pub reduce_motion: bool,
+    pub text_scale: TextScale,
+    pub start_view: StartView,
+    /// ADR-0020: a short notice when a friend comes online or starts a game.
+    pub friend_alerts: bool,
+    /// The Store page in the navigation (ADR-0017); off hides it everywhere.
+    pub show_store: bool,
 }
 
 impl Default for UserPreferences {
@@ -131,6 +159,11 @@ impl Default for UserPreferences {
             theme: Theme::default(),
             accent: Accent::default(),
             reduce_transparency: false,
+            reduce_motion: false,
+            text_scale: TextScale::default(),
+            start_view: StartView::default(),
+            friend_alerts: true,
+            show_store: true,
         }
     }
 }
@@ -324,6 +357,11 @@ mod tests {
             theme: Theme::Black,
             accent: Accent::Amber,
             reduce_transparency: true,
+            reduce_motion: true,
+            text_scale: TextScale::Larger,
+            start_view: StartView::Library,
+            friend_alerts: false,
+            show_store: false,
         };
         assert!(!preferences.starts_fullscreen(&store));
         ichi_core::sources::complete_onboarding(store.conn(), "now").unwrap();

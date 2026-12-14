@@ -6,6 +6,7 @@ export const defaultPreferences: UserPreferences = {
   libraryView: 'grid', librarySort: 'name', defaultPlatforms: [], installedOnly: false, favoritesOnly: false,
   showTechnicalComponents: false, showHidden: false, continuePlaying: true, continuePlayingLimit: 12, coverSize: 'comfortable',
   marketData: true, theme: 'graphite', accent: 'blue', reduceTransparency: false,
+  reduceMotion: false, textScale: 'normal', startView: 'home', friendAlerts: true, showStore: true,
 };
 
 export function useSettings(api: Api) {

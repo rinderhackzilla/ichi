@@ -34,6 +34,9 @@ type View = 'library' | 'settings' | 'home' | 'store' | 'friends' | 'stats';
 /** Fullscreen sections in shoulder-button order (LB/RB). */
 const FULLSCREEN_TABS: View[] = ['home', 'library', 'friends', 'stats', 'store', 'settings'];
 
+/** Keys typed into a field never trigger app shortcuts. */
+const typingTarget = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
+
 export function App({ api }: { api: Api }) {
   const settings = useSettings(api);
   return <LanguageProvider language={settings.preferences.language}><AppContent api={api} settings={settings} /></LanguageProvider>;
@@ -126,7 +129,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     if (!list) return;
     const before = knownFriends.current;
     knownFriends.current = list;
-    if (!before) return;
+    if (!before || !preferences.friendAlerts) return;
     friendChanges(before, list).slice(0, 3).forEach(({ friend, kind }) => {
       const game = friend.game ?? '';
       actions.toast(kind === 'startedGame' ? t(`${friend.name} spielt jetzt ${game}.`, `${friend.name} is now playing ${game}.`) : t(`${friend.name} ist online.`, `${friend.name} is online.`), 'info', undefined,
@@ -225,10 +228,11 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     { id: 'library', label: t('Bibliothek', 'Library'), keywords: 'alle spiele all games', run: () => openLibrary() },
     { id: 'friends', label: t('Freunde', 'Friends'), keywords: 'online', run: openFriends },
     { id: 'stats', label: t('Statistik', 'Statistics'), keywords: 'spielzeit playtime', run: openStats },
-    { id: 'store', label: 'Store', keywords: 'angebote deals', run: () => openStore(storeCategory) },
+    ...(preferences.showStore ? [{ id: 'store', label: 'Store', keywords: 'angebote deals', run: () => openStore(storeCategory) }] : []),
     { id: 'surprise', label: t('Überrasch mich (Zufallsspiel)', 'Surprise me (random game)'), keywords: 'zufall random', run: surprise },
     { id: 'settings', label: t('Einstellungen', 'Settings'), run: () => openSettings('general') },
     { id: 'appearance', label: t('Darstellung', 'Appearance'), keywords: 'theme design farbe', run: () => openSettings('appearance') },
+    { id: 'shortcuts', label: t('Tastenkürzel und Controller', 'Shortcuts and controller'), keywords: 'tastatur keyboard hilfe help steuerung', run: () => openSettings('controls') },
     { id: 'sources', label: sourceText.title, keywords: 'plattformen konten accounts', run: openSources },
     ...(!fullscreen && canEditSources ? [{ id: 'manual', label: t('Manuelles Spiel hinzufügen', 'Add a game manually'), keywords: 'exe', run: () => setManualOpen(true) }] : []),
     fullscreen ? { id: 'mode', label: ui.toDesktop, run: () => exitFullscreen() } : { id: 'mode', label: ui.fullscreen, keywords: 'big picture vollbild', run: () => openHome() },
@@ -245,8 +249,9 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       else if (storeApp !== null) setStoreApp(null);
       else if (view !== 'home') navigate('home');
     } else if (action === 'previousTab' || action === 'nextTab') {
-      const index = Math.max(0, FULLSCREEN_TABS.indexOf(view));
-      const next = FULLSCREEN_TABS[(index + (action === 'nextTab' ? 1 : FULLSCREEN_TABS.length - 1)) % FULLSCREEN_TABS.length];
+      const tabs = FULLSCREEN_TABS.filter(tab => tab !== 'store' || preferences.showStore);
+      const index = Math.max(0, tabs.indexOf(view));
+      const next = tabs[(index + (action === 'nextTab' ? 1 : tabs.length - 1)) % tabs.length];
       if (next === 'settings') openSettings('general');
       else if (next === 'library') openLibrary();
       else navigate(next);
@@ -268,7 +273,27 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     modeKnown.current = true;
     setFullscreen(settings.settings.fullscreen);
     if (settings.settings.fullscreen) setView('home');
+    else if (settings.settings.preferences.startView === 'library') setLibraryLanding(false);
   }, [settings.settings]);
+
+  // The Store can be switched off in the settings; an open Store page then falls back to the library.
+  useEffect(() => {
+    if (!preferences.showStore && view === 'store') setView('library');
+  }, [preferences.showStore, view]);
+
+  // `?` opens the keyboard and controller overview (not while typing or with a dialog open).
+  useEffect(() => {
+    if (onboardingDone !== true) return;
+    const help = (event: KeyboardEvent) => {
+      if (event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || typingTarget(event.target)) return;
+      if (document.querySelector('dialog[open], [role=dialog]')) return;
+      event.preventDefault();
+      setCategory('controls');
+      navigate('settings');
+    };
+    window.addEventListener('keydown', help);
+    return () => window.removeEventListener('keydown', help);
+  });
 
   useEffect(() => { setQueryOverride(null); }, [preferences.defaultPlatforms, preferences.installedOnly, preferences.favoritesOnly, preferences.librarySort]);
 
@@ -340,7 +365,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             <Icon name="library" />
             <span className="label">{t('Bibliothek', 'Library')}</span>
           </button>
-          {onboardingDone === true && (
+          {onboardingDone === true && preferences.showStore && (
             <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title="Store" onClick={() => openStore(storeCategory)}>
               <Icon name="store" /><span className="label">Store</span>
             </button>
