@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "ADR-0011 / AK7: core:default plus the app commands only; no fs, shell, sql or http plugin.",
+  "windows": ["main"],
+  "permissions": ["core:default", "allow-app-commands"]
+}

@@ -1,0 +1,28 @@
+[package]
+name = "ichi-core"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+rusqlite = { version = "0.43", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+# Logging facade (ADR-0012, E2; PO decision D2 2026-12-09): exact pin.
+tracing = "=0.1.44"
+reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "rustls"] }
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.157"
+sha2 = "=0.11.3"
+zeroize = "=1.9.2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+# Win32 for launch, process queries and window focus (ADR-0007; PO decision D2 2026-12-09): exact pin.
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+keyring = { version = "=3.6.3", default-features = false, features = ["windows-native"] }
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"

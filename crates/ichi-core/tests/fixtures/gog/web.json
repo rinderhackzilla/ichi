@@ -1,0 +1,15 @@
+{
+  "_comment": "S5 GOG spike, ADR-0013 #23: shapes of the logged-in web library (session from www.gog.com in a separate browser profile). Owned IDs other than the test game are replaced by synthetic ones; counts as observed (54 owned, 31 games, 23 owned IDs not in the game list, 0 movies).",
+  "unauthenticated": { "request": "https://embed.gog.com/user/data/games", "result": "redirect", "location": "https://embed.gog.com/en/##openlogin", "json": false },
+  "embedLogin": { "flow": "embed.gog.com/##openlogin", "result": "error", "error": "redirect_uri_mismatch" },
+  "userDataGames": { "owned": [1377413834, 1000000001, 1000000002, 2000000001] },
+  "getFilteredProducts": {
+    "request": "https://embed.gog.com/account/getFilteredProducts?mediaType=1&page=1",
+    "page": 1, "totalPages": 1, "productsPerPage": 100, "totalProducts": 3, "moviesCount": 0, "hasHiddenProducts": false,
+    "products": [
+      { "id": 1377413834, "title": "Spells & Secrets", "image": "//images-1.gog-statics.com/4a9656ddc4be41aa7737f910166ae23579b99612da505053c046d6760895afd5", "url": "/en/game/spells_secrets", "slug": "spells_secrets", "isGame": true, "isMovie": false, "isHidden": false, "isGalaxyCompatible": true, "worksOn": { "Windows": true, "Mac": false, "Linux": false }, "category": "Action", "dlcCount": 0 },
+      { "id": 1000000001, "title": "Synthetic Game A", "image": "//images-1.gog-statics.com/0000000000000000000000000000000000000000000000000000000000000001", "url": "/en/game/synthetic_a", "slug": "synthetic_a", "isGame": true, "isMovie": false, "isHidden": false, "isGalaxyCompatible": true, "worksOn": { "Windows": true, "Mac": false, "Linux": false }, "category": "RPG", "dlcCount": 1 },
+      { "id": 1000000002, "title": "Synthetic Game B", "image": "//images-1.gog-statics.com/0000000000000000000000000000000000000000000000000000000000000002", "url": "/en/game/synthetic_b", "slug": "synthetic_b", "isGame": true, "isMovie": false, "isHidden": true, "isGalaxyCompatible": false, "worksOn": { "Windows": true, "Mac": true, "Linux": false }, "category": "Adventure", "dlcCount": 0 }
+    ]
+  }
+}

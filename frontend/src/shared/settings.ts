@@ -1,0 +1,45 @@
+import type { Api, SettingsDto, UserPreferences } from './ipc/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export const defaultPreferences: UserPreferences = {
+  language: 'de', startupMode: 'windowed', minimizeBehavior: 'keepMode',
+  libraryView: 'grid', librarySort: 'name', defaultPlatforms: [], installedOnly: false, favoritesOnly: false,
+  showTechnicalComponents: false, showHidden: false, continuePlaying: true, continuePlayingLimit: 12, coverSize: 'comfortable',
+};
+
+export function useSettings(api: Api) {
+  const [settings, setSettings] = useState<SettingsDto | null>(null);
+  const [error, setError] = useState<'load' | 'save' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  const read = useCallback(async () => {
+    setError(null);
+    try {
+      setSettings(await api.settingsGet());
+    } catch {
+      setError('load');
+    }
+  }, [api]);
+
+  useEffect(() => { void read(); }, [read]);
+
+  const update = async (changes: Partial<UserPreferences>) => {
+    if (!settings || savingRef.current) return;
+    const preferences = { ...settings.preferences, ...changes };
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await api.settingsSet(preferences);
+      setSettings(previous => previous && { ...previous, preferences });
+    } catch {
+      setError('save');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  return { settings, preferences: settings?.preferences ?? defaultPreferences, error, saving, read, update };
+}

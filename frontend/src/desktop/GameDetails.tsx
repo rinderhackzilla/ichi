@@ -1,0 +1,155 @@
+import { useEffect, useState } from 'react';
+import { formatDuration, useI18n } from '../shared/i18n';
+import type { GameDto } from '../shared/ipc/api';
+import { useTranslation } from '../shared/locale';
+import { CoverArt, GameTitle, HeroArt } from './CoverArt';
+import { Icon } from './Icons';
+import { launcherOf, type useGameActions } from './useGameActions';
+
+type Actions = ReturnType<typeof useGameActions>;
+
+// Once per minute is enough for "12 min" (launch-states.md §2).
+function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void> }) {
+  const t = useTranslation();
+  const { focusFailedText, formatClock, formatDateTime, launchErrorText, missingText, playtimeText, sourceName, status, ui } = useI18n();
+  const now = useNow();
+  const [showCode, setShowCode] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
+  const launcher = launcherOf(game);
+  const busy = actions.busy.has(game.gameId);
+  const error = game.status === 'error' ? (game.errorCode ?? 'INTERNAL') : actions.launchError(game);
+  const retry = error !== null;
+  const playtime = playtimeText(game);
+
+  let primary = null;
+  if (game.isTechnical) {
+    primary = <p className="hint">{ui.technicalHint(sourceName[game.platform])}</p>;
+  } else if (game.status === 'launching') {
+    primary = (
+      <>
+        <button type="button" className="primary" disabled>
+          {ui.launching}
+        </button>
+        <div className="progress" aria-hidden="true" />
+        <p className="sub">{ui.waitingFor(launcher)}</p>
+      </>
+    );
+  } else if (game.status === 'running') {
+    const since = game.runningSince;
+    const detected = game.origin === 'detected';
+    const minutes = since ? Math.floor((now - Date.parse(since)) / 60_000) : 0;
+    const duration = minutes < 1 ? (detected ? t('gerade erkannt', 'just detected') : t('gerade gestartet', 'just started')) : formatDuration(minutes);
+    const start = since ? formatClock(since) : '';
+    primary = (
+      <>
+        <button type="button" className="primary secondary" disabled={busy} onClick={() => void actions.focus(game, true)}>
+          {ui.switchToGame}
+        </button>
+        <p className="sub">{!since ? ui.running : detected ? t(`${ui.running} · erkannt um ${start} · ${duration}`, `${ui.running} · detected at ${start} · ${duration}`) : t(`${ui.running} seit ${start} · ${duration}`, `${ui.running} since ${start} · ${duration}`)}</p>
+        {actions.focusFailed === game.gameId && (
+          <p className="hint">
+            <span aria-hidden="true">ⓘ</span> {focusFailedText()}
+          </p>
+        )}
+      </>
+    );
+  } else if (game.status === 'unavailable') {
+    // Focusable but inactive, as specified.
+    primary = (
+      <>
+        <button type="button" className="primary" aria-disabled="true">
+          {ui.play}
+        </button>
+        <p className="sub">{ui.launcherMissing(launcher ?? '')}</p>
+      </>
+    );
+  } else if (game.status === 'ready' || game.status === 'error') {
+    primary = (
+      <>
+        <button type="button" className={retry ? 'primary secondary' : 'primary'} disabled={busy} onClick={() => void actions.launch(game, true)}>
+          {retry ? `↻ ${ui.retry}` : ui.play}
+        </button>
+        {retry && (
+          <>
+            <p className="error">
+              <span aria-hidden="true">⚠</span> {launchErrorText(error, launcher)}
+            </p>
+            <button type="button" className="link" aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
+              {ui.details}
+            </button>
+            {showCode && (
+              <p className="sub">
+                {ui.errorCode(error)}
+                {game.errorParams && ` · ${ui.timeLimit(game.errorParams.timeoutSeconds)}`}
+              </p>
+            )}
+          </>
+        )}
+      </>
+    );
+  } else if (game.status === 'notInstalled') {
+    primary = <p className="sub">{status.notInstalledHint(sourceName[game.platform])}</p>;
+  } else if (game.installState === 'missing' || game.status === 'missing') {
+    primary = <p className="sub">{missingText}</p>;
+  }
+
+  return (
+    <section className="details" data-game-id={game.gameId} aria-label={game.displayTitle}>
+      <div className="game-stage detail-stage">
+        <HeroArt heroId={game.heroId} coverId={game.coverId} />
+        {onBack && (
+          <button type="button" className="stage-button detail-back" onClick={onBack}>
+            <Icon name="back" />{t('Zurück', 'Back')}
+          </button>
+        )}
+        <div className="stage-content">
+          <div className="detail-heading">
+            <CoverArt coverId={game.coverId} />
+            <div>
+              <GameTitle as="h1" title={game.displayTitle} logoId={game.logoId} />
+              <p className="stage-meta">
+                {sourceName[game.platform]}
+                {game.installState === 'installed' && game.status !== 'notInstalled' && game.status !== 'missing' && (
+                  <> · <span className="installation">{status.installed}</span></>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="detail-actions">
+            <div className="detail-primary">{primary}</div>
+            {!game.isTechnical && (
+              <button type="button" className="stage-button favorite-action" aria-label={ui.favorite} aria-pressed={game.favorite} disabled={!onFavorite || savingFavorite} onClick={async () => {
+                if (!onFavorite) return;
+                setSavingFavorite(true);
+                try {
+                  await onFavorite(!game.favorite);
+                } finally {
+                  setSavingFavorite(false);
+                }
+              }}>
+                <span aria-hidden="true">{game.favorite ? '★' : '☆'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      {!game.isTechnical && (
+        <dl className="facts">
+          <div><dt>{ui.playtime}</dt><dd>{playtime ?? ui.noPlaytime}</dd></div>
+          {game.lastPlayedAt && (
+            <div><dt>{ui.lastPlayed}</dt><dd>{formatDateTime(game.lastPlayedAt)}</dd></div>
+          )}
+        </dl>
+      )}
+    </section>
+  );
+}

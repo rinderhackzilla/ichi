@@ -1,0 +1,422 @@
+//! Launch (ADR-0007, ADR-0011): platform launchers receive a validated URI. A stored manual executable
+//! starts detached with its working directory and arguments. Tests replace `Launcher`.
+use crate::adapters::epic;
+use crate::adapters::gog;
+use crate::adapters::steam::is_valid_install_path;
+use crate::domain::{Classification, CoreErrorCode, InstallState, Platform};
+use crate::store::repo::InstallationRow;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LaunchSpec {
+    Uri(String),
+    Local {
+        exe: std::path::PathBuf,
+        args: String,
+        working_dir: std::path::PathBuf,
+    },
+    /// GOG (S5 #21, ADR-0011): `GalaxyClient.exe /command=runGame /gameId=<id> /path=<install_path>`. `client` is
+    /// `None` when Galaxy was not found; opening then reports `LAUNCHER_NOT_FOUND` like a missing URI handler.
+    Galaxy {
+        client: Option<std::path::PathBuf>,
+        game_id: String,
+        install_path: std::path::PathBuf,
+    },
+}
+
+impl LaunchSpec {
+    pub fn open(&self, launcher: &dyn Launcher) -> Result<(), CoreErrorCode> {
+        match self {
+            Self::Uri(uri) => launcher.open(uri),
+            Self::Local {
+                exe,
+                args,
+                working_dir,
+            } => launcher.open_local(exe, args, working_dir),
+            Self::Galaxy {
+                client,
+                game_id,
+                install_path,
+            } => {
+                let client = client.as_deref().ok_or(CoreErrorCode::LauncherNotFound)?;
+                let args = [
+                    "/command=runGame".to_owned(),
+                    format!("/gameId={game_id}"),
+                    format!("/path={}", install_path.display()),
+                ];
+                launcher.open_program(client, &args)
+            }
+        }
+    }
+}
+
+/// `steam://rungameid/<appid>`; the appid must be plain digits.
+pub fn steam_spec(appid: &str) -> Option<LaunchSpec> {
+    (!appid.is_empty() && appid.len() <= 10 && appid.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| LaunchSpec::Uri(format!("steam://rungameid/{appid}")))
+}
+
+/// Epic launch URI (ADR-0007, ADR-0013 #10). Parts are restricted to
+/// `[A-Za-z0-9_-]`, so nothing can change the URI's structure.
+pub fn epic_spec(namespace: &str, catalog_id: &str, app_name: &str) -> Option<LaunchSpec> {
+    [namespace, catalog_id, app_name]
+        .into_iter()
+        .all(epic::valid_id)
+        .then(|| LaunchSpec::Uri(format!(
+            "com.epicgames.launcher://apps/{namespace}%3A{catalog_id}%3A{app_name}?action=launch&silent=true"
+            )))
+}
+
+/// URI scheme whitelist (ADR-0011).
+pub fn allowed_schemes() -> &'static [&'static str] {
+    &["steam://", "com.epicgames.launcher://"]
+}
+
+pub fn scheme_allowed(uri: &str) -> bool {
+    allowed_schemes().iter().any(|s| uri.starts_with(s))
+}
+
+/// Checks before any launcher call (ADR-0007): technical entries get no spec; a missing installation or a Steam
+/// `install_path` that fails the re-check is not launchable (`NOT_FOUND`, PO decision D1; the DB stays unchanged);
+/// a manual game whose EXE is gone gets `EXE_NOT_FOUND`.
+pub fn prepare(row: &InstallationRow) -> Result<LaunchSpec, CoreErrorCode> {
+    if row.state == InstallState::NotInstalled {
+        return Err(CoreErrorCode::NotInstalled);
+    }
+    if !row.source_active {
+        return Err(CoreErrorCode::SourceNotConfigured); // ADR-0016 K5
+    }
+    if row.classification == Classification::Technical {
+        return Err(CoreErrorCode::LaunchNotSupported);
+    }
+    if row.state != InstallState::Installed {
+        return Err(CoreErrorCode::NotFound);
+    }
+    let spec = match row.platform {
+        Platform::Steam => {
+            if !is_valid_install_path(&row.install_path) {
+                tracing::warn!(game_id = %row.game_id, "install_path rejected");
+                return Err(CoreErrorCode::NotFound);
+            }
+            steam_spec(&row.external_id).ok_or(CoreErrorCode::Internal)?
+        }
+        Platform::Gog => {
+            if !gog::valid_install_path(&row.install_path) {
+                tracing::warn!(game_id = %row.game_id, "install_path rejected");
+                return Err(CoreErrorCode::NotFound);
+            }
+            let install_path = std::path::Path::new(row.install_path.trim_end_matches('\\'));
+            if !install_path.is_dir() {
+                return Err(CoreErrorCode::NotFound);
+            }
+            if !gog::valid_id(&row.external_id) {
+                return Err(CoreErrorCode::Internal);
+            }
+            // Never the game's own exe (launcher rule 2026-12-10); only Galaxy with the fixed argument pattern.
+            return Ok(LaunchSpec::Galaxy {
+                client: gog::client_exe(row.source_root.as_deref().map(std::path::Path::new)),
+                game_id: row.external_id.clone(),
+                install_path: install_path.to_path_buf(),
+            });
+        }
+        Platform::Epic => {
+            if !epic::valid_install_path(&row.install_path) {
+                tracing::warn!(game_id = %row.game_id, "install_path rejected");
+                return Err(CoreErrorCode::NotFound);
+            }
+            if !std::path::Path::new(&row.install_path).is_dir() {
+                return Err(CoreErrorCode::NotFound);
+            }
+            let (namespace, catalog, app) =
+                epic::local_id(&row.external_id).ok_or(CoreErrorCode::Internal)?;
+            epic_spec(namespace, catalog, app).ok_or(CoreErrorCode::Internal)?
+        }
+        Platform::Local => {
+            use std::path::Path;
+            crate::manual::folder(Path::new(&row.install_path))
+                .map_err(|_| CoreErrorCode::NotFound)?;
+            // ADR-0007: the folder exists but the stored EXE is gone or no longer a Windows program.
+            let exe = crate::manual::executable(Path::new(
+                row.launch_exe
+                    .as_deref()
+                    .ok_or(CoreErrorCode::ExeNotFound)?,
+            ))
+            .map_err(|_| CoreErrorCode::ExeNotFound)?;
+            let args = row.launch_args.as_deref().unwrap_or_default();
+            if !crate::manual::valid_args(args) {
+                return Err(CoreErrorCode::InvalidInput);
+            }
+            let parent = exe.parent().ok_or(CoreErrorCode::NotFound)?;
+            let working_dir =
+                crate::manual::folder(row.working_dir.as_deref().map_or(parent, Path::new))
+                    .map_err(|_| CoreErrorCode::NotFound)?;
+            return Ok(LaunchSpec::Local {
+                exe,
+                args: args.to_owned(),
+                working_dir,
+            });
+        }
+    };
+    if !matches!(&spec, LaunchSpec::Uri(uri) if scheme_allowed(uri)) {
+        return Err(CoreErrorCode::Internal);
+    }
+    Ok(spec)
+}
+
+/// Dispatches launcher URIs and detached manual executables.
+pub trait Launcher: Send + Sync {
+    fn open(&self, uri: &str) -> Result<(), CoreErrorCode>;
+    fn open_local(
+        &self,
+        _exe: &std::path::Path,
+        _args: &str,
+        _working_dir: &std::path::Path,
+    ) -> Result<(), CoreErrorCode> {
+        Err(CoreErrorCode::LaunchNotSupported)
+    }
+    /// A platform launcher executable with a fixed argument pattern (ADR-0011), started detached.
+    fn open_program(&self, _exe: &std::path::Path, _args: &[String]) -> Result<(), CoreErrorCode> {
+        Err(CoreErrorCode::LaunchNotSupported)
+    }
+}
+
+/// The real launcher: checks that a handler for the scheme is registered and its exe exists, then `ShellExecuteW`.
+/// No process handle is returned or kept (ADR-0001).
+pub struct ShellLauncher;
+
+#[cfg(windows)]
+impl Launcher for ShellLauncher {
+    fn open_program(&self, exe: &std::path::Path, args: &[String]) -> Result<(), CoreErrorCode> {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::{
+            CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS,
+        };
+        if !exe.is_file() {
+            return Err(CoreErrorCode::LauncherNotFound);
+        }
+        // Arguments are quoted by std (no shell); the handle is dropped at once (ADR-0001).
+        std::process::Command::new(exe)
+            .args(args)
+            .current_dir(exe.parent().ok_or(CoreErrorCode::LauncherNotFound)?)
+            .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB)
+            .spawn()
+            .map(drop)
+            .map_err(|_| CoreErrorCode::UriHandlerFailed)
+    }
+
+    fn open_local(
+        &self,
+        exe: &std::path::Path,
+        args: &str,
+        working_dir: &std::path::Path,
+    ) -> Result<(), CoreErrorCode> {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::{
+            CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS,
+        };
+        std::process::Command::new(exe)
+            // The input is a Windows command tail passed to this EXE. No shell is involved.
+            .raw_arg(args)
+            .current_dir(working_dir)
+            .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB)
+            .spawn()
+            .map(drop)
+            .map_err(|_| CoreErrorCode::SpawnFailed)
+    }
+
+    fn open(&self, uri: &str) -> Result<(), CoreErrorCode> {
+        use windows_sys::Win32::UI::Shell::{
+            AssocQueryStringW, ShellExecuteW, ASSOCF_INIT_IGNOREUNKNOWN, ASSOCF_IS_PROTOCOL,
+            ASSOCSTR_EXECUTABLE,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let scheme = uri
+            .split_once(':')
+            .map(|(s, _)| s)
+            .ok_or(CoreErrorCode::Internal)?;
+        let scheme = wide(scheme);
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        // SAFETY: valid NUL-terminated input, output buffer with its length in characters.
+        let hr = unsafe {
+            AssocQueryStringW(
+                ASSOCF_IS_PROTOCOL | ASSOCF_INIT_IGNOREUNKNOWN,
+                ASSOCSTR_EXECUTABLE,
+                scheme.as_ptr(),
+                std::ptr::null(),
+                buf.as_mut_ptr(),
+                &mut len,
+            )
+        };
+        let exe = String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1)]);
+        if hr < 0 || !std::path::Path::new(&exe).is_file() {
+            return Err(CoreErrorCode::LauncherNotFound);
+        }
+        let (verb, file) = (wide("open"), wide(uri));
+        // SAFETY: valid NUL-terminated strings; null for the optional ones.
+        let r = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                verb.as_ptr(),
+                file.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        // ShellExecuteW: a value above 32 means success.
+        if r as usize > 32 {
+            Ok(())
+        } else {
+            Err(CoreErrorCode::UriHandlerFailed)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+impl Launcher for ShellLauncher {
+    fn open(&self, _uri: &str) -> Result<(), CoreErrorCode> {
+        Err(CoreErrorCode::LauncherNotFound)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(platform: Platform, path: &str) -> InstallationRow {
+        InstallationRow {
+            game_id: "g".into(),
+            installation_id: "i".into(),
+            platform,
+            external_id: "440".into(),
+            install_path: path.into(),
+            launch_exe: None,
+            launch_args: None,
+            working_dir: None,
+            state: InstallState::Installed,
+            classification: Classification::Game,
+            source_active: true,
+            source_root: None,
+        }
+    }
+
+    #[test]
+    fn steam_uri_only_from_digits() {
+        assert_eq!(
+            steam_spec("440"),
+            Some(LaunchSpec::Uri("steam://rungameid/440".into()))
+        );
+        for bad in ["", "44a", "1/2", "1 2", "12345678901", "440?x"] {
+            assert_eq!(steam_spec(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn whitelist_contains_steam_and_epic() {
+        assert!(scheme_allowed("steam://rungameid/440"));
+        assert!(scheme_allowed(
+            "com.epicgames.launcher://apps/a%3Ab%3Ac?action=launch"
+        ));
+        for bad in [
+            "http://x",
+            "file:///C:/x.exe",
+            "C:\\x.exe",
+            "STEAM://rungameid/1",
+            " steam://rungameid/1",
+            "steamx://1",
+        ] {
+            assert!(!scheme_allowed(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn epic_uri_uses_validated_manifest_fields() {
+        let LaunchSpec::Uri(s) = epic_spec("ns", "cat-1", "App_2").unwrap() else {
+            unreachable!()
+        };
+        assert_eq!(
+            s,
+            "com.epicgames.launcher://apps/ns%3Acat-1%3AApp_2?action=launch&silent=true"
+        );
+        assert!(scheme_allowed(&s));
+        for (a, b, c) in [
+            ("", "b", "c"),
+            ("a:b", "b", "c"),
+            ("a", "b?x=1", "c"),
+            ("a", "b", "c&d"),
+        ] {
+            assert_eq!(epic_spec(a, b, c), None);
+        }
+    }
+
+    #[test]
+    fn prepare_checks_before_any_launcher_call() {
+        let ok = row(Platform::Steam, r"D:\Lib\steamapps\common\Game");
+        assert_eq!(
+            prepare(&ok).unwrap(),
+            LaunchSpec::Uri("steam://rungameid/440".into())
+        );
+        let technical = InstallationRow {
+            classification: Classification::Technical,
+            ..ok.clone()
+        };
+        assert_eq!(prepare(&technical), Err(CoreErrorCode::LaunchNotSupported));
+        let missing = InstallationRow {
+            state: InstallState::Missing,
+            ..ok.clone()
+        };
+        assert_eq!(prepare(&missing), Err(CoreErrorCode::NotFound));
+        let inactive = InstallationRow {
+            source_active: false,
+            ..ok.clone()
+        };
+        assert_eq!(prepare(&inactive), Err(CoreErrorCode::SourceNotConfigured));
+        assert_eq!(
+            prepare(&row(Platform::Epic, r"relative\Epic\Game")),
+            Err(CoreErrorCode::NotFound)
+        );
+    }
+
+    /// QA A10b: invalid stored paths are never launchable (`NOT_FOUND`, D1).
+    #[test]
+    fn invalid_install_paths_are_not_launchable() {
+        for p in [
+            "",
+            r"steamapps\common\Game",
+            r"C:\",
+            r"D:\Lib\steamapps\common\..",
+            r"D:\Lib\steamapps\common\.",
+            r"D:\Lib\..\steamapps\common\Game",
+            r"D:\Games\Game",
+            r"D:\Lib\steamapps\common",
+            r"D:\Lib\steamapps\common\Game\Sub",
+            r"D:\Lib\steamapps\common\",
+            r"D:\Lib\steamapps\common\CON",
+            r"D:\Lib\steamapps\common\a:b",
+        ] {
+            assert_eq!(
+                prepare(&row(Platform::Steam, p)),
+                Err(CoreErrorCode::NotFound),
+                "{p}"
+            );
+        }
+        for p in [
+            r"C:\steamapps\common\Game",
+            "D:/Lib/SteamApps/Common/Game",
+            r"\\server\share\Lib\steamapps\common\Game",
+        ] {
+            assert!(prepare(&row(Platform::Steam, p)).is_ok(), "{p}");
+        }
+    }
+
+    /// Real launcher, but with a scheme nobody registers: it stops at the association check and starts nothing.
+    #[cfg(windows)]
+    #[test]
+    fn shell_launcher_without_handler_is_launcher_not_found() {
+        assert_eq!(
+            ShellLauncher.open("ichi-test-unregistered-scheme://x"),
+            Err(CoreErrorCode::LauncherNotFound)
+        );
+    }
+}

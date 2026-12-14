@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useI18n } from '../shared/i18n';
+import type { GameDto } from '../shared/ipc/api';
+import { isNotInstalled } from '../shared/library/select';
+import { CoverArt } from './CoverArt';
+import { ContextMenu } from './Overlays';
+import { primaryAction, type useGameActions } from './useGameActions';
+
+export interface GameGridProps {
+  games: GameDto[];
+  onSelect: (id: string) => void;
+  actions: ReturnType<typeof useGameActions>;
+  recent?: boolean;
+  shelf?: boolean;
+  label?: string;
+  layout?: 'grid' | 'list';
+}
+
+export function GameShelf({ title, ...props }: Omit<GameGridProps, 'shelf' | 'label'> & { title: string }) {
+  if (!props.games.length) return null;
+  return (
+    <section className={props.recent ? 'game-shelf recent-shelf' : 'game-shelf'} aria-label={title}>
+      <h2>{title}</h2>
+      <GameGrid {...props} shelf />
+    </section>
+  );
+}
+
+function menuEntry(game: GameDto, ui: ReturnType<typeof useI18n>['ui']) {
+  if (game.isTechnical) return null;
+  if (game.status === 'launching') return { label: ui.launching, disabled: true };
+  if (game.status === 'unavailable') return { label: ui.play, disabled: true };
+  const action = primaryAction(game);
+  return action && { label: action === 'focus' ? ui.switchToGame : action === 'retry' ? ui.retry : ui.play, disabled: false };
+}
+
+function GameState({ game }: { game: GameDto }) {
+  const { status, ui } = useI18n();
+  switch (game.status) {
+    case 'launching': return <span className="state">{ui.launching}</span>;
+    case 'running': return <span className="state running">● {ui.running}</span>;
+    case 'error': return <span className="state failed">● {ui.launchFailed}</span>;
+    case 'unavailable': return <span className="state">{ui.unavailable}</span>;
+    case 'notInstalled': return <span className="state">{status.notInstalled}</span>;
+    default: return null;
+  }
+}
+
+function moveFocus(event: KeyboardEvent<HTMLButtonElement>, shelf: boolean) {
+  const { key, currentTarget } = event;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return;
+  if (shelf && (key === 'ArrowUp' || key === 'ArrowDown')) return;
+  const list = currentTarget.closest('ul');
+  if (!list) return;
+  const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('.game-card'));
+  const current = buttons.indexOf(currentTarget);
+  const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length;
+  const offset = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -columns : columns;
+  const next = buttons[current + offset];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+}
+
+export function GameGrid({ games, actions, onSelect, recent = false, shelf = false, label, layout = 'grid' }: GameGridProps) {
+  const { formatAgo, missingText, sourceName, ui } = useI18n();
+  const [menu, setMenu] = useState<{ gameId: string; x: number; y: number } | null>(null);
+  const pendingClick = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(pendingClick.current), []);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const closeMenu = useCallback(() => {
+    trigger.current?.focus();
+    setMenu(null);
+  }, []);
+  const menuGame = menu && games.find(game => game.gameId === menu.gameId);
+  const entry = menuGame && menuEntry(menuGame, ui);
+
+  return (
+    <>
+      <ul className={`games game-grid${shelf ? ` game-rail${recent ? ' recent-rail' : ''}` : layout === 'list' ? ' game-list' : ''}`} aria-label={label}>
+        {games.map(game => (
+          <li key={game.gameId}>
+            <button type="button" className="row game-card" data-game-id={game.gameId}
+              onClick={event => {
+                window.clearTimeout(pendingClick.current);
+                const action = primaryAction(game);
+                // Keep the card mounted long enough for a pointer double-click to quick-start.
+                if (event.detail === 0 || (action !== 'launch' && action !== 'focus')) onSelect(game.gameId);
+                else if (event.detail === 1) pendingClick.current = window.setTimeout(() => onSelect(game.gameId), 250);
+              }}
+              onDoubleClick={() => {
+                window.clearTimeout(pendingClick.current);
+                actions.quick(game);
+              }}
+              onKeyDown={event => {
+                if (event.ctrlKey && event.key === 'Enter') {
+                  event.preventDefault();
+                  window.clearTimeout(pendingClick.current);
+                  actions.quick(game);
+                } else {
+                  moveFocus(event, shelf);
+                }
+              }}
+              onContextMenu={event => {
+                event.preventDefault();
+                window.clearTimeout(pendingClick.current);
+                const box = event.currentTarget.getBoundingClientRect();
+                const keyboard = event.clientX === 0 && event.clientY === 0;
+                trigger.current = event.currentTarget;
+                setMenu(menuEntry(game, ui) ? { gameId: game.gameId, x: keyboard ? box.left + 16 : event.clientX, y: keyboard ? box.bottom : event.clientY } : null);
+              }}
+            >
+              <span className="card-media">
+                <CoverArt coverId={game.coverId} title={game.displayTitle} />
+                {game.favorite && <span className="favorite-mark" role="img" aria-label={ui.favorite}>★</span>}
+                {game.status === 'launching' && <span className="progress card-progress" aria-hidden="true" />}
+              </span>
+              <span className="card-meta">
+                <strong className="title" dir="auto" title={game.displayTitle}>{game.displayTitle}</strong>
+                {(game.installState === 'missing' || game.status === 'missing') && !isNotInstalled(game) && (
+                  <span className="missing"><span aria-hidden="true">⚠</span> {missingText}</span>
+                )}
+                <GameState game={game} />
+                <span className="source">{recent && game.lastPlayedAt ? `${sourceName[game.platform]} · ${formatAgo(game.lastPlayedAt)}` : sourceName[game.platform]}</span>
+              </span>
+            </button>
+            {/* Hover play button (creative-foundation.md §4.3), ready only. A pointer shortcut: keyboard and screen readers
+                use Ctrl+Enter and the details, so it stays out of the tab order and the accessibility tree. */}
+            {primaryAction(game) === 'launch' && (
+              <button type="button" className="card-play" tabIndex={-1} aria-hidden="true" title={ui.play}
+                disabled={actions.busy.has(game.gameId)} onMouseDown={event => event.preventDefault()} onClick={() => actions.run(game)}>
+                ▶
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {menu && menuGame && entry && (
+        <ContextMenu x={menu.x} y={menu.y} items={[{ ...entry, onSelect: () => actions.run(menuGame) }]} onClose={closeMenu} />
+      )}
+    </>
+  );
+}

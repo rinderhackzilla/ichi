@@ -1,0 +1,533 @@
+import { Icon } from './Icons';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '../shared/i18n';
+import type { Api, GameDto, UserPreferences } from '../shared/ipc/api';
+import { countInvisible, defaultLibraryQuery, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
+import { useLibrary, type LibraryData } from '../shared/library/useLibrary';
+import { LanguageProvider, useLanguage, useTranslation } from '../shared/locale';
+import { useSettings } from '../shared/settings';
+import { GameGrid } from './GameGrid';
+import { Start } from './Start';
+import { GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
+import { LibraryControls } from './LibraryControls';
+import { GameDetails } from './GameDetails';
+import { ManualGameActions, ManualGameDialog } from './ManualGame';
+import { SteamGridDbArtwork, SteamGridDbSettings } from './SteamGridDb';
+import { Home } from './Home';
+import { Toasts } from './Overlays';
+import { Onboarding, SourcesPage } from './Sources';
+import { Settings, type SettingsCategory } from './Settings';
+import { useGameActions } from './useGameActions';
+import { useSourceActions, type SourceActions } from './useSourceActions';
+
+type Actions = ReturnType<typeof useGameActions>;
+
+export function App({ api }: { api: Api }) {
+  const settings = useSettings(api);
+  return <LanguageProvider language={settings.preferences.language}><AppContent api={api} settings={settings} /></LanguageProvider>;
+}
+
+function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof useSettings> }) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const { onboarding: onboardingText, readOnlyText, readOnlyTitle, sources: sourceText, ui } = useI18n();
+  const { data, failed, appStatus, onboardingDone, setOnboardingDone, reload } = useLibrary(api);
+  const { preferences } = settings;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [view, setView] = useState<'library' | 'settings' | 'home' | 'store'>('library');
+  const [storeCategory, setStoreCategory] = useState<StoreCategory>('topSellers');
+  const [storeApp, setStoreApp] = useState<number | null>(null);
+  const [libraryLanding, setLibraryLanding] = useState(true);
+  const [category, setCategory] = useState<SettingsCategory>('general');
+  const [fullscreen, setFullscreen] = useState(false);
+  const [manualOnly, setManualOnly] = useState(false);
+  const [queryOverride, setQueryOverride] = useState<LibraryQuery | null>(null);
+  const defaultQuery = preferredQuery(preferences);
+  const query = queryOverride ?? defaultQuery;
+  const [manualOpen, setManualOpen] = useState(false);
+  const [completionError, setCompletionError] = useState(false);
+  const completing = useRef(false);
+  const modeKnown = useRef(false);
+  const changingMode = useRef(false);
+  const main = useRef<HTMLElement>(null);
+  const returnPosition = useRef<{ top: number; railLeft: number; id: string; index: number } | null>(null);
+  const selected = view !== 'settings' && selectedId && data
+    ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language).find(game => game.gameId === selectedId)
+    : undefined;
+  const detailId = selected?.gameId;
+  const previousDetail = useRef<string | undefined>(undefined);
+  const openGame = (id: string) => {
+    if (!selectedId && main.current) {
+      const triggers = Array.from(main.current.querySelectorAll<HTMLButtonElement>('button[data-game-id]'))
+        .filter(button => button.dataset.gameId === id);
+      const index = triggers.indexOf(document.activeElement as HTMLButtonElement);
+      returnPosition.current = {
+        top: main.current.scrollTop, railLeft: triggers[index]?.closest('.game-rail')?.scrollLeft ?? 0, id, index,
+      };
+    }
+    setSelectedId(id);
+    if (view === 'settings') setView('library');
+  };
+  const closeGame = () => setSelectedId(null);
+  const navigate = (next: typeof view) => {
+    returnPosition.current = null;
+    closeGame();
+    setStoreApp(null);
+    setView(next);
+    if (main.current) main.current.scrollTop = 0;
+  };
+  useLayoutEffect(() => {
+    const content = main.current;
+    if (!content) return;
+    if (!detailId && previousDetail.current === selectedId) closeGame();
+    previousDetail.current = detailId;
+    if (detailId) {
+      content.scrollTop = 0;
+      content.querySelector<HTMLElement>('.detail-back')?.focus({ preventScroll: true });
+    } else if (returnPosition.current && selectedId === null) {
+      const { id, index, top, railLeft } = returnPosition.current;
+      returnPosition.current = null;
+      const triggers = Array.from(content.querySelectorAll<HTMLButtonElement>('button[data-game-id]'))
+        .filter(button => button.dataset.gameId === id);
+      const trigger = triggers[index] ?? triggers[0];
+      const rail = trigger?.closest('.game-rail');
+      if (rail) rail.scrollLeft = railLeft;
+      (trigger ?? content.previousElementSibling?.querySelector<HTMLButtonElement>('[aria-current="page"]'))?.focus({ preventScroll: true });
+      content.scrollTop = top;
+    }
+  }, [detailId, selectedId]);
+  const managingSources = view === 'settings' && category === 'sources';
+  const actions = useGameActions(api, data?.games ?? [], reload, openGame, detailId ?? null);
+  const canEditSources = appStatus?.dbReadOnly === false;
+  const sourceActions = useSourceActions(api, actions, reload, canEditSources, data);
+  const sourceProblem = data?.adapters.some((a) => a.state !== 'ok') ?? false; // ES-4: only added platforms have a status
+  // ES-1: the core decides; never in read-only mode, because nothing could be saved.
+  const onboardingSources = onboardingDone === false && canEditSources ? data?.sources : null;
+  const openSettings = (next: SettingsCategory) => {
+    setCategory(next);
+    navigate('settings');
+  };
+  const openSources = () => openSettings('sources');
+  const openStart = () => {
+    setLibraryLanding(true);
+    setManualOnly(false);
+    navigate('library');
+  };
+  const openLibrary = (manual = false) => {
+    setLibraryLanding(false);
+    setManualOnly(manual);
+    if (manual) setQueryOverride({ ...defaultLibraryQuery, sort: query.sort });
+    navigate('library');
+  };
+  const openStore = (category: StoreCategory) => {
+    setStoreCategory(category);
+    navigate('store');
+  };
+  const openStoreApp = (appId: number) => {
+    navigate('store');
+    setStoreApp(appId);
+  };
+  const visitGame = (gameId: string) => {
+    setManualOpen(false);
+    if (!data?.games.some(game => game.gameId === gameId)) {
+      actions.toast(t('Der vorhandene Eintrag ist ausgeblendet. Prüfe seine Quelle.', 'The existing entry is hidden. Check its source.'));
+      return;
+    }
+    setManualOnly(false);
+    setQueryOverride({ ...defaultLibraryQuery, sort: query.sort });
+    setView('library');
+    setSelectedId(gameId);
+  };
+  const renderDetails = (game: GameDto) => (
+    <div key={game.gameId} className="game-page">
+      <GameDetails game={game} actions={actions} onBack={closeGame} onFavorite={canEditSources ? async favorite => {
+        try {
+          await api.gameSetFavorite(game.gameId, favorite);
+          await reload();
+        } catch (error) {
+          console.error(error);
+          actions.toast(ui.favoriteSaveFailed);
+        }
+      } : undefined} />
+      {!game.isTechnical && <GameStoreInfo api={api} gameId={game.gameId} />}
+      {(!game.isTechnical || game.platform === 'local') && (
+        <div className="game-tools">
+          {!game.isTechnical && <SteamGridDbArtwork sgdb={api.sgdb} game={game} canEdit={canEditSources} />}
+          {game.platform === 'local' && <ManualGameActions game={game} manual={api.manual} canEdit={canEditSources} onChange={reload} onVisit={visitGame} />}
+        </div>
+      )}
+    </div>
+  );
+  const changeMode = async (target: boolean) => {
+    if (changingMode.current) return;
+    changingMode.current = true;
+    try {
+      await api.windowSetFullscreen(target);
+      modeKnown.current = true;
+      setFullscreen(target);
+      if (target) navigate('home');
+      else openStart();
+    } catch {
+      actions.toast(t('Der Fenstermodus konnte nicht geändert werden.', 'The window mode could not be changed.'));
+    } finally {
+      changingMode.current = false;
+    }
+  };
+  const exitFullscreen = () => void changeMode(false);
+  const openHome = () => void changeMode(true);
+
+  useEffect(() => {
+    const subscription = api.onWindowModeChanged(next => {
+      modeKnown.current = true;
+      setFullscreen(next);
+      if (!next) setView(previous => previous === 'home' ? 'library' : previous);
+    });
+    return () => { void subscription.then(unlisten => unlisten(), () => {}); };
+  }, [api]);
+
+  useEffect(() => {
+    if (!settings.settings || modeKnown.current) return;
+    modeKnown.current = true;
+    setFullscreen(settings.settings.fullscreen);
+    if (settings.settings.fullscreen) setView('home');
+  }, [settings.settings]);
+
+  useEffect(() => { setQueryOverride(null); }, [preferences.defaultPlatforms, preferences.installedOnly, preferences.favoritesOnly, preferences.librarySort]);
+
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof Element && event.target.closest('select, dialog, [role="dialog"], [role="menu"]'))) {
+        if (detailId) closeGame();
+        else if (storeApp !== null) setStoreApp(null);
+        else if (fullscreen) exitFullscreen();
+      }
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  });
+  const toast = actions.toast;
+  useEffect(() => {
+    const subscription = api.manual.onOverlap(({ manualGameId }) => {
+      toast(t('Eine Plattform hat die EXE eines manuellen Spiels erkannt.', 'A platform detected a manually added game’s executable.'), 'info', undefined, {
+        label: t('Zum manuellen Eintrag', 'Go to manual entry'),
+        run: () => { setManualOnly(false); setView('library'); setSelectedId(manualGameId); },
+      });
+    });
+    return () => { void subscription.then(unlisten => unlisten(), () => {}); };
+  }, [api, t, toast]);
+  const addManual = !fullscreen && canEditSources && (
+    <button className="manual-add" type="button" onClick={() => setManualOpen(true)}>
+      <Icon name="plus" />{t('Manuelles Spiel hinzufügen', 'Add a game manually')}
+    </button>
+  );
+  const finishOnboarding = async () => {
+    if (completing.current) return;
+    completing.current = true;
+    setCompletionError(false);
+    try {
+      await api.onboardingComplete();
+      setOnboardingDone(true);
+    } catch (error) {
+      console.error(error);
+      setCompletionError(true);
+    } finally {
+      completing.current = false;
+    }
+  };
+
+  return (
+    <div className={fullscreen ? 'shell fullscreen-shell' : 'shell'}>
+      <nav aria-label={t('Hauptnavigation', 'Main navigation')}>
+        <div className="brand">
+          <span className="signet" aria-hidden="true" />
+          <span className="label">ICHI</span>
+        </div>
+        <div className="nav-links">
+          {fullscreen && <button type="button" className="nav-item" aria-current={view === 'home' ? 'page' : undefined} title={ui.home} onClick={() => navigate('home')}><Icon name="home" /><span className="label">{ui.home}</span></button>}
+          {!fullscreen && onboardingDone === true && (
+            <button type="button" className="nav-item" aria-current={view === 'library' && libraryLanding ? 'page' : undefined}
+              title="Start" onClick={openStart}>
+              <Icon name="home" /><span className="label">Start</span>
+            </button>
+          )}
+          <button type="button" className="nav-item" aria-current={view === 'library' && (fullscreen || !libraryLanding || onboardingDone !== true) ? 'page' : undefined} title={t('Bibliothek', 'Library')} onClick={() => openLibrary()}>
+            <Icon name="library" />
+            <span className="label">{t('Bibliothek', 'Library')}</span>
+          </button>
+          {onboardingDone === true && (
+            <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title="Store" onClick={() => openStore(storeCategory)}>
+              <Icon name="store" /><span className="label">Store</span>
+            </button>
+          )}
+          <button type="button" className="nav-item" aria-current={view === 'settings' && !managingSources ? 'page' : undefined} title={t('Einstellungen', 'Settings')} onClick={() => openSettings('general')}>
+            <Icon name="settings" />
+            <span className="label">{t('Einstellungen', 'Settings')}</span>
+          </button>
+          <button type="button" className="nav-item" aria-current={managingSources ? 'page' : undefined} title={sourceText.title} onClick={openSources}>
+            <Icon name="sources" />
+            <span className="label">{sourceText.title}</span>
+            {sourceProblem && (
+              <span className="badge" role="img" aria-label={sourceText.navBadge}>
+                ⚠
+              </span>
+            )}
+          </button>
+        </div>
+        {fullscreen ? (
+          <button type="button" className="nav-item mode-action" title={ui.toDesktop} onClick={exitFullscreen}><Icon name="desktop" /><span className="label">{ui.toDesktop}</span></button>
+        ) : data && onboardingDone === true && (
+          <button type="button" className="nav-item mode-action" title={ui.fullscreen} onClick={openHome}><Icon name="fullscreen" /><span className="label">{ui.fullscreen}</span></button>
+        )}
+      </nav>
+      <main ref={main}>
+        {!selected && (view === 'settings' || view === 'home') && <div className={view === 'home' ? 'sr-only' : 'page-heading'}>
+          <h1>{view === 'settings' ? t('Einstellungen', 'Settings') : ui.home}</h1>
+        </div>}
+        {/* ES-10: stays above every other banner and cannot be closed. */}
+        {appStatus?.dbReadOnly && (
+          <div className="banner" role="status">
+            <span aria-hidden="true">⚠</span>
+            <span>
+              <strong>{readOnlyTitle}</strong>
+              <br />
+              {readOnlyText(appStatus.dbReadOnlyReason)}
+            </span>
+          </div>
+        )}
+        {failed && (
+          <div className="banner" role="alert">
+            <span aria-hidden="true">⚠</span>
+            {t('Die Bibliothek konnte nicht geladen werden.', 'The library could not be loaded.')}
+            <button type="button" onClick={() => void reload()}>
+              {t('Erneut versuchen', 'Try again')}
+            </button>
+          </div>
+        )}
+        {view === 'settings' ? (
+          <Settings category={category} onCategory={setCategory} model={settings} writable={canEditSources}
+            sources={data ? <SourcesPage api={api} sources={data.sources} games={data.games} actions={sourceActions} onRetry={() => void reload()} onShowManual={() => openLibrary(true)} /> : <Loading text={t('Quellen werden geladen …', 'Loading sources…')} />}
+            artwork={<SteamGridDbSettings sgdb={api.sgdb} canEdit={canEditSources} />}
+            onQuit={() => void api.appQuit().catch(() => actions.toast(t('ICHI konnte nicht beendet werden.', 'ICHI could not quit.')))}
+          />
+        ) : view === 'store' ? (
+          storeApp !== null
+            ? <StoreAppPage key={storeApp} api={api} appId={storeApp} onBack={() => setStoreApp(null)} />
+            : <StorePage api={api} category={storeCategory} onCategory={setStoreCategory} onOpen={openStoreApp} />
+        ) : selected ? renderDetails(selected) : data ? view === 'home' ? (
+          <Home games={data.games} preferences={preferences} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
+        ) : !fullscreen && onboardingSources && !selectedId ? (
+          <>
+            <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>
+            <Onboarding sources={onboardingSources} games={data.games} actions={sourceActions} onDone={() => void finishOnboarding()} onOpenSources={openSources} completionError={completionError ? onboardingText.saveFailed : null} />
+          </>
+        ) : libraryLanding && !fullscreen && onboardingDone === true && selectVisibleGames(data.games, preferences, 'desktop', language).length > 0 ? (
+          <Start api={api} games={data.games} preferences={preferences} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} onLibrary={() => openLibrary()} />
+        ) : (
+          <Library {...data} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
+            addManual={addManual} />
+        ) : (
+          <>
+            {view === 'library' && <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>}
+            {!failed && <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />}
+          </>
+        )}
+      </main>
+      {manualOpen && (
+        <ManualGameDialog api={api} onCancel={() => setManualOpen(false)} onVisit={visitGame} onAdded={result => {
+          setOnboardingDone(true);
+          setManualOpen(false);
+          openLibrary(true);
+          setSelectedId(result.gameId);
+          actions.toast(result.reactivated ? t('Manuelles Spiel reaktiviert.', 'Manual game reactivated.') : t('Manuelles Spiel hinzugefügt.', 'Manual game added.'));
+          if (result.artworkLinkFailed) actions.toast(t('Die SteamGridDB-Zuordnung konnte nicht gespeichert werden.', 'The SteamGridDB match could not be saved.'));
+          void reload();
+        }} />
+      )}
+      <div className="sr-only" role="status">
+        {actions.announcement}
+      </div>
+      <Toasts toasts={actions.toasts} dismiss={actions.dismiss} onDetails={actions.showDetails} />
+    </div>
+  );
+}
+
+function Library({ games, adapters, sources, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, addManual }: LibraryData & {
+  preferences: UserPreferences;
+  actions: Actions;
+  sourceActions: SourceActions;
+  onSelect: (id: string) => void;
+  onOpenSources: () => void;
+  fullscreen: boolean;
+  manualOnly: boolean;
+  onClearManual: () => void;
+  onExit: () => void;
+  query: LibraryQuery;
+  onQueryChange: (query: LibraryQuery) => void;
+  addManual: ReactNode;
+}) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const { adapterErrorText, sources: sourceText, sourceName, status: statusText, ui } = useI18n();
+  const allVisible = selectVisibleGames(games, preferences, fullscreen ? 'fullscreen' : 'desktop', language);
+  const scoped = manualOnly ? allVisible.filter(game => game.platform === 'local') : allVisible;
+  const visible = queryLibrary(scoped, query, language);
+  const filtered = manualOnly || query.platforms.length > 0 || query.installedOnly || query.favoritesOnly;
+  const gridProps = { onSelect, actions };
+  const scanning = adapters.filter((a) => a.scanning).map((a) => sourceName[a.platform]);
+  const scanningText = scanning.length ? t(`${scanning.join(', ')} wird eingelesen …`, `Scanning ${scanning.join(', ')}…`) : '';
+  const errors = adapters.filter((a) => a.state === 'error');
+  const missing = adapters.filter((a) => a.state === 'not_installed');
+
+  return (
+    <>
+      {/* ES-4: only while there is a library to keep; otherwise the empty state explains the error. */}
+      {!fullscreen && games.length > 0 && (
+        <>
+          {errors.map((a) => (
+            <Banner key={`${a.platform}:${a.errorCode}`}>
+              {adapterErrorText(sourceName[a.platform], a.errorCode)}
+              <br />
+              {t('Die zuletzt bekannten Spiele bleiben sichtbar.', 'Previously known games remain visible.')}
+            </Banner>
+          ))}
+          {missing.map((a) => (
+            <Banner key={`${a.platform}:missing`}>
+              {t(`${sourceName[a.platform]} wurde im gewählten Ordner nicht mehr gefunden. Spiele aus ${sourceName[a.platform]} lassen sich nicht starten.`, `${sourceName[a.platform]} was not found in the selected folder. Its games cannot be launched.`)}
+              <button type="button" onClick={onOpenSources}>
+                {sourceText.openSources}
+              </button>
+            </Banner>
+          ))}
+        </>
+      )}
+      {visible.length > 0 && <h1 className="sr-only">{t('Bibliothek', 'Library')}</h1>}
+      <div className="page-heading library-heading">
+        {visible.length > 0 ? (
+          <h2 className="collection-heading">{ui.allGames} <span>· {filtered ? t(`${visible.length} von ${allVisible.length}`, `${visible.length} of ${allVisible.length}`) : visible.length}</span></h2>
+        ) : <h1>{t('Bibliothek', 'Library')}</h1>}
+        {addManual}
+      </div>
+      {manualOnly && <button className="library-scope" type="button" aria-pressed="true" onClick={onClearManual}>{sourceText.groupManual} ×</button>}
+      {allVisible.length > 0 && <LibraryControls games={scoped} query={query} onChange={onQueryChange} />}
+      {visible.length > 0 ? (
+        <div className={`library ${preferences.coverSize === 'compact' ? 'compact-covers' : ''}`}>
+          {scanningText && <Loading text={scanningText} />}
+          <GameGrid games={visible} label={ui.allGames} layout={preferences.libraryView} {...gridProps} />
+        </div>
+      ) : allVisible.length > 0 ? (
+        <section className="empty" aria-live="polite">
+          <h2>{statusText.filterEmpty}</h2>
+          <button type="button" onClick={() => { onQueryChange({ ...defaultLibraryQuery, sort: query.sort }); onClearManual(); }}>{statusText.clearFilters}</button>
+        </section>
+      ) : fullscreen ? (
+        <section className="empty">
+          <h2>{ui.homeEmpty}</h2>
+          <p>{ui.homeSetup}</p>
+          <button type="button" className="primary" onClick={onExit}>{ui.toDesktop}</button>
+        </section>
+      ) : (
+        <Empty games={games} adapters={adapters} sources={sources} scanningText={scanningText} actions={sourceActions} onOpenSources={onOpenSources} />
+      )}
+    </>
+  );
+}
+
+/** ES-2 and ES-3 (empty-states.md). Actions that need a missing command ("Spiel hinzufügen …", "Details") are omitted. */
+function Empty({ games, adapters, sources, scanningText, actions, onOpenSources }: LibraryData & { scanningText: string; actions: SourceActions; onOpenSources: () => void }) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const { adapterErrorText, sources: sourceText, sourceName } = useI18n();
+  if (scanningText) {
+    return (
+      <>
+        <Loading text={scanningText} />
+        <div className="skeleton" aria-hidden="true">
+          <div />
+          <div />
+          <div />
+        </div>
+      </>
+    );
+  }
+
+  const { technical, hidden } = countInvisible(games);
+  const added = sources?.filter((s) => s.configured) ?? [];
+  const active = sources ? added.filter((s) => s.localEnabled).map((s) => s.platform) : adapters.map((a) => a.platform);
+  // Only platforms the user added are ever named (A1).
+  const names = active.map((platform) => sourceName[platform]);
+  const list = names.length ? new Intl.ListFormat(language).format(names) : null;
+  const stateOf = (platform: string) => adapters.find((a) => a.platform === platform); // the adapter status is the one source for scan results
+  const missing = active.filter((platform) => stateOf(platform)?.state === 'not_installed');
+  const rescan = () => added.filter((s) => s.localEnabled).forEach((s) => void actions.rescan(s.platform));
+  let title = t('Keine Spiele gefunden', 'No games found');
+  let text = '';
+  let action: { label: string; run: () => void } | null = null;
+
+  if (technical && hidden) {
+    title = t('Alle Einträge sind ausgeblendet', 'All entries are hidden');
+    text = t(`${hidden} ausgeblendete Spiele und ${technical} technische Komponenten.`, `${hidden} hidden games and ${technical} technical components.`);
+  } else if (hidden) {
+    title = t('Alle Spiele sind ausgeblendet', 'All games are hidden');
+  } else if (technical) {
+    text = t(`${list ?? 'Die Quelle'} hat nur technische Komponenten (${technical}), z. B. Steamworks Common Redistributables. Installiere ein Spiel, dann erscheint es hier.`, `${list ?? 'The source'} only has technical components (${technical}), such as Steamworks Common Redistributables. Install a game to see it here.`);
+    action = { label: sourceText.rescan, run: rescan };
+  } else if (sources && added.length === 0) {
+    title = t('Noch keine Spiele', 'No games yet');
+    text = t('Füge eine Plattform oder ein Spiel hinzu.', 'Add a platform or a game.');
+    action = { label: t('Plattform hinzufügen …', 'Add a platform…'), run: onOpenSources };
+  } else if (sources && active.length === 0) {
+    title = t('Keine Quelle aktiv', 'No active source');
+    text = t('Schalte eine Quelle ein oder füge ein Spiel hinzu.', 'Enable a source or add a game.');
+    action = { label: sourceText.openSources, run: onOpenSources };
+  } else if (missing.length > 0 && missing.length === active.length) {
+    const name = sourceName[missing[0]];
+    title = missing.length === 1 ? t(`${name} nicht gefunden`, `${name} not found`) : t('Plattformen nicht gefunden', 'Platforms not found');
+    text = missing.length === 1 ? t(`${name} wurde im gewählten Ordner nicht gefunden.`, `${name} was not found in the selected folder.`) : t(`${list} wurden in den gewählten Ordnern nicht gefunden.`, `${list} were not found in the selected folders.`);
+    const source = added.find((s) => s.platform === missing[0]);
+    if (source) action = { label: sourceText.changeFolder, run: () => void actions.changeFolder(source.platform) };
+  } else if (active.length && active.every((platform) => stateOf(platform)?.state === 'error')) {
+    title = t('Spiele konnten nicht eingelesen werden', 'Games could not be scanned');
+    text = active.map((platform) => adapterErrorText(sourceName[platform], stateOf(platform)?.errorCode ?? null)).join(' ');
+    action = { label: sourceText.retry, run: rescan };
+  } else if (active.length) {
+    text = t(`${list} melden derzeit keine Spiele.`, `${list} currently report no games.`);
+    action = { label: sourceText.rescan, run: rescan };
+  }
+
+  return (
+    <section className="empty" aria-live="polite">
+      <span className="signet" aria-hidden="true" />
+      <h2>{title}</h2>
+      {text && <p>{text}</p>}
+      {action && (sources || action.run === onOpenSources) && (
+        <button type="button" className="primary" disabled={!actions.canEdit && action.run !== onOpenSources} onClick={action.run}>
+          {action.label}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Loading({ text }: { text: string }) {
+  return (
+    <div className="loading" role="status">
+      <div className="progress" aria-hidden="true" />
+      {text}
+    </div>
+  );
+}
+
+function Banner({ children }: { children: ReactNode }) {
+  const t = useTranslation();
+  const [closed, setClosed] = useState(false);
+  if (closed) return null;
+  return (
+    <div className="banner" role="status">
+      <span aria-hidden="true">⚠</span>
+      <span>{children}</span>
+      <button type="button" onClick={() => setClosed(true)}>
+        {t('Schließen', 'Close')}
+      </button>
+    </div>
+  );
+}

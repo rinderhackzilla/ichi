@@ -1,0 +1,8 @@
+"AppState"
+{
+	"appid"		"abc"
+	"name"		"Bad Id"
+	"StateFlags"		"4"
+	"installdir"		"BadId"
+	"LastPlayed"		"0"
+}

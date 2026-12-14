@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["crates/ichi-core", "src-tauri"]
+exclude = ["spikes"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.97.0"
+publish = false

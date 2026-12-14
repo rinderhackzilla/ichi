@@ -1,0 +1,68 @@
+{
+  "_comment": "Expected results of the RECOMMENDED scan semantics (see docs/spikes/S4-steam-fixtures.md). 'registry' = SteamPath relative to the materialized case dir; null = no registry value. library = index in libraryfolders.vdf (legacy: 0 = Steam root).",
+  "normal": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1001", "name": "Example Game One", "installdir": "Example Game One", "library": 0, "state": "installed", "lastPlayed": 1764000000},
+      {"appid": "1002", "name": "Example Game Two", "installdir": "ExampleGameTwo", "library": 0, "state": "installed", "lastPlayed": null}
+    ], "skipped": [], "unavailableLibraries": []}}
+  },
+  "two_libraries": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1001", "name": "Example Game One", "installdir": "Example Game One", "library": 0, "state": "installed", "lastPlayed": 1764000000},
+      {"appid": "1003", "name": "Example Game Three", "installdir": "Example Game Three", "library": 1, "state": "installed", "lastPlayed": 1760000000},
+      {"appid": "1004", "name": "Example Game Four", "installdir": "EGFour", "library": 1, "state": "installed", "lastPlayed": 1750000000}
+    ], "skipped": [], "unavailableLibraries": []}}
+  },
+  "broken_acf": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1001", "name": "Example Game One", "installdir": "Example Game One", "library": 0, "state": "installed", "lastPlayed": null}
+    ], "skipped": [
+      {"file": "appmanifest_1010.acf", "reason": "invalid", "appid": "1010"},
+      {"file": "appmanifest_1011.acf", "reason": "invalid", "appid": "1011"},
+      {"file": "appmanifest_1012.acf", "reason": "invalid", "appid": "1012"},
+      {"file": "appmanifest_1013.acf", "reason": "invalid", "appid": "1013"}
+    ], "unavailableLibraries": []}}
+  },
+  "missing_libraryfolders": {
+    "result": {"detect": "Available", "scan": {"error": "LIBRARYFOLDERS_MISSING"}}
+  },
+  "steam_not_installed": {
+    "registry": null,
+    "result": {"detect": "NotInstalled"}
+  },
+  "steam_path_dangling": {
+    "result": {"detect": "NotInstalled"}
+  },
+  "unicode_and_spaces": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1020", "name": "Example™ Game: Edition® — Remastered", "installdir": "Example Game Remastered", "library": 0, "state": "installed", "lastPlayed": null},
+      {"appid": "1021", "name": "Café Déjà Vu 日本語", "installdir": "Café Déjà Vu", "library": 1, "state": "installed", "lastPlayed": 1764100000},
+      {"appid": "1022", "name": "Quote \"Inside\" Title", "installdir": "Quote Inside", "library": 1, "state": "installed", "lastPlayed": null}
+    ], "skipped": [], "unavailableLibraries": []}}
+  },
+  "non_c_drive_parse_only": {
+    "parse": ["C:\\Program Files (x86)\\Steam", "F:\\SteamLibrary", "D:\\SteamLibrary"]
+  },
+  "stale_library": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1001", "name": "Example Game One", "installdir": "Example Game One", "library": 0, "state": "installed", "lastPlayed": null}
+    ], "skipped": [], "unavailableLibraries": [1]}}
+  },
+  "legacy_libraryfolders": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1001", "name": "Example Game One", "installdir": "Example Game One", "library": 0, "state": "installed", "lastPlayed": null},
+      {"appid": "1005", "name": "Example Game Five", "installdir": "Example Game Five", "library": 1, "state": "installed", "lastPlayed": null}
+    ], "skipped": [], "unavailableLibraries": []}}
+  },
+  "field_variants": {
+    "result": {"detect": "Available", "scan": {"listings": [
+      {"appid": "1032", "name": "No LastPlayed", "installdir": "No LastPlayed", "library": 0, "state": "installed", "lastPlayed": null},
+      {"appid": "1033", "name": "Extra Fields CRLF BOM", "installdir": "Extra Fields", "library": 0, "state": "installed", "lastPlayed": 1764200000},
+      {"appid": "1034", "name": "Dir Missing", "installdir": "Dir Missing", "library": 0, "state": "missing", "lastPlayed": null}
+    ], "skipped": [
+      {"file": "appmanifest_1030.acf", "reason": "not_fully_installed", "appid": "1030"},
+      {"file": "appmanifest_1031.acf", "reason": "not_fully_installed", "appid": "1031"},
+      {"file": "appmanifest_228980.acf", "reason": "tool", "appid": "228980"}
+    ], "unavailableLibraries": []}}
+  }
+}

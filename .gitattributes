@@ -1,0 +1,4 @@
+# Steam fixtures must keep their exact bytes (LF, CRLF, BOM cases); core.autocrlf is true system-wide.
+crates/ichi-core/tests/fixtures/** -text
+# Generated IPC types: written with LF by the generator, keep LF in the repository and checkout.
+frontend/src/shared/ipc/generated/** text eol=lf

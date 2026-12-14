@@ -1,0 +1,11 @@
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"{{FIXTURE_ROOT}}\\Program Files (x86)\\Steam"
+	}
+	"1"
+	{
+		"path"		"{{FIXTURE_ROOT}}\\Spiele Ü 日本\\SteamLibrary"
+	}
+}

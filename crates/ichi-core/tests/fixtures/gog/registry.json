@@ -1,0 +1,58 @@
+{
+  "_comment": "S5 GOG spike (2026-12-14). Read-only reg query of HKLM\\SOFTWARE\\WOW6432Node\\GOG.com, anonymized: install drive and library folder replaced (real: another drive, not DefaultPackPath), INSTALLDATE kept as observed. One real game; GalaxyClient 2.1.13.83. 'before_galaxy' is the observed state on the same machine before Galaxy was installed (one GOG game uninstalled earlier).",
+  "after_galaxy": {
+    "root": {
+      "DefaultPackPath": "C:\\GOG Games\\",
+      "DesktopIcon": "ON"
+    },
+    "GalaxyClient": {
+      "clientExecutable": "GalaxyClient.exe",
+      "version": "2.1.13.83",
+      "paths": {
+        "client": "C:\\Program Files\\GOG Galaxy"
+      }
+    },
+    "protocol": {
+      "goggalaxy": "\"C:\\Program Files\\GOG Galaxy\\GalaxyClient.exe\" /urlProtocol=\"%1\""
+    },
+    "Games": {
+      "1377413834": {
+        "installer_language": "english",
+        "gameName": "Spells & Secrets",
+        "gameID": "1377413834",
+        "productID": "1377413834",
+        "language": "english",
+        "lang_code": "en-US",
+        "path": "D:\\GameLib\\Spells & Secrets",
+        "startMenu": "Spells & Secrets",
+        "ver": "1.0.3",
+        "uninstallCommand": "D:\\GameLib\\Spells & Secrets\\unins000.exe",
+        "workingDir": "D:\\GameLib\\Spells & Secrets",
+        "exe": "D:\\GameLib\\Spells & Secrets\\Spells & Secrets.exe",
+        "exeFile": "Spells & Secrets.exe",
+        "launchParam": "",
+        "launchCommand": "D:\\GameLib\\Spells & Secrets\\Spells & Secrets.exe ",
+        "startMenuLink": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Spells & Secrets [GOG.com]\\Spells & Secrets",
+        "dependsOn": "",
+        "supportLink": "",
+        "BUILDID": "57222061572393507",
+        "INSTALLDATE": "2026-12-14 09:58:44",
+        "DLC": ""
+      }
+    }
+  },
+  "before_galaxy": {
+    "root": {
+      "DefaultPackPath": "C:\\GOG Games\\",
+      "DesktopIcon": "ON"
+    },
+    "Dependencies": {
+      "687268e38f72bf3c82b366b69ab658a2": 1
+    },
+    "GalaxyClient": null,
+    "protocol": {
+      "goggalaxy": null
+    },
+    "Games": {}
+  }
+}
