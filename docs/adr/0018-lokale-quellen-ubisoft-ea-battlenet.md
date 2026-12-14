@@ -31,4 +31,4 @@ Je Plattform ein lokaler Adapter: nur lesend, offline, ohne Anmeldung, ohne vers
 ## Folgen
 - Unter Linux nur mit Unit-Tests auf nachgebildeten Registry-Daten und Dateien geprüft. Auf Windows ungeprüft: echte Registry-Einträge, URI-Starts, Battle.net-Startparameter.
 - Neue Battle.net-Spiele brauchen einen Eintrag in der UID-Tabelle; unbekannte UIDs erscheinen ohne Startziel.
-- Die Launcher-Regel aus ADR-0007/0011/0013 bleibt unverändert; zum direkten Exe-Start siehe `docs/reports/2026-12-15-direktstart-exe.md`.
+- Die Launcher-Regel aus ADR-0007/0011/0013 bleibt unverändert; der PO hat am 2026-12-15 entschieden, den Launcher-Start beizubehalten (kein Exe-Direktstart). Hintergrund: `docs/reports/2026-12-15-direktstart-exe.md`.

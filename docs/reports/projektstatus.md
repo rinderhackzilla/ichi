@@ -15,7 +15,7 @@ Auftrag des PO vom 2026-12-14: Design stark überarbeiten, weitere Plattformen, 
 | Kombinierte Freundesliste | umgesetzt für Steam; andere Plattformen gesperrt bzw. ohne Konto | ADR-0020 |
 | Design: Desktop-Modus, Vollbild im Big-Picture-Stil, Themes, Akzentfarben, Glas abschaltbar | umgesetzt, zweite Design-Runde nach den Zusatzfunktionen | ADR-0017 |
 | Zusatzfunktionen: Statistik, Schnellsuche (Strg+K), Zufallsspiel, Hinweise bei Freunde-Aktivität, Angebote auf der Startseite | umgesetzt, Tests | – |
-| Direkter Exe-Start je Plattform | geprüft, Bericht; Launcher-Regel unverändert | `docs/reports/2026-12-15-direktstart-exe.md` |
+| Direkter Exe-Start je Plattform | geprüft; PO entschied 2026-12-15 „Launcher behalten“ (Option 1) | `docs/reports/2026-12-15-direktstart-exe.md` |
 
 **Gewählte Standards (zur Bestätigung durch den PO):** Theme `graphite`, Akzent `blue`, Glas an (abschaltbar über „Transparenz reduzieren“), Marktdaten an, Preise in US-Dollar (CheapShark), Freunde-Hinweise höchstens drei je Aktualisierung, Zufallsspiel nur aus installierten, startbereiten Spielen (lange nicht gespielte werden bevorzugt), Statistik: „Lange nicht gespielt“ ab 90 Tagen, „Neu“ bis 30 Tage.
 
@@ -23,7 +23,7 @@ Auftrag des PO vom 2026-12-14: Design stark überarbeiten, weitere Plattformen, 
 
 **Nur auf Windows prüfbar:** Registry-Leser und Starts der neuen Launcher, Launch-URIs, WebView2-Darstellung inklusive Glas, Live-Abrufe (Steam, CheapShark, Freunde), Controller mit echter Hardware.
 
-**Offene Entscheidungen des PO:** ADR-0017 bis ADR-0020 annehmen; Exe-Direktstart (Option 1 beibehalten, 2 GOG je Spiel, 3 allgemein); Freunde weiterer Plattformen; Marktdaten Standard an oder aus; weitere Quellen (Amazon Games, itch.io) nicht begonnen.
+**Offene Entscheidungen des PO:** ADR-0017 bis ADR-0020 annehmen; Freunde weiterer Plattformen; Marktdaten Standard an oder aus; weitere Quellen (Amazon Games, itch.io) nicht begonnen.
 
 ## Meilensteine
 | Meilenstein | Stand | Quelle |
@@ -102,5 +102,6 @@ Verbindlich in ADR-0007 „Konsequenzen“ (Kriterien 1–7, Controller-Kriteriu
 | 2026-12-08 | T1 abgenommen; B-03 Beta-Blocker | `docs/reports/T1-fortschritt.md` |
 | 2026-12-09 | R-05 freigegeben; QA-Branch und Checkpoints nicht löschen | dieser Bericht |
 | 2026-12-09 | S2 abgeschlossen mit Einschränkungen; ADR-0007 Kriterien 1–6 und Schließen/Absturz | `docs/spikes/S2-launch.md`, ADR-0007 |
+| 2026-12-15 | Exe-Direktstart: Option 1, Plattformspiele starten weiter nur über den Launcher | `docs/reports/2026-12-15-direktstart-exe.md` |
 | 2026-12-14 | Ausbau zum Gaming-Hub, Design-Regeln aus creative-foundation §2.4 (Glas, Freunde, Steam-Nähe) aufgehoben | ADR-0017 bis ADR-0020 |
 | 2026-12-09 | T2: T2-E1–T2-E4, O-T2-1–5, A1/A2, O-LS1–6, B1; T2a noch nicht freigegeben | dieser Bericht |

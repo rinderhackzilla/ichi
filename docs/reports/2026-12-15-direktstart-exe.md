@@ -2,7 +2,7 @@
 
 Stand: 2026-12-15. Frage des PO (2026-12-14): Kann ICHI Plattformspiele direkt über ihre EXE starten, oder muss der Start über die Plattform laufen?
 
-**Kurzantwort:** Technisch ist das je Plattform und je Spiel verschieden. Bei GOG geht es meistens, bei Steam nur bei einem Teil der Spiele, bei Epic, EA, Ubisoft und Battle.net in der Regel nicht ohne den Launcher. Wo das Spiel selbst den Launcher verlangt, wäre ein Direktstart nur mit Eingriffen möglich, die ICHI nicht macht (E7: keine DRM-Umgehung, keine fremden Zugangsdaten). **Die Launcher-Vorgabe (ADR-0007, ADR-0011, ADR-0013) bleibt unverändert, bis der PO anders entscheidet.** Optionen dafür stehen unten.
+**Kurzantwort:** Technisch ist das je Plattform und je Spiel verschieden. Bei GOG geht es meistens, bei Steam nur bei einem Teil der Spiele, bei Epic, EA, Ubisoft und Battle.net in der Regel nicht ohne den Launcher. Wo das Spiel selbst den Launcher verlangt, wäre ein Direktstart nur mit Eingriffen möglich, die ICHI nicht macht (E7: keine DRM-Umgehung, keine fremden Zugangsdaten). **Entscheidung des PO (2026-12-15): Option 1, „Launcher behalten“.** Die Launcher-Vorgabe (ADR-0007, ADR-0011, ADR-0013) bleibt unverändert; Plattformspiele starten weiterhin nur über ihren Launcher.
 
 ## Je Plattform
 
@@ -25,6 +25,9 @@ Stand: 2026-12-15. Frage des PO (2026-12-14): Kann ICHI Plattformspiele direkt �
 - Bei Steam startet das Spiel trotzdem neu über Steam; der Direktstart bringt dort nichts außer bei DRM-freien Titeln.
 
 ## Optionen für den PO
+
+**Entschieden 2026-12-15: Option 1.** Option 2 und 3 werden nicht umgesetzt.
+
 
 1. **Wie bisher (Standard):** alle Plattformspiele über den Launcher. Keine Änderung.
 2. **Direktstart nur für GOG, pro Spiel einschaltbar:** ICHI kennt den Installationspfad aus der GOG-Registry; ein Schalter „Direkt starten (ohne Galaxy)“ im Spieldetail. Erfordert eine Änderung der Launcher-Vorgabe in ADR-0007/0011/0013.
