@@ -1,5 +1,5 @@
 import { commands, events } from './generated/bindings';
-import type { AddInput_Deserialize, FolderKind, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AddInput_Deserialize, FolderKind, FriendsDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
@@ -8,6 +8,9 @@ export type StoreItem = StoreItemDto_Serialize;
 export type StoreFeatured = StoreFeaturedDto_Serialize;
 export type StoreDetails = StoreDetailsDto_Serialize;
 export type MarketInfo = MarketInfoDto_Serialize;
+export type Friends = FriendsDto_Serialize;
+export type Friend = Friends['friends'][number];
+export type FriendSource = Friends['sources'][number];
 /** Exactly one of both: a library game or a Steam store app. */
 export type StoreTarget = { gameId: string } | { appId: number };
 
@@ -17,6 +20,8 @@ export interface Api {
   sgdb: typeof sgdbApi;
   manual: typeof manualApi;
   store: typeof storeApi;
+  /** ADR-0020: combined friends list of all connected accounts that allow it. */
+  friendsList(): Promise<Friends>;
   libraryList(): Promise<GameDto[]>;
   adapterStatusList(): Promise<AdapterStatusDto[]>;
   appStatus(): Promise<AppStatusDto>;
@@ -106,6 +111,7 @@ export const api: Api = {
   sgdb: sgdbApi,
   manual: manualApi,
   store: storeApi,
+  friendsList: () => unwrap(commands.friendsList()),
   libraryList: () => unwrap(commands.libraryList()),
   adapterStatusList: () => unwrap(commands.adapterStatusList()),
   appStatus: () => unwrap(commands.appStatus()),

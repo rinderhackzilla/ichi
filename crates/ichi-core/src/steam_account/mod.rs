@@ -4,8 +4,8 @@ pub mod openid;
 
 use crate::account_http::Http;
 use crate::accounts::{
-    AccountConnector, AccountError, AccountInfo, AccountSnapshot, Achievement, AuthKind, Metadata,
-    Playtime, SecretHandle, SyncScope,
+    AccountConnector, AccountError, AccountInfo, AccountSnapshot, Achievement, AuthKind, Friend,
+    Metadata, Playtime, Presence, SecretHandle, SyncScope,
 };
 use crate::domain::{now_unix, unix_to_iso, CoreErrorCode as Code, Platform};
 use crate::secrets::{Secret, SecretKind};
@@ -201,6 +201,98 @@ impl SteamConnector {
     }
 }
 
+/// ADR-0020: Steam friends with the user's own Web API key. `GetFriendList` answers 401 when the friend list is
+/// private; that is reported as `ACCOUNT_PROFILE_PRIVATE`.
+pub fn parse_friend_ids(status: u16, body: &[u8]) -> Result<Vec<String>, AccountError> {
+    match status {
+        200 => {}
+        401 | 403 => return Err(Code::AccountProfilePrivate.into()),
+        _ => return Err(Code::AccountFormatChanged.into()),
+    }
+    let value: Value = serde_json::from_slice(body).map_err(|_| Code::AccountFormatChanged)?;
+    let Some(friends) = value.pointer("/friendslist/friends") else {
+        // An account without friends answers `{}`.
+        return Ok(Vec::new());
+    };
+    Ok(friends
+        .as_array()
+        .ok_or(Code::AccountFormatChanged)?
+        .iter()
+        .filter(|f| f.get("relationship").and_then(Value::as_str) == Some("friend"))
+        .filter_map(|f| f.get("steamid").and_then(Value::as_str))
+        .filter(|id| openid::is_steam_id(id))
+        .map(str::to_owned)
+        .collect())
+}
+
+/// `GetPlayerSummaries/v2` players → friends. `personastate`: 0 offline, 1 online, 2 busy, 3 away, 4 snooze,
+/// 5 looking to trade, 6 looking to play; a running game (`gameextrainfo`) wins over the state.
+pub fn parse_summaries(body: &[u8]) -> Result<Vec<Friend>, AccountError> {
+    let value: Value = serde_json::from_slice(body).map_err(|_| Code::AccountFormatChanged)?;
+    let players = value
+        .pointer("/response/players")
+        .and_then(Value::as_array)
+        .ok_or(Code::AccountFormatChanged)?;
+    Ok(players
+        .iter()
+        .filter_map(|p| {
+            let id = p.get("steamid")?.as_str()?;
+            if !openid::is_steam_id(id) {
+                return None;
+            }
+            let name = p.get("personaname")?.as_str()?.trim();
+            let game = p
+                .get("gameextrainfo")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|g| !g.is_empty())
+                .map(str::to_owned);
+            let state = p.get("personastate").and_then(Value::as_u64).unwrap_or(0);
+            let presence = match (state, &game) {
+                (_, Some(_)) => Presence::InGame,
+                (0, None) => Presence::Offline,
+                (2, None) => Presence::Busy,
+                (3 | 4, None) => Presence::Away,
+                (_, None) => Presence::Online,
+            };
+            let avatar = p
+                .get("avatarfull")
+                .or_else(|| p.get("avatarmedium"))
+                .and_then(Value::as_str)
+                .and_then(|a| Url::parse(a).ok())
+                .filter(|u| {
+                    u.scheme() == "https"
+                        && u.host_str()
+                            .is_some_and(|h| h.ends_with(".steamstatic.com"))
+                })
+                .map(|u| u.to_string());
+            Some(Friend {
+                platform: Platform::Steam,
+                id: id.to_owned(),
+                name: if name.is_empty() {
+                    id.to_owned()
+                } else {
+                    name.to_owned()
+                },
+                avatar,
+                presence,
+                game_id: game.as_ref().and(
+                    p.get("gameid")
+                        .and_then(Value::as_str)
+                        .filter(|g| !g.is_empty() && g.bytes().all(|b| b.is_ascii_digit()))
+                        .map(str::to_owned),
+                ),
+                game,
+                last_online_at: p
+                    .get("lastlogoff")
+                    .and_then(Value::as_i64)
+                    .filter(|&t| t > 0)
+                    .map(unix_to_iso),
+            })
+        })
+        .collect())
+}
+
 impl AccountConnector for SteamConnector {
     fn platform(&self) -> Platform {
         Platform::Steam
@@ -211,6 +303,34 @@ impl AccountConnector for SteamConnector {
 
     fn valid_api_key(&self, secret: &Secret) -> bool {
         is_api_key(secret)
+    }
+
+    fn has_friends(&self) -> bool {
+        true
+    }
+
+    fn friends(&self, secrets: &SecretHandle) -> Result<Option<Vec<Friend>>, AccountError> {
+        let (key, id) = Self::credentials(secrets)?;
+        let id = id.expose_str().ok_or(Code::AuthRequired)?;
+        let http = self.api()?;
+        let header = Self::key();
+        let (status, body) = http.get_accepting(
+            &format!("{API}/ISteamUser/GetFriendList/v1/?steamid={id}&relationship=friend"),
+            Some((&header, &key)),
+            &[401, 403],
+        )?;
+        let ids = parse_friend_ids(status, &body)?;
+        let mut friends = Vec::with_capacity(ids.len());
+        // GetPlayerSummaries takes at most 100 IDs per request.
+        for chunk in ids.chunks(100) {
+            secrets.check_running()?;
+            let url = format!(
+                "{API}/ISteamUser/GetPlayerSummaries/v2/?steamids={}",
+                chunk.join(",")
+            );
+            friends.extend(parse_summaries(&http.get(&url, Some((&header, &key)))?)?);
+        }
+        Ok(Some(friends))
     }
 
     fn verify(&self, secrets: &SecretHandle) -> Result<AccountInfo, AccountError> {
@@ -488,5 +608,38 @@ mod tests {
             "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/100/header.jpg",
             "http://cdn.cloudflare.steamstatic.com/steam/apps/10/header.jpg",
         ] { assert!(!valid_asset(url, 10)); }
+    }
+
+    #[test]
+    fn friends_list_and_summaries() {
+        let list = br#"{"friendslist":{"friends":[
+            {"steamid":"76561197960287930","relationship":"friend","friend_since":1},
+            {"steamid":"76561197960287931","relationship":"ignored"},
+            {"steamid":"bad","relationship":"friend"}]}}"#;
+        assert_eq!(parse_friend_ids(200, list).unwrap(), ["76561197960287930"]);
+        assert_eq!(parse_friend_ids(200, b"{}").unwrap(), Vec::<String>::new());
+        assert_eq!(
+            parse_friend_ids(401, b"").unwrap_err().code,
+            Code::AccountProfilePrivate
+        );
+        let summaries = br#"{"response":{"players":[
+            {"steamid":"76561197960287930","personaname":"Gabe","personastate":1,
+             "avatarfull":"https://avatars.steamstatic.com/abc_full.jpg","lastlogoff":1700000000,
+             "gameextrainfo":"Half-Life 3","gameid":"999"},
+            {"steamid":"76561197960287932","personaname":"Ann","personastate":3,
+             "avatarfull":"http://evil.example/a.jpg"},
+            {"steamid":"76561197960287933","personaname":"Off","personastate":0}]}}"#;
+        let friends = parse_summaries(summaries).unwrap();
+        assert_eq!(friends.len(), 3);
+        assert_eq!(friends[0].presence, Presence::InGame);
+        assert_eq!(friends[0].game.as_deref(), Some("Half-Life 3"));
+        assert_eq!(friends[0].game_id.as_deref(), Some("999"));
+        assert_eq!(
+            friends[0].avatar.as_deref(),
+            Some("https://avatars.steamstatic.com/abc_full.jpg")
+        );
+        assert_eq!(friends[1].presence, Presence::Away);
+        assert_eq!(friends[1].avatar, None);
+        assert_eq!(friends[2].presence, Presence::Offline);
     }
 }

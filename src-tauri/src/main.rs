@@ -4,6 +4,7 @@ mod account_commands;
 mod auth_window;
 mod commands;
 mod cover;
+mod friends_commands;
 mod ipc;
 mod logging;
 mod manual_commands;
@@ -78,7 +79,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             store_commands::steam_store_featured,
             store_commands::steam_store_details,
             store_commands::steam_store_open,
-            market_commands::market_info
+            market_commands::market_info,
+            friends_commands::friends_list
         ])
         .events(collect_events![
             ipc::LibraryChanged,

@@ -76,6 +76,7 @@ export const commands = {
 	 *  or of a Steam store app.
 	 */
 	marketInfo: (gameId: string | null, appId: number | null, options?: InvokeOptions) => typedError<MarketInfoDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("market_info", { gameId, appId }, options)),
+	friendsList: (options?: InvokeOptions) => typedError<FriendsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("friends_list", undefined, options)),
 };
 
 /** Events */
@@ -320,6 +321,74 @@ export type ErrorParamsDto = {
 
 export type FolderKind = "workingDir" | "installDir";
 
+export type FriendDto = FriendDto_Serialize | FriendDto_Deserialize;
+
+export type FriendDto_Deserialize = {
+	platform: PlatformDto,
+	id: string,
+	name: string,
+	avatar?: string | null,
+	presence: PresenceDto,
+	game?: string | null,
+	/**  The friend's running game is in the user's library: its ICHI game id. */
+	libraryGameId?: string | null,
+	/**  ISO-8601 UTC. */
+	lastOnlineAt?: string | null,
+};
+
+export type FriendDto_Serialize = {
+	platform: PlatformDto,
+	id: string,
+	name: string,
+	avatar: string | null,
+	presence: PresenceDto,
+	game: string | null,
+	/**  The friend's running game is in the user's library: its ICHI game id. */
+	libraryGameId: string | null,
+	/**  ISO-8601 UTC. */
+	lastOnlineAt: string | null,
+};
+
+export type FriendSourceDto = FriendSourceDto_Serialize | FriendSourceDto_Deserialize;
+
+export type FriendSourceDto_Deserialize = {
+	platform: PlatformDto,
+	state: FriendSourceState,
+	count: number,
+	error?: IpcError_Deserialize | null,
+};
+
+export type FriendSourceDto_Serialize = {
+	platform: PlatformDto,
+	state: FriendSourceState,
+	count: number,
+	error: IpcError_Serialize | null,
+};
+
+export type FriendSourceState = 
+/**  Read successfully. */
+"ok" | 
+/**  Friends are supported, but the account is not connected (or the library is read-only). */
+"notConnected" | 
+/**  No permitted way to read this platform's friends yet (ADR-0020). */
+"unsupported" | 
+/**  Reading failed; see `error`. */
+"failed";
+
+export type FriendsDto = FriendsDto_Serialize | FriendsDto_Deserialize;
+
+export type FriendsDto_Deserialize = {
+	/**  Sorted: in game, online, away, busy, offline; then by name. */
+	friends: FriendDto_Deserialize[],
+	sources: FriendSourceDto_Deserialize[],
+};
+
+export type FriendsDto_Serialize = {
+	/**  Sorted: in game, online, away, busy, offline; then by name. */
+	friends: FriendDto_Serialize[],
+	sources: FriendSourceDto_Serialize[],
+};
+
 /**
  *  One library entry. `isTechnical` is the effective classification (ADR-0004); visibility is decided by the
  *  UI selector in `frontend/src/shared/library/`, never here.
@@ -512,6 +581,8 @@ export type PickedPath = {
 export type PlatformDto = "steam" | "epic" | "gog" | "ubisoft" | "ea" | "battlenet" | "local";
 
 export type PlaytimeSourceDto = "platform" | "ichi";
+
+export type PresenceDto = "inGame" | "online" | "away" | "busy" | "offline";
 
 export type PreviewDto = PreviewDto_Serialize | PreviewDto_Deserialize;
 
