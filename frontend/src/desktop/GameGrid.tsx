@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { GameDto } from '../shared/ipc/api';
 import { isNotInstalled } from '../shared/library/select';
@@ -62,6 +62,26 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>, shelf: boolean) {
   next.focus();
 }
 
+/** tvOS-like parallax (ADR-0017): the pointer position tilts the cover and moves the glare. CSS ignores it on reduced motion. */
+function tilt(event: PointerEvent<HTMLButtonElement>) {
+  if (event.pointerType !== 'mouse') return;
+  const media = event.currentTarget.querySelector<HTMLElement>('.card-media');
+  if (!media) return;
+  const box = media.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+  const y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+  media.style.setProperty('--tilt-x', `${((0.5 - y) * 8).toFixed(2)}deg`);
+  media.style.setProperty('--tilt-y', `${((x - 0.5) * 10).toFixed(2)}deg`);
+  media.style.setProperty('--glare-x', `${(x * 100).toFixed(1)}%`);
+  media.style.setProperty('--glare-y', `${(y * 100).toFixed(1)}%`);
+}
+
+function untilt(event: PointerEvent<HTMLButtonElement>) {
+  const media = event.currentTarget.querySelector<HTMLElement>('.card-media');
+  ['--tilt-x', '--tilt-y', '--glare-x', '--glare-y'].forEach(name => media?.style.removeProperty(name));
+}
+
 export function GameGrid({ games, actions, onSelect, recent = false, shelf = false, label, layout = 'grid' }: GameGridProps) {
   const { formatAgo, missingText, sourceName, ui } = useI18n();
   const [menu, setMenu] = useState<{ gameId: string; x: number; y: number } | null>(null);
@@ -101,6 +121,8 @@ export function GameGrid({ games, actions, onSelect, recent = false, shelf = fal
                   moveFocus(event, shelf);
                 }
               }}
+              onPointerMove={tilt}
+              onPointerLeave={untilt}
               onContextMenu={event => {
                 event.preventDefault();
                 window.clearTimeout(pendingClick.current);
@@ -112,6 +134,7 @@ export function GameGrid({ games, actions, onSelect, recent = false, shelf = fal
             >
               <span className="card-media">
                 <CoverArt coverId={game.coverId} title={game.displayTitle} />
+                <span className="card-glare" aria-hidden="true" />
                 {game.favorite && <span className="favorite-mark" role="img" aria-label={ui.favorite}>★</span>}
                 {game.status === 'launching' && <span className="progress card-progress" aria-hidden="true" />}
               </span>

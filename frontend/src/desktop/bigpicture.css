@@ -1,0 +1,174 @@
+/* ICHI fullscreen mode ("Big Picture", ADR-0017). Everything is scoped to .fullscreen-shell; loaded last.
+   Top glass tab bar with clock, blurred artwork of the focused game behind the pages, large tiles with a strong
+   focus lift, controller hints at the foot. Readable from the couch: base 17 px, 48 px controls. */
+
+.fullscreen-shell {
+  --page-gutter: clamp(32px, 4.2vw, 88px);
+  --page-top: 28px;
+  --nav-height: 92px;
+  --lift-scale: 1.1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  font-size: 17px;
+  line-height: 1.45;
+}
+.fullscreen-shell > nav,
+.fullscreen-shell:has(.game-stage, .start-hero) > nav {
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 5;
+  min-height: 64px;
+  margin: 16px var(--page-gutter) 0;
+  padding: 8px 10px 8px 22px;
+  border: 1px solid var(--glass-line);
+  border-bottom: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-highlight) 0 1px 0 inset, var(--shadow-e2);
+}
+.fullscreen-shell > main,
+.fullscreen-shell:has(.game-stage, .start-hero) > main {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 1;
+  padding: calc(var(--nav-height) + var(--page-top)) var(--page-gutter) 120px;
+  background: transparent;
+  scroll-padding-block: calc(var(--nav-height) + 24px) 120px;
+}
+.fullscreen-shell .brand { font-size: 24px; }
+.fullscreen-shell .nav-links { gap: 6px; }
+/* The tvOS tab bar: the current section is a light pill. */
+.fullscreen-shell .nav-item {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: 17px;
+  font-weight: 600;
+  transition: background-color 180ms var(--ease), color 180ms var(--ease), transform 180ms var(--ease);
+}
+.fullscreen-shell .nav-item .icon { display: none; }
+.fullscreen-shell .nav-item[aria-current] { box-shadow: none; background: var(--color-state-selected); color: var(--color-text-primary); }
+.fullscreen-shell .nav-item:focus-visible { outline: none; background: var(--color-primary-bg); color: var(--color-primary-text); transform: scale(1.06); box-shadow: var(--lift-shadow); }
+.fullscreen-shell .nav-count { margin-left: 6px; }
+.fullscreen-shell .mode-action .icon { display: block; }
+.fullscreen-shell .mode-action .label { display: none; }
+.fullscreen-shell .mode-action { width: 48px; padding: 0; }
+.bp-clock { color: var(--color-text-primary); font: 600 20px/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+
+/* ---------- Ambient artwork ---------- */
+.bp-ambient { position: fixed; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; }
+.bp-ambient img {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(56px) saturate(1.4);
+  opacity: 0.5;
+  animation: ambient-in 700ms var(--ease) both;
+}
+.bp-ambient::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, var(--color-ambient-veil), var(--color-bg-canvas) 92%); }
+@keyframes ambient-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 0.5; transform: none; } }
+[data-transparency=reduced] .bp-ambient img { opacity: 0.25; filter: blur(56px) saturate(1); }
+
+/* ---------- Shelves and tiles ---------- */
+.fullscreen-shell .library, .fullscreen-shell .library.compact-covers { --tile-width: clamp(190px, 13.5vw, 270px); }
+.fullscreen-shell .game-shelf { margin-bottom: 36px; }
+.fullscreen-shell .game-shelf > h2 { font: 700 clamp(22px, 1.9vw, 30px)/1.2 var(--font-display); }
+.fullscreen-shell .game-rail { gap: 26px; margin: -18px calc(-1 * var(--page-gutter)) 0; padding: 22px var(--page-gutter) 30px; scroll-padding-inline: var(--page-gutter); scroll-snap-type: x proximity; }
+.fullscreen-shell .game-rail li { scroll-snap-align: start; }
+.fullscreen-shell .game-grid:not(.game-rail) { gap: 34px 26px; }
+.fullscreen-shell .card-meta .title { font-size: 16px; line-height: 21px; }
+.fullscreen-shell .card-meta .source, .fullscreen-shell .card-meta .state { font-size: 13.5px; }
+/* Focus is the whole story on a TV: the focused tile lifts, the others step back a little. */
+.fullscreen-shell .game-rail:focus-within li:not(:focus-within) .card-media { opacity: 0.72; }
+.fullscreen-shell .game-card:focus-visible .card-media { outline: 4px solid var(--color-focus); outline-offset: 5px; }
+.fullscreen-shell .game-card:focus-visible .card-meta .title { color: var(--color-text-primary); }
+/* "Continue playing" uses the same large tiles as the other shelves. */
+.fullscreen-shell .recent-shelf { display: block; padding: 0; border: 0; background: none; }
+.fullscreen-shell .recent-shelf > h2 { margin-bottom: 12px; }
+.fullscreen-shell .game-rail.recent-rail { gap: 26px; padding-block: 22px 30px; }
+.fullscreen-shell .recent-rail li { flex: 0 0 calc(var(--tile-width) * 1.06); border: 0; }
+.fullscreen-shell .recent-rail .game-card { flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding: 0; border-radius: var(--radius-lg); }
+.fullscreen-shell .recent-rail .game-card:hover { background: transparent; }
+.fullscreen-shell .recent-rail .card-media { flex: none; width: 100%; border-radius: var(--radius-lg); box-shadow: var(--shadow-cover); }
+.fullscreen-shell .recent-rail .game-card:hover .card-media, .fullscreen-shell .recent-rail .game-card:focus-visible .card-media { transform: scale(var(--lift-scale)); box-shadow: var(--lift-shadow); }
+.fullscreen-shell .recent-rail .card-glare { display: block; }
+.fullscreen-shell .recent-rail .card-media .cover-fallback::after, .fullscreen-shell .recent-rail .card-media .cover-fallback::before { display: block; }
+.fullscreen-shell .recent-rail .card-meta { padding: 12px 2px 0; }
+.fullscreen-shell .recent-rail .card-play { top: calc(150cqi - 52px); bottom: auto; }
+
+/* ---------- Top shelf on the home page ---------- */
+.fullscreen-shell .library-hero {
+  min-height: clamp(360px, 58dvh, 720px);
+  margin: calc(-1 * (var(--nav-height) + var(--page-top))) calc(-1 * var(--page-gutter)) 28px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.fullscreen-shell main:not(:has(> .banner)) .library-hero { margin-top: calc(-1 * (var(--nav-height) + var(--page-top))); }
+.fullscreen-shell .library-hero { background: transparent; }
+/* The art fades into the ambient backdrop instead of ending on a hard edge. */
+.fullscreen-shell .library-hero > .hero-art { background: transparent; -webkit-mask-image: linear-gradient(180deg, var(--color-focus) 55%, transparent); mask-image: linear-gradient(180deg, var(--color-focus) 55%, transparent); }
+.fullscreen-shell .library-hero > .hero-art:not(.hero-from-cover, .hero-fallback)::after {
+  background: linear-gradient(90deg, var(--color-stage-shadow), var(--color-stage-translucent) 38%, transparent 70%);
+}
+.fullscreen-shell .hero-copy { padding: calc(var(--nav-height) + 40px) var(--page-gutter) 48px; }
+.fullscreen-shell .hero-copy .stage-actions button, .fullscreen-shell .stage-actions button, .fullscreen-shell .detail-actions button.primary { min-height: 56px; padding: 0 30px; font-size: 18px; }
+
+/* ---------- Controls at couch distance ---------- */
+.fullscreen-shell :where(button) { min-height: 48px; padding: 0 20px; font-size: 16px; }
+.fullscreen-shell :where(select, input[type=text], input[type=search], input:not([type])) { min-height: 48px; font-size: 16px; }
+.fullscreen-shell :where(button, select, input, a, [tabindex]):focus-visible { outline-width: 3px; outline-offset: 3px; box-shadow: 0 0 0 8px var(--color-accent-glow); }
+.fullscreen-shell .page-heading h1 { font-size: clamp(30px, 2.8vw, 44px); }
+.fullscreen-shell .settings-row { min-height: 64px; }
+.fullscreen-shell .friend-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+.fullscreen-shell .friend-card { padding: 18px 20px; }
+.fullscreen-shell .friend-card:focus-within { transform: scale(1.03); box-shadow: var(--lift-shadow); }
+.fullscreen-shell .market-value { font-size: 34px; }
+.fullscreen-shell .game-stage { min-height: clamp(420px, 64dvh, 760px); }
+.fullscreen-shell main:not(:has(> .banner)) .game-stage { margin-top: calc(-1 * (var(--nav-height) + var(--page-top))); padding-top: calc(var(--nav-height) + var(--page-top) + 24px); }
+.fullscreen-shell main:not(:has(> .banner)) .detail-back { top: calc(var(--nav-height) + 24px); }
+.fullscreen-shell .detail-stage { padding-top: calc(var(--nav-height) + 110px); }
+.fullscreen-shell .store-list li { flex-basis: clamp(300px, 26vw, 420px); }
+.fullscreen-shell .store-card:focus-visible .store-capsule { transform: scale(1.06); outline: 4px solid var(--color-focus); outline-offset: 4px; }
+.fullscreen-shell .store-card:focus-visible { outline: none; box-shadow: none; }
+
+/* ---------- Controller hints ---------- */
+.bp-hints {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 20px;
+  display: flex;
+  gap: 26px;
+  padding: 10px 24px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-e2);
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.bp-hints span { display: inline-flex; align-items: center; gap: 10px; }
+.bp-hints kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+  font: 700 13px/1 var(--font);
+}
+.fullscreen-shell .toasts { bottom: 90px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-ambient img { animation: none; }
+  .fullscreen-shell .nav-item:focus-visible, .fullscreen-shell .friend-card:focus-within, .fullscreen-shell .recent-rail .game-card:focus-visible .card-media { transform: none; }
+  .fullscreen-shell .game-rail { scroll-behavior: auto; }
+}

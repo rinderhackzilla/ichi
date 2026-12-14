@@ -6,6 +6,11 @@ import { countInvisible, defaultLibraryQuery, preferredQuery, queryLibrary, sele
 import { useLibrary, type LibraryData } from '../shared/library/useLibrary';
 import { LanguageProvider, useLanguage, useTranslation } from '../shared/locale';
 import { useSettings } from '../shared/settings';
+import { useAppearance } from '../shared/appearance';
+import { Ambient, Clock, HintBar, useGamepadConnected } from './BigPicture';
+import { FriendsDock, FriendsPage, isOnline, useFriends } from './Friends';
+import { MarketPanel } from './Market';
+import { sendKey, useGamepad, useSpatialNavigation, type PadAction } from './spatial';
 import { GameGrid } from './GameGrid';
 import { Start } from './Start';
 import { GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
@@ -21,6 +26,9 @@ import { useGameActions } from './useGameActions';
 import { useSourceActions, type SourceActions } from './useSourceActions';
 
 type Actions = ReturnType<typeof useGameActions>;
+type View = 'library' | 'settings' | 'home' | 'store' | 'friends';
+/** Fullscreen sections in shoulder-button order (LB/RB). */
+const FULLSCREEN_TABS: View[] = ['home', 'library', 'friends', 'store', 'settings'];
 
 export function App({ api }: { api: Api }) {
   const settings = useSettings(api);
@@ -34,7 +42,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const { data, failed, appStatus, onboardingDone, setOnboardingDone, reload } = useLibrary(api);
   const { preferences } = settings;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<'library' | 'settings' | 'home' | 'store'>('library');
+  const [view, setView] = useState<View>('library');
   const [storeCategory, setStoreCategory] = useState<StoreCategory>('topSellers');
   const [storeApp, setStoreApp] = useState<number | null>(null);
   const [libraryLanding, setLibraryLanding] = useState(true);
@@ -50,6 +58,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const modeKnown = useRef(false);
   const changingMode = useRef(false);
   const main = useRef<HTMLElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const [ambientId, setAmbientId] = useState<string | null>(null);
   const returnPosition = useRef<{ top: number; railLeft: number; id: string; index: number } | null>(null);
   const selected = view !== 'settings' && selectedId && data
     ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language).find(game => game.gameId === selectedId)
@@ -66,10 +76,10 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       };
     }
     setSelectedId(id);
-    if (view === 'settings') setView('library');
+    if (view === 'settings' || view === 'friends') setView('library');
   };
   const closeGame = () => setSelectedId(null);
-  const navigate = (next: typeof view) => {
+  const navigate = (next: View) => {
     returnPosition.current = null;
     closeGame();
     setStoreApp(null);
@@ -103,6 +113,12 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const sourceProblem = data?.adapters.some((a) => a.state !== 'ok') ?? false; // ES-4: only added platforms have a status
   // ES-1: the core decides; never in read-only mode, because nothing could be saved.
   const onboardingSources = onboardingDone === false && canEditSources ? data?.sources : null;
+  const friends = useFriends(api, onboardingDone === true);
+  const onlineFriends = friends.data?.friends.filter(isOnline).length ?? 0;
+  const friendsKnown = friends.data?.sources.some(source => source.state === 'ok') ?? false;
+  useAppearance(preferences, fullscreen);
+  useSpatialNavigation(shell, fullscreen);
+  const gamepad = useGamepadConnected();
   const openSettings = (next: SettingsCategory) => {
     setCategory(next);
     navigate('settings');
@@ -149,6 +165,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           actions.toast(ui.favoriteSaveFailed);
         }
       } : undefined} />
+      {!game.isTechnical && <MarketPanel api={api} target={{ gameId: game.gameId }} />}
       {!game.isTechnical && <GameStoreInfo api={api} gameId={game.gameId} />}
       {(!game.isTechnical || game.platform === 'local') && (
         <div className="game-tools">
@@ -175,6 +192,27 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   };
   const exitFullscreen = () => void changeMode(false);
   const openHome = () => void changeMode(true);
+  const openFriends = () => navigate('friends');
+  const padAction = (action: PadAction) => {
+    const keys: Partial<Record<PadAction, string>> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+    const key = keys[action];
+    if (key) sendKey(key);
+    else if (action === 'confirm') (document.activeElement instanceof HTMLElement ? document.activeElement : null)?.click();
+    else if (action === 'back') {
+      // B never leaves the fullscreen mode; it steps back to the home page.
+      if (document.querySelector('dialog[open], [role=dialog], [role=menu]')) sendKey('Escape');
+      else if (detailId) closeGame();
+      else if (storeApp !== null) setStoreApp(null);
+      else if (view !== 'home') navigate('home');
+    } else if (action === 'previousTab' || action === 'nextTab') {
+      const index = Math.max(0, FULLSCREEN_TABS.indexOf(view));
+      const next = FULLSCREEN_TABS[(index + (action === 'nextTab' ? 1 : FULLSCREEN_TABS.length - 1)) % FULLSCREEN_TABS.length];
+      if (next === 'settings') openSettings('general');
+      else if (next === 'library') openLibrary();
+      else navigate(next);
+    } else if (action === 'menu') exitFullscreen();
+  };
+  useGamepad(fullscreen, padAction);
 
   useEffect(() => {
     const subscription = api.onWindowModeChanged(next => {
@@ -236,7 +274,15 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   };
 
   return (
-    <div className={fullscreen ? 'shell fullscreen-shell' : 'shell'}>
+    <div ref={shell} className={fullscreen ? 'shell fullscreen-shell' : 'shell desktop-shell'}
+      onFocus={fullscreen ? event => {
+        const id = (event.target as HTMLElement).closest<HTMLElement>('[data-game-id]')?.dataset.gameId;
+        if (id) setAmbientId(id);
+      } : undefined}>
+      {fullscreen && (() => {
+        const game = data?.games.find(item => item.gameId === (selected?.gameId ?? ambientId));
+        return <Ambient heroId={game?.heroId ?? null} coverId={game?.coverId ?? null} />;
+      })()}
       <nav aria-label={t('Hauptnavigation', 'Main navigation')}>
         <div className="brand">
           <span className="signet" aria-hidden="true" />
@@ -259,6 +305,12 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
               <Icon name="store" /><span className="label">Store</span>
             </button>
           )}
+          {onboardingDone === true && (
+            <button type="button" className="nav-item" aria-current={view === 'friends' ? 'page' : undefined} title={t('Freunde', 'Friends')} onClick={openFriends}>
+              <Icon name="friends" /><span className="label">{t('Freunde', 'Friends')}</span>
+              {friendsKnown && onlineFriends > 0 && <span className="nav-count" aria-label={t(`${onlineFriends} online`, `${onlineFriends} online`)}>{onlineFriends}</span>}
+            </button>
+          )}
           <button type="button" className="nav-item" aria-current={view === 'settings' && !managingSources ? 'page' : undefined} title={t('Einstellungen', 'Settings')} onClick={() => openSettings('general')}>
             <Icon name="settings" />
             <span className="label">{t('Einstellungen', 'Settings')}</span>
@@ -273,11 +325,15 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             )}
           </button>
         </div>
-        {fullscreen ? (
-          <button type="button" className="nav-item mode-action" title={ui.toDesktop} onClick={exitFullscreen}><Icon name="desktop" /><span className="label">{ui.toDesktop}</span></button>
-        ) : data && onboardingDone === true && (
-          <button type="button" className="nav-item mode-action" title={ui.fullscreen} onClick={openHome}><Icon name="fullscreen" /><span className="label">{ui.fullscreen}</span></button>
-        )}
+        {!fullscreen && <FriendsDock friends={friends} onOpen={openFriends} />}
+        <div className="nav-end">
+          {fullscreen && <Clock />}
+          {fullscreen ? (
+            <button type="button" className="nav-item mode-action" title={ui.toDesktop} onClick={exitFullscreen}><Icon name="desktop" /><span className="label">{ui.toDesktop}</span></button>
+          ) : data && onboardingDone === true && (
+            <button type="button" className="nav-item mode-action" title={ui.fullscreen} onClick={openHome}><Icon name="fullscreen" /><span className="label">{ui.fullscreen}</span></button>
+          )}
+        </div>
       </nav>
       <main ref={main}>
         {!selected && (view === 'settings' || view === 'home') && <div className={view === 'home' ? 'sr-only' : 'page-heading'}>
@@ -309,6 +365,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             artwork={<SteamGridDbSettings sgdb={api.sgdb} canEdit={canEditSources} />}
             onQuit={() => void api.appQuit().catch(() => actions.toast(t('ICHI konnte nicht beendet werden.', 'ICHI could not quit.')))}
           />
+        ) : view === 'friends' ? (
+          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={openSources} />
         ) : view === 'store' ? (
           storeApp !== null
             ? <StoreAppPage key={storeApp} api={api} appId={storeApp} onBack={() => setStoreApp(null)} />
@@ -343,6 +401,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           void reload();
         }} />
       )}
+      {fullscreen && <HintBar gamepad={gamepad} />}
       <div className="sr-only" role="status">
         {actions.announcement}
       </div>

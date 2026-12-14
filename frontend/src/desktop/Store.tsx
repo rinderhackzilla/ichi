@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Api, StoreDetails, StoreFeatured, StoreItem, StoreTarget } from '../shared/ipc/api';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { Icon } from './Icons';
+import { MarketPanel } from './Market';
 
 export type StoreCategory = keyof StoreFeatured;
 
@@ -201,6 +202,7 @@ export function StoreAppPage({ api, appId, onBack }: { api: Api; appId: number; 
           </div>
         </div>
       </div>
+      <MarketPanel api={api} target={{ appId }} />
       {details && <StoreInfo details={details} api={api} />}
       {details === null && <p className="store-note">{t('Zu diesem Titel liefert Steam gerade keine Details.', 'Steam returns no details for this title right now.')}</p>}
     </section>

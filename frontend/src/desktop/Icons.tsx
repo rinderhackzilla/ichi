@@ -11,6 +11,8 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   store: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
   external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  friends: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.2 3.2 0 0 1 0 6.2M18 14.8c2 .6 3.2 2.3 3.5 5.2',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
 } as const;
 
 export type IconName = keyof typeof paths;

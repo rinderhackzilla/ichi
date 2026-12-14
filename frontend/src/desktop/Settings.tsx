@@ -4,7 +4,7 @@ import type { GameDto, UserPreferences } from '../shared/ipc/api';
 import { languages, useTranslation } from '../shared/locale';
 import type { useSettings } from '../shared/settings';
 
-export type SettingsCategory = 'general' | 'library' | 'sources' | 'artwork';
+export type SettingsCategory = 'general' | 'appearance' | 'library' | 'sources' | 'artwork';
 
 export function Settings({ category, onCategory, model, writable, sources, artwork, onQuit }: {
   category: SettingsCategory;
@@ -17,7 +17,7 @@ export function Settings({ category, onCategory, model, writable, sources, artwo
 }) {
   const t = useTranslation();
   const labels = {
-    general: t('Allgemein', 'General'), library: t('Bibliothek', 'Library'),
+    general: t('Allgemein', 'General'), appearance: t('Darstellung', 'Appearance'), library: t('Bibliothek', 'Library'),
     sources: t('Plattformen & Accounts', 'Platforms & accounts'), artwork: t('Artwork', 'Artwork'),
   };
   return (
@@ -29,12 +29,14 @@ export function Settings({ category, onCategory, model, writable, sources, artwo
       </nav>
       <section className="settings-content" aria-label={labels[category]}>
         <h2>{labels[category]}</h2>
-        {(category === 'general' || category === 'library') && (
+        {(category === 'general' || category === 'appearance' || category === 'library') && (
           <>
             {model.error === 'load' && <p role="alert">{t('Die Einstellungen konnten nicht geladen werden.', 'Settings could not be loaded.')} <button type="button" onClick={() => void model.read()}>{t('Erneut versuchen', 'Try again')}</button></p>}
             {model.error === 'save' && <p role="alert">{t('Die Änderung konnte nicht gespeichert werden. Die bisherige Einstellung bleibt aktiv.', 'The change could not be saved. Your previous setting is still active.')}</p>}
             <fieldset disabled={!writable || !model.settings || model.saving} aria-label={labels[category]}>
-              {category === 'general' ? <General preferences={model.preferences} onChange={model.update} /> : <Library preferences={model.preferences} onChange={model.update} />}
+              {category === 'general' ? <General preferences={model.preferences} onChange={model.update} />
+                : category === 'appearance' ? <Appearance preferences={model.preferences} onChange={model.update} />
+                  : <Library preferences={model.preferences} onChange={model.update} />}
             </fieldset>
           </>
         )}
@@ -62,6 +64,32 @@ function General({ preferences: p, onChange }: SectionProps) {
       <Choice label={t('Sprache', 'Language')} value={p.language} options={Object.entries(languages) as [UserPreferences['language'], string][]} onChange={language => onChange({ language })} />
       <Choice label={t('Beim nächsten Start', 'On next launch')} value={p.startupMode} options={[[ 'windowed', t('Normales Fenster', 'Normal window')], ['fullscreen', 'Fullscreen']]} onChange={startupMode => onChange({ startupMode })} />
       <Choice label={t('Beim Minimieren im Fullscreen', 'When minimizing from fullscreen')} value={p.minimizeBehavior} options={[[ 'keepMode', t('Im Fullscreen wiederherstellen', 'Restore in fullscreen')], ['windowed', t('Als normales Fenster wiederherstellen', 'Restore as a normal window')]]} onChange={minimizeBehavior => onChange({ minimizeBehavior })} />
+      <Toggle label={t('Marktdaten laden (Spielerzahl, beste Preise)', 'Load market data (player count, best prices)')}
+        hint={t('Fragt Steam und CheapShark ohne Konto ab; dabei erfahren beide, welches Spiel du ansiehst.', 'Asks Steam and CheapShark without an account; both learn which game you are viewing.')}
+        value={p.marketData} onChange={marketData => onChange({ marketData })} />
+    </>
+  );
+}
+
+function Appearance({ preferences: p, onChange }: SectionProps) {
+  const t = useTranslation();
+  const accents: [UserPreferences['accent'], string][] = [['blue', t('Blau', 'Blue')], ['amber', t('Bernstein', 'Amber')], ['green', t('Grün', 'Green')], ['pink', 'Pink']];
+  return (
+    <>
+      <Choice label={t('Farbschema', 'Theme')} value={p.theme} options={[
+        ['graphite', t('Graphit', 'Graphite')], ['midnight', t('Mitternacht', 'Midnight')], ['black', t('Schwarz (OLED)', 'Black (OLED)')], ['aurora', 'Aurora'],
+      ]} onChange={theme => onChange({ theme })} />
+      <fieldset className="settings-row accent-picker">
+        <legend>{t('Akzentfarbe', 'Accent color')}</legend>
+        {accents.map(([accent, label]) => (
+          <label key={accent} className="accent-swatch" data-swatch={accent}>
+            <input type="radio" name="accent" value={accent} checked={p.accent === accent} onChange={() => onChange({ accent })} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <Toggle label={t('Transparenz reduzieren', 'Reduce transparency')} hint={t('Ersetzt Glasflächen durch feste Flächen; spart Leistung auf schwachen Grafikkarten.', 'Replaces glass surfaces with solid ones; saves performance on weak graphics.')}
+        value={p.reduceTransparency} onChange={reduceTransparency => onChange({ reduceTransparency })} />
     </>
   );
 }
@@ -109,6 +137,6 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  return <label className="settings-row"><span>{label}</span><input type="checkbox" role="switch" checked={value} onChange={event => onChange(event.target.checked)} /></label>;
+function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (value: boolean) => void }) {
+  return <label className="settings-row"><span>{label}{hint && <small className="settings-hint">{hint}</small>}</span><input type="checkbox" role="switch" checked={value} onChange={event => onChange(event.target.checked)} /></label>;
 }

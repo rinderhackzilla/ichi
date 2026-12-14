@@ -1,27 +1,34 @@
 /* creative-foundation.md §5. The only file with color literals (AK-V1).
-   Redesign 2026-12-14b: deep indigo layers, amber accent (store look), one scale for radius, elevation and spacing. */
+   ADR-0017 (2026-12-15): four themes and four accents as data attributes on <html>, set from the preferences.
+   :root carries the default theme "graphite" (neutral, tvOS-like); [data-theme] blocks only override layers.
+   Glass (backdrop blur) is a token too, so [data-transparency=reduced] can turn every glass surface solid. */
 :root {
-  /* Anthracite layers, darkest first. */
-  --color-bg-canvas: #0f0d1c;
-  --color-bg-sidebar: #141127;
-  --color-bg-surface: #1a1730;
-  --color-bg-raised: #231f3d;
-  --color-bg-overlay: #2d2850;
-  --color-bg-input: #120f22;
-  --color-text-primary: #f1eff8;
-  --color-text-secondary: #aba7c2;
-  --color-text-tertiary: #8a86a4;
-  --color-line-subtle: #2a2645;
-  --color-line-strong: #3d3862;
+  /* Graphite layers, darkest first (default theme). */
+  --color-bg-canvas: #101113;
+  --color-bg-sidebar: #16171a;
+  --color-bg-surface: #1c1d21;
+  --color-bg-raised: #26272c;
+  --color-bg-overlay: #303137;
+  --color-bg-input: #141518;
+  --color-text-primary: #f5f5f7;
+  --color-text-secondary: #a8a8b0;
+  --color-text-tertiary: #85858e;
+  --color-line-subtle: #2a2b30;
+  --color-line-strong: #3b3c43;
   /* Borders of controls keep 3:1 against their background (WCAG 1.4.11). */
-  --color-line-control: #6d6992;
-  /* Amber: one accent, used sparingly (primary action, active state, focus of covers). */
-  --color-accent: #f4b53f;
-  --color-accent-hover: #ffc862;
-  --color-accent-soft: rgb(244 181 63 / 0.14);
-  --color-accent-line: rgb(244 181 63 / 0.55);
-  --color-on-accent: #1b1305;
-  --color-focus: #f4efe6;
+  --color-line-control: #6f707a;
+  /* One accent, used sparingly (active state, switches, progress, small marks); default blue. */
+  --color-accent: #3d96ff;
+  --color-accent-hover: #66adff;
+  --color-accent-soft: rgb(61 150 255 / 0.16);
+  --color-accent-line: rgb(61 150 255 / 0.55);
+  --color-accent-glow: rgb(61 150 255 / 0.45);
+  --color-on-accent: #04111f;
+  --color-focus: #ffffff;
+  /* tvOS: the primary action is a light pill with dark text. */
+  --color-primary-bg: #f5f5f7;
+  --color-primary-hover: #ffffff;
+  --color-primary-text: #111113;
   --color-status-warning: #e9b44c;
   --color-status-success: #4fc48a;
   --color-status-danger: #ff5c70;
@@ -31,18 +38,42 @@
   --color-state-hover: rgb(255 255 255 / 0.05);
   --color-state-selected: rgb(255 255 255 / 0.08);
   --color-scrim: rgb(0 0 0 / 0.6);
-  --color-stage-shadow: rgb(10 8 24 / 0.96);
-  --color-stage-translucent: rgb(10 8 24 / 0.7);
+  --color-stage-shadow: rgb(8 9 11 / 0.94);
+  --color-stage-translucent: rgb(8 9 11 / 0.62);
   --color-hero-paper: #ece9dd;
   --color-hero-ink: #171815;
   --color-hero-secondary: #4a4b41;
   --color-hero-hover: #dcd9ce;
-  --color-stage-nav: rgb(12 10 28 / 0.8);
-  --color-stage-control: rgb(20 17 39 / 0.86);
+  --color-stage-nav: rgb(14 15 18 / 0.72);
+  --color-stage-control: rgb(44 45 52 / 0.62);
   --color-stage-line: rgb(245 241 234 / 0.23);
   --color-stage-text: #e2ded7;
-  --color-stage-fallback: #2b2350;
-  --color-cover-shade: rgb(10 8 24 / 0.72);
+  --color-stage-fallback: #2a2c33;
+  --color-cover-shade: rgb(8 9 11 / 0.72);
+  /* Glass surfaces (sidebar, top bar, menus, toasts, panels). */
+  --glass-bg: rgb(36 37 43 / 0.58);
+  --glass-bg-strong: rgb(28 29 34 / 0.78);
+  --glass-line: rgb(255 255 255 / 0.1);
+  --glass-highlight: rgb(255 255 255 / 0.06);
+  --glass-filter: blur(28px) saturate(1.7);
+  /* Focus lift of covers and tiles (tvOS focus engine): scale, shadow and glare. */
+  --lift-scale: 1.06;
+  --lift-shadow: 0 22px 40px rgb(0 0 0 / 0.55), 0 6px 14px rgb(0 0 0 / 0.4);
+  --glare: rgb(255 255 255 / 0.22);
+  --color-presence-ingame: #4cd964;
+  --color-presence-online: #5ac8fa;
+  --color-presence-away: #ffcc00;
+  --color-presence-busy: #ff6b6b;
+  --color-presence-offline: #6f707a;
+  /* Accent swatches in the settings always show their own colour. */
+  --swatch-blue: #3d96ff;
+  --swatch-amber: #f4b53f;
+  --swatch-green: #34d27a;
+  --swatch-pink: #ff5c8a;
+  --color-ambient-veil: rgb(8 9 11 / 0.55);
+  --aurora-1: rgb(61 150 255 / 0.22);
+  --aurora-2: rgb(175 82 222 / 0.18);
+  --aurora-3: rgb(48 209 88 / 0.1);
   /* Platform marks: small dots only, never logos (O-SM3). */
   --color-platform-steam: #66a8d8;
   --color-platform-epic: #c9c6bf;
@@ -54,9 +85,10 @@
   --shadow-e1: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-e2: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 8px 24px rgb(0 0 0 / 0.45);
   --shadow-cover: 0 6px 18px rgb(0 0 0 / 0.45);
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 22px;
   --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -71,4 +103,88 @@
   --font-heading: 'Bahnschrift', var(--font-display);
   --font-data: 'Cascadia Mono', 'Consolas', monospace;
   color-scheme: dark;
+}
+
+/* ---------- Themes (ADR-0017) ---------- */
+[data-theme=midnight] {
+  --color-bg-canvas: #0f0d1c;
+  --color-bg-sidebar: #141127;
+  --color-bg-surface: #1a1730;
+  --color-bg-raised: #231f3d;
+  --color-bg-overlay: #2d2850;
+  --color-bg-input: #120f22;
+  --color-text-primary: #f1eff8;
+  --color-text-secondary: #aba7c2;
+  --color-text-tertiary: #8a86a4;
+  --color-line-subtle: #2a2645;
+  --color-line-strong: #3d3862;
+  --color-line-control: #6d6992;
+  --color-stage-shadow: rgb(10 8 24 / 0.96);
+  --color-stage-translucent: rgb(10 8 24 / 0.7);
+  --color-stage-nav: rgb(12 10 28 / 0.72);
+  --color-stage-control: rgb(40 34 72 / 0.62);
+  --color-stage-fallback: #2b2350;
+  --color-cover-shade: rgb(10 8 24 / 0.72);
+  --glass-bg: rgb(35 31 61 / 0.58);
+  --glass-bg-strong: rgb(26 23 48 / 0.8);
+}
+[data-theme=black] {
+  --color-bg-canvas: #000000;
+  --color-bg-sidebar: #070708;
+  --color-bg-surface: #0e0e10;
+  --color-bg-raised: #18181b;
+  --color-bg-overlay: #222226;
+  --color-bg-input: #0a0a0b;
+  --color-line-subtle: #1d1d20;
+  --color-line-strong: #2e2e33;
+  --color-stage-shadow: rgb(0 0 0 / 0.96);
+  --color-stage-translucent: rgb(0 0 0 / 0.66);
+  --color-stage-nav: rgb(0 0 0 / 0.7);
+  --color-stage-fallback: #1c1c20;
+  --color-cover-shade: rgb(0 0 0 / 0.72);
+  --glass-bg: rgb(24 24 27 / 0.62);
+  --glass-bg-strong: rgb(14 14 16 / 0.84);
+}
+/* Aurora: graphite plus colour fields behind the content (desktop.css draws them). */
+[data-theme=aurora] {
+  --color-bg-canvas: #0d0e12;
+  --glass-bg: rgb(32 33 42 / 0.5);
+}
+
+/* ---------- Accents ---------- */
+[data-accent=amber] {
+  --color-accent: #f4b53f;
+  --color-accent-hover: #ffc862;
+  --color-accent-soft: rgb(244 181 63 / 0.14);
+  --color-accent-line: rgb(244 181 63 / 0.55);
+  --color-accent-glow: rgb(244 181 63 / 0.4);
+  --color-on-accent: #1b1305;
+  --aurora-1: rgb(244 181 63 / 0.18);
+}
+[data-accent=green] {
+  --color-accent: #34d27a;
+  --color-accent-hover: #5fe09a;
+  --color-accent-soft: rgb(52 210 122 / 0.14);
+  --color-accent-line: rgb(52 210 122 / 0.55);
+  --color-accent-glow: rgb(52 210 122 / 0.4);
+  --color-on-accent: #04200f;
+  --aurora-1: rgb(52 210 122 / 0.18);
+}
+[data-accent=pink] {
+  --color-accent: #ff5c8a;
+  --color-accent-hover: #ff83a6;
+  --color-accent-soft: rgb(255 92 138 / 0.15);
+  --color-accent-line: rgb(255 92 138 / 0.55);
+  --color-accent-glow: rgb(255 92 138 / 0.4);
+  --color-on-accent: #2a0612;
+  --aurora-1: rgb(255 92 138 / 0.18);
+}
+
+/* ---------- Reduced transparency: glass becomes solid ---------- */
+[data-transparency=reduced] {
+  --glass-bg: var(--color-bg-raised);
+  --glass-bg-strong: var(--color-bg-surface);
+  --glass-filter: none;
+  --color-stage-nav: var(--color-bg-sidebar);
+  --color-stage-control: var(--color-bg-raised);
 }
