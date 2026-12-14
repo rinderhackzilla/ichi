@@ -23,6 +23,10 @@ export const commands = {
 	 */
 	gameLaunch: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_launch", { gameId }, options)),
 	gameSetFavorite: (gameId: string, favorite: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_set_favorite", { gameId, favorite }, options)),
+	/**  Hides a game in the library or shows it again; it keeps its playtime and sessions. */
+	gameSetHidden: (gameId: string, hidden: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_set_hidden", { gameId, hidden }, options)),
+	/**  ICHI play sessions of the last `days` days (one game or all), newest first. Read-only, also in read-only mode. */
+	playHistory: (gameId: string | null, days: number, options?: InvokeOptions) => typedError<PlaySessionDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("play_history", { gameId, days }, options)),
 	/**  "Zum Spiel wechseln" (ADR-0007): one attempt; `FOCUS_WINDOW_FAILED` also when the game is not running. */
 	gameFocusWindow: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_focus_window", { gameId }, options)),
 	settingsGet: (options?: InvokeOptions) => typedError<SettingsDto, IpcError_Serialize>(__TAURI_INVOKE("settings_get", undefined, options)),
@@ -579,6 +583,25 @@ export type PickedPath = {
 };
 
 export type PlatformDto = "steam" | "epic" | "gog" | "ubisoft" | "ea" | "battlenet" | "local";
+
+/**  One ICHI play session (ADR-0007 sessions) for the play history. */
+export type PlaySessionDto = PlaySessionDto_Serialize | PlaySessionDto_Deserialize;
+
+/**  One ICHI play session (ADR-0007 sessions) for the play history. */
+export type PlaySessionDto_Deserialize = {
+	gameId: string,
+	startedAt: string,
+	endedAt?: string | null,
+	minutes: number,
+};
+
+/**  One ICHI play session (ADR-0007 sessions) for the play history. */
+export type PlaySessionDto_Serialize = {
+	gameId: string,
+	startedAt: string,
+	endedAt: string | null,
+	minutes: number,
+};
 
 export type PlaytimeSourceDto = "platform" | "ichi";
 

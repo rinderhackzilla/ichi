@@ -18,12 +18,13 @@ function useNow() {
   return now;
 }
 
-export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void> }) {
+export function GameDetails({ game, actions, onBack, onFavorite, onHidden }: { game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void>; onHidden?: (hidden: boolean) => Promise<void> }) {
   const t = useTranslation();
   const { focusFailedText, formatClock, formatDateTime, launchErrorText, missingText, playtimeText, sourceName, status, ui } = useI18n();
   const now = useNow();
   const [showCode, setShowCode] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
+  const [savingHidden, setSavingHidden] = useState(false);
   const launcher = launcherOf(game);
   const busy = actions.busy.has(game.gameId);
   const error = game.status === 'error' ? (game.errorCode ?? 'INTERNAL') : actions.launchError(game);
@@ -137,6 +138,18 @@ export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameD
                 }
               }}>
                 <span aria-hidden="true">{game.favorite ? '★' : '☆'}</span>
+              </button>
+            )}
+            {!game.isTechnical && onHidden && (
+              <button type="button" className="stage-button hide-action" disabled={savingHidden} onClick={async () => {
+                setSavingHidden(true);
+                try {
+                  await onHidden(!game.hidden);
+                } finally {
+                  setSavingHidden(false);
+                }
+              }}>
+                {game.hidden ? t('Einblenden', 'Show again') : t('Ausblenden', 'Hide')}
               </button>
             )}
           </div>

@@ -34,6 +34,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_status,
             commands::game_launch,
             commands::game_set_favorite,
+            commands::game_set_hidden,
+            commands::play_history,
             commands::game_focus_window,
             settings::settings_get,
             settings::settings_set,

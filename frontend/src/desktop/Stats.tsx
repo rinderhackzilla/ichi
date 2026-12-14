@@ -1,4 +1,5 @@
 // Library statistics page: playtime, platforms, most played, forgotten and new games.
+import type { ReactNode } from 'react';
 import type { GameDto } from '../shared/ipc/api';
 import { formatDuration, useI18n } from '../shared/i18n';
 import { libraryStats } from '../shared/library/insights';
@@ -11,7 +12,7 @@ export function formatHours(minutes: number, language = 'de'): string {
   return `${Math.round(minutes / 60).toLocaleString(language)} h`;
 }
 
-export function StatsPage({ games, onOpenGame, onRandom }: { games: GameDto[]; onOpenGame: (gameId: string) => void; onRandom: () => void }) {
+export function StatsPage({ games, history, onOpenGame, onRandom }: { games: GameDto[]; history?: ReactNode; onOpenGame: (gameId: string) => void; onRandom: () => void }) {
   const t = useTranslation();
   const language = useLanguage();
   const { sourceName, formatAgo } = useI18n();
@@ -32,6 +33,8 @@ export function StatsPage({ games, onOpenGame, onRandom }: { games: GameDto[]; o
         <div className="stats-tile"><span>{t('Nie gespielt', 'Never played')}</span><strong>{stats.neverPlayed}</strong><small>{stats.games ? t(`${Math.round((stats.neverPlayed / stats.games) * 100)} % der Bibliothek`, `${Math.round((stats.neverPlayed / stats.games) * 100)} % of the library`) : ''}</small></div>
         <div className="stats-tile"><span>{t('Favoriten', 'Favorites')}</span><strong>{stats.favorites}</strong></div>
       </div>
+
+      {history}
 
       {stats.platforms.length > 0 && (
         <section className="stats-section" aria-labelledby="stats-platforms">

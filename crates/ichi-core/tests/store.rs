@@ -1064,3 +1064,37 @@ fn legacy_epic_v4_upgrades_and_preserves_owned_games() {
         .to_string_lossy()
         .starts_with("ichi-v4-")));
 }
+
+/// Play history: minutes per session, open sessions up to their last sign of life, newest first, filters.
+#[test]
+fn play_sessions_and_hidden_flag() {
+    use ichi_core::store::repo::{play_sessions, set_game_hidden};
+    let store = Store::open_in_memory().unwrap();
+    let conn = store.conn();
+    conn.execute_batch(V1_ROWS).unwrap();
+    let insert = |id: &str, start: &str, ended: Option<&str>, seen: &str| {
+        conn.execute(
+            "INSERT INTO session (id, game_id, installation_id, started_at, ended_at, last_seen_at, origin, end_reason,
+                pid, process_start_time)
+             VALUES (?1, 'g1', 'i1', ?2, ?3, ?4, 'ichi_launch', CASE WHEN ?3 IS NULL THEN NULL ELSE 'process_exit' END,
+                1, ?2)",
+            rusqlite::params![id, start, ended, seen],
+        )
+        .unwrap();
+    };
+    insert("old", "2026-11-01T10:00:00Z", Some("2026-11-01T11:00:00Z"), "2026-11-01T11:00:00Z");
+    insert("a", "2026-12-10T20:00:00Z", Some("2026-12-10T21:30:00Z"), "2026-12-10T21:30:00Z");
+    insert("open", "2026-12-12T08:00:00Z", None, "2026-12-12T08:45:00Z");
+
+    let all = play_sessions(conn, None, "2026-12-01T00:00:00Z", 10).unwrap();
+    assert_eq!(all.iter().map(|s| s.minutes).collect::<Vec<_>>(), vec![45, 90]);
+    assert_eq!(all[0].ended_at, None);
+    assert_eq!(play_sessions(conn, Some("g1"), "2026-01-01T00:00:00Z", 10).unwrap().len(), 3);
+    assert_eq!(play_sessions(conn, Some("g1"), "2026-01-01T00:00:00Z", 1).unwrap()[0].started_at, "2026-12-12T08:00:00Z");
+    assert!(play_sessions(conn, Some("nope"), "2026-01-01T00:00:00Z", 10).unwrap().is_empty());
+
+    assert!(set_game_hidden(conn, "g1", true).unwrap());
+    let hidden: bool = conn.query_row("SELECT hidden FROM game WHERE id = 'g1'", [], |r| r.get(0)).unwrap();
+    assert!(hidden);
+    assert!(!set_game_hidden(conn, "nope", true).unwrap());
+}

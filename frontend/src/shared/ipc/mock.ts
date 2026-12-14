@@ -1,6 +1,6 @@
 import type { Api, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
 import { defaultPreferences } from '../settings';
-import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
+import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
 export const mockGame = (over: Partial<GameDto> = {}): GameDto => ({
   gameId: 'mock-1',
@@ -70,6 +70,7 @@ export interface MockData {
   storeDetails: StoreDetails | null;
   market: MarketInfo;
   friends: Friends;
+  sessions: PlaySession[];
 }
 
 /** Test double only; the app uses the generated bindings. */
@@ -90,6 +91,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     storeDetails: null,
     market: { enabled: true, steamAppId: null, currentPlayers: null, prices: null },
     friends: { friends: [], sources: [] },
+    sessions: [],
     ...initial,
   };
   const library = new Set<() => void>();
@@ -242,6 +244,15 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     gameSetFavorite: async (gameId: string, favorite: boolean) => {
       data.games = data.games.map(game => game.gameId === gameId ? { ...game, favorite } : game);
       library.forEach(callback => callback());
+    },
+    gameSetHidden: async (gameId: string, hidden: boolean) => {
+      calls.push(['gameSetHidden', gameId, hidden]);
+      data.games = data.games.map(game => game.gameId === gameId ? { ...game, hidden } : game);
+      library.forEach(callback => callback());
+    },
+    playHistory: async (gameId: string | null, days: number) => {
+      const since = Date.now() - days * 86_400_000;
+      return data.sessions.filter(session => (gameId === null || session.gameId === gameId) && Date.parse(session.startedAt) >= since);
     },
     gameFocusWindow: async (_gameId: string) => {},
     onLibraryChanged: listen(library),

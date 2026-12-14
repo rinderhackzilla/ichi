@@ -262,6 +262,50 @@ pub fn set_game_favorite(
     .map(|count| count > 0)
 }
 
+/// Hides a game from the library (it stays in the database with its playtime); `false` shows it again.
+pub fn set_game_hidden(conn: &Connection, game_id: &str, hidden: bool) -> rusqlite::Result<bool> {
+    conn.execute(
+        "UPDATE game SET hidden = ?2 WHERE id = ?1",
+        params![game_id, hidden],
+    )
+    .map(|count| count > 0)
+}
+
+/// One ICHI play session for the history views. An open session counts up to its last sign of life.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlaySession {
+    pub game_id: String,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub minutes: i64,
+}
+
+/// Sessions started at or after `since` (ISO-8601 UTC), newest first, optionally of one game, at most `limit`.
+pub fn play_sessions(
+    conn: &Connection,
+    game_id: Option<&str>,
+    since: &str,
+    limit: u32,
+) -> rusqlite::Result<Vec<PlaySession>> {
+    let mut stmt = conn.prepare(
+        "SELECT game_id, started_at, ended_at,
+                CAST(MAX(0, ROUND((julianday(COALESCE(ended_at, last_seen_at)) - julianday(started_at)) * 1440)) AS INTEGER)
+           FROM session
+          WHERE started_at >= ?1 AND (?2 IS NULL OR game_id = ?2)
+          ORDER BY started_at DESC
+          LIMIT ?3",
+    )?;
+    let rows = stmt.query_map(params![since, game_id, limit], |r| {
+        Ok(PlaySession {
+            game_id: r.get(0)?,
+            started_at: r.get(1)?,
+            ended_at: r.get(2)?,
+            minutes: r.get(3)?,
+        })
+    })?;
+    rows.collect()
+}
+
 /// Every non-removed entry of an active source, technical and hidden ones included (ADR-0004); the UI selector
 /// filters.
 pub fn library_entries(conn: &Connection) -> rusqlite::Result<Vec<LibraryEntry>> {

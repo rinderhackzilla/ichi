@@ -10,6 +10,7 @@ import { useAppearance } from '../shared/appearance';
 import { Ambient, Clock, HintBar, useGamepadConnected } from './BigPicture';
 import { FriendsDock, FriendsPage, isOnline, useFriends } from './Friends';
 import { MarketPanel } from './Market';
+import { GameHistoryPanel, RecentActivity } from './History';
 import { CommandPalette, usePaletteShortcut, type PaletteCommand } from './Palette';
 import { StatsPage } from './Stats';
 import { friendChanges, pickRandomGame } from '../shared/library/insights';
@@ -184,7 +185,23 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           console.error(error);
           actions.toast(ui.favoriteSaveFailed);
         }
+      } : undefined} onHidden={canEditSources ? async hidden => {
+        try {
+          await api.gameSetHidden(game.gameId, hidden);
+          await reload();
+          if (hidden) {
+            closeGame();
+            actions.toast(t(`${game.displayTitle} ist ausgeblendet.`, `${game.displayTitle} is hidden.`), 'info', undefined, {
+              label: t('Rückgängig', 'Undo'),
+              run: () => { void api.gameSetHidden(game.gameId, false).then(reload, () => actions.toast(t('Das Spiel konnte nicht wieder eingeblendet werden.', 'The game could not be shown again.'))); },
+            });
+          }
+        } catch (error) {
+          console.error(error);
+          actions.toast(t('Die Sichtbarkeit konnte nicht gespeichert werden.', 'The visibility could not be saved.'));
+        }
       } : undefined} />
+      {!game.isTechnical && <GameHistoryPanel api={api} game={game} />}
       {!game.isTechnical && <MarketPanel api={api} target={{ gameId: game.gameId }} />}
       {!game.isTechnical && <GameStoreInfo api={api} gameId={game.gameId} />}
       {(!game.isTechnical || game.platform === 'local') && (
@@ -441,7 +458,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             onQuit={() => void api.appQuit().catch(() => actions.toast(t('ICHI konnte nicht beendet werden.', 'ICHI could not quit.')))}
           />
         ) : view === 'stats' ? (
-          data ? <StatsPage games={data.games} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
+          data ? <StatsPage games={data.games} history={<RecentActivity api={api} games={data.games} />} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
         ) : view === 'friends' ? (
           <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={openSources} />
         ) : view === 'store' ? (

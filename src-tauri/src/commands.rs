@@ -46,6 +46,78 @@ pub async fn game_set_favorite(
     Ok(())
 }
 
+/// Hides a game in the library or shows it again; it keeps its playtime and sessions.
+#[tauri::command]
+#[specta::specta]
+pub async fn game_set_hidden(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    hidden: bool,
+) -> Result<(), IpcError> {
+    {
+        let store = state.store.lock().map_err(|_| IpcError::internal())?;
+        if store.read_only_reason().is_some() {
+            return Err(CoreErrorCode::InvalidInput.into());
+        }
+        if !repo::set_game_hidden(store.conn(), &game_id, hidden)
+            .map_err(|_| IpcError::internal())?
+        {
+            return Err(CoreErrorCode::NotFound.into());
+        }
+    }
+    let _ = LibraryChanged {
+        game_ids: vec![game_id],
+    }
+    .emit(&app);
+    Ok(())
+}
+
+/// One ICHI play session (ADR-0007 sessions) for the play history.
+#[derive(serde::Serialize, serde::Deserialize, Debug, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaySessionDto {
+    pub game_id: String,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub minutes: u32,
+}
+
+/// Days of play history the frontend may ask for, and the most sessions one answer holds.
+const MAX_HISTORY_DAYS: u32 = 366;
+const MAX_HISTORY_SESSIONS: u32 = 2000;
+
+/// ICHI play sessions of the last `days` days (one game or all), newest first. Read-only, also in read-only mode.
+#[tauri::command]
+#[specta::specta]
+pub async fn play_history(
+    state: State<'_, AppState>,
+    game_id: Option<String>,
+    days: u32,
+) -> Result<Vec<PlaySessionDto>, IpcError> {
+    if days == 0 || days > MAX_HISTORY_DAYS {
+        return Err(CoreErrorCode::InvalidInput.into());
+    }
+    let since = ichi_core::domain::unix_to_iso(now_unix() - i64::from(days) * 86_400);
+    let store = state.store.lock().map_err(|_| IpcError::internal())?;
+    let sessions = repo::play_sessions(
+        store.conn(),
+        game_id.as_deref(),
+        &since,
+        MAX_HISTORY_SESSIONS,
+    )
+    .map_err(|_| IpcError::internal())?;
+    Ok(sessions
+        .into_iter()
+        .map(|s| PlaySessionDto {
+            game_id: s.game_id,
+            started_at: s.started_at,
+            ended_at: s.ended_at,
+            minutes: u32::try_from(s.minutes).unwrap_or(u32::MAX),
+        })
+        .collect())
+}
+
 /// Library entries (all, or only `only`). Lock order: tracker before store.
 pub fn game_dtos(state: &AppState, only: Option<&str>) -> Result<Vec<GameDto>, IpcError> {
     let tracker = lock_tracker(state);

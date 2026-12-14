@@ -1,6 +1,6 @@
 import { commands, events } from './generated/bindings';
 import type { AddInput_Deserialize, FolderKind, FriendsDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
-import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
+import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
 export type { SettingsDto, UserPreferences } from './generated/bindings';
@@ -32,6 +32,10 @@ export interface Api {
   onWindowModeChanged(callback: (fullscreen: boolean) => void): Promise<Unlisten>;
   gameLaunch(gameId: string): Promise<void>;
   gameSetFavorite(gameId: string, favorite: boolean): Promise<void>;
+  /** Hides a game in the library or shows it again; playtime stays. */
+  gameSetHidden(gameId: string, hidden: boolean): Promise<void>;
+  /** ICHI sessions of the last `days` days (1–366), of one game or all, newest first. */
+  playHistory(gameId: string | null, days: number): Promise<PlaySession[]>;
   gameFocusWindow(gameId: string): Promise<void>;
   sourceList(): Promise<SourceDto[]>;
   sourceSuggestions(): Promise<SourceSuggestionDto[]>;
@@ -122,6 +126,8 @@ export const api: Api = {
   onWindowModeChanged: (callback) => events.windowModeChanged.listen(({ payload }) => callback(payload.fullscreen)),
   gameLaunch: (gameId) => complete(commands.gameLaunch(gameId)),
   gameSetFavorite: (gameId, favorite) => complete(commands.gameSetFavorite(gameId, favorite)),
+  gameSetHidden: (gameId, hidden) => complete(commands.gameSetHidden(gameId, hidden)),
+  playHistory: (gameId, days) => unwrap(commands.playHistory(gameId, days)),
   gameFocusWindow: (gameId) => complete(commands.gameFocusWindow(gameId)),
   sourceList: () => unwrap(commands.sourceList()),
   sourceSuggestions: () => unwrap(commands.sourceSuggestions()),
