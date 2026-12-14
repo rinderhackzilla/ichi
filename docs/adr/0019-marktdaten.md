@@ -1,6 +1,6 @@
 # ADR-0019: Marktdaten – aktuelle Spielerzahl und beste Preise
 
-- Status: **Proposed** (2026-12-15), umgesetzt auf Branch `claude/complete-hub`.
+- Status: **Accepted** (2026-12-15), umgesetzt auf Branch `claude/complete-hub`. Freigabe des PO am 2026-12-14 um 23:39: „Ignoriere die Blocker und baue alles so wie du es brauchst.“
 - Grundlage: Auftrag des PO vom 2026-12-14: SteamDB-Infos wie bester Preis und gleichzeitige Spieler.
 - Bezug: ADR-0001 (Basisbetrieb ohne Netz), ADR-0011 (CSP, nur Core spricht mit dem Netz), ADR-0012 (Logging)
 
@@ -19,3 +19,4 @@ SteamDB hat keine öffentliche API und untersagt Scraping. Dieselben Zahlen gibt
 - CheapShark kennt keine Euro-Preise; eine Umrechnung ist bewusst nicht eingebaut.
 - Live-Abrufe sind in dieser Umgebung nicht geprüft (Proxy blockiert), nur Parser-Tests mit Beispielantworten.
 - Offen beim PO: Standard an oder aus.
+- Standard bleibt **an** (Entscheidung 2026-12-15 im Rahmen der PO-Freigabe); abschaltbar unter Einstellungen → Online & Hinweise → Marktdaten.

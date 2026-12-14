@@ -1,6 +1,6 @@
 # ADR-0018: Lokale Quellen Ubisoft Connect, EA app und Battle.net
 
-- Status: **Proposed** (2026-12-15), umgesetzt auf Branch `claude/complete-hub`.
+- Status: **Accepted** (2026-12-15), umgesetzt auf Branch `claude/complete-hub`. Freigabe des PO am 2026-12-14 um 23:39: „Ignoriere die Blocker und baue alles so wie du es brauchst.“
 - Grundlage: Auftrag des PO vom 2026-12-14: weitere Plattformen (EA, Ubisoft, Battle.net) einbinden, GOG-Galaxy-Plugins als Grundlage, Lizenzen beachten.
 - Bezug: ADR-0006, ADR-0007, ADR-0011, ADR-0013 (Quellenkatalog #30/#31, #40/#41, #50/#51), ADR-0015, ADR-0016
 
