@@ -9,6 +9,7 @@ pub mod gog_account;
 pub mod launch;
 pub mod library;
 pub mod manual;
+pub mod market;
 pub mod providers;
 pub mod secrets;
 pub mod sessions;

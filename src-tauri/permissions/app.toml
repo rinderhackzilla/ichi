@@ -35,6 +35,7 @@ commands.allow = [
     "steam_store_featured",
     "steam_store_details",
     "steam_store_open",
+    "market_info",
     "sgdb_status",
     "sgdb_set_enabled",
     "sgdb_key_set",

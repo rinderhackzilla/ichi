@@ -1,5 +1,5 @@
 import { commands, events } from './generated/bindings';
-import type { AddInput_Deserialize, FolderKind, Language, ManualOverlapDetected, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AddInput_Deserialize, FolderKind, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
@@ -7,6 +7,7 @@ export type { SettingsDto, UserPreferences } from './generated/bindings';
 export type StoreItem = StoreItemDto_Serialize;
 export type StoreFeatured = StoreFeaturedDto_Serialize;
 export type StoreDetails = StoreDetailsDto_Serialize;
+export type MarketInfo = MarketInfoDto_Serialize;
 /** Exactly one of both: a library game or a Steam store app. */
 export type StoreTarget = { gameId: string } | { appId: number };
 
@@ -96,6 +97,9 @@ export const storeApi = {
   details: (target: StoreTarget, language: Language): Promise<StoreDetails | null> =>
     unwrap(commands.steamStoreDetails('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null, language)),
   open: (appId: number) => complete(commands.steamStoreOpen(appId)),
+  /** ADR-0019: current Steam players and best prices (CheapShark); empty when switched off. */
+  market: (target: StoreTarget): Promise<MarketInfo> =>
+    unwrap(commands.marketInfo('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null)),
 };
 
 export const api: Api = {

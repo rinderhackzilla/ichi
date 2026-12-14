@@ -1,4 +1,4 @@
-import type { Api, SettingsDto, StoreDetails, StoreFeatured } from './api';
+import type { Api, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
 import { defaultPreferences } from '../settings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
@@ -68,6 +68,7 @@ export interface MockData {
   settings: SettingsDto;
   featured: StoreFeatured;
   storeDetails: StoreDetails | null;
+  market: MarketInfo;
 }
 
 /** Test double only; the app uses the generated bindings. */
@@ -86,6 +87,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     settings: { preferences: defaultPreferences, version: '0.1.0', fullscreen: false },
     featured: { specials: [], topSellers: [], newReleases: [], comingSoon: [] },
     storeDetails: null,
+    market: { enabled: true, steamAppId: null, currentPlayers: null, prices: null },
     ...initial,
   };
   const library = new Set<() => void>();
@@ -120,6 +122,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
       featured: async () => data.featured,
       details: async () => data.storeDetails,
       open: async (appId: number) => void calls.push(['storeOpen', appId]),
+      market: async () => data.market,
     },
     manual: {
       pickExe: async () => null,

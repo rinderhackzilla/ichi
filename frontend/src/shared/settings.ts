@@ -5,6 +5,7 @@ export const defaultPreferences: UserPreferences = {
   language: 'de', startupMode: 'windowed', minimizeBehavior: 'keepMode',
   libraryView: 'grid', librarySort: 'name', defaultPlatforms: [], installedOnly: false, favoritesOnly: false,
   showTechnicalComponents: false, showHidden: false, continuePlaying: true, continuePlayingLimit: 12, coverSize: 'comfortable',
+  marketData: true, theme: 'graphite', accent: 'blue', reduceTransparency: false,
 };
 
 export function useSettings(api: Api) {

@@ -61,6 +61,32 @@ pub enum CoverSize {
     Comfortable,
 }
 
+/// ADR-0017: background of the whole app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    /// Neutral dark grey layers (tvOS-like), the default.
+    #[default]
+    Graphite,
+    /// ICHI's earlier deep indigo.
+    Midnight,
+    /// True black for OLED screens.
+    Black,
+    /// Graphite with slow colour fields behind the content.
+    Aurora,
+}
+
+/// ADR-0017: the one accent colour (focus ring, buttons, progress).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Accent {
+    #[default]
+    Blue,
+    Amber,
+    Green,
+    Pink,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UserPreferences {
@@ -77,6 +103,12 @@ pub struct UserPreferences {
     pub continue_playing: bool,
     pub continue_playing_limit: u8,
     pub cover_size: CoverSize,
+    /// ADR-0019: current players and best prices on game pages (public APIs, no account data).
+    pub market_data: bool,
+    pub theme: Theme,
+    pub accent: Accent,
+    /// Opaque surfaces instead of glass (also for slow GPUs).
+    pub reduce_transparency: bool,
 }
 
 impl Default for UserPreferences {
@@ -95,6 +127,10 @@ impl Default for UserPreferences {
             continue_playing: true,
             continue_playing_limit: MAX_CONTINUE_PLAYING,
             cover_size: CoverSize::default(),
+            market_data: true,
+            theme: Theme::default(),
+            accent: Accent::default(),
+            reduce_transparency: false,
         }
     }
 }
@@ -284,6 +320,10 @@ mod tests {
             continue_playing: false,
             continue_playing_limit: 4,
             cover_size: CoverSize::Compact,
+            market_data: false,
+            theme: Theme::Black,
+            accent: Accent::Amber,
+            reduce_transparency: true,
         };
         assert!(!preferences.starts_fullscreen(&store));
         ichi_core::sources::complete_onboarding(store.conn(), "now").unwrap();

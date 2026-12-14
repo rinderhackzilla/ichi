@@ -71,6 +71,11 @@ export const commands = {
 	steamStoreDetails: (gameId: string | null, appId: number | null, language: Language, options?: InvokeOptions) => typedError<StoreDetailsDto_Serialize | null, IpcError_Serialize>(__TAURI_INVOKE("steam_store_details", { gameId, appId, language }, options)),
 	/**  Opens the app's page in the Steam client (`steam://store/<appid>`, ADR-0011 scheme list). */
 	steamStoreOpen: (appId: number, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("steam_store_open", { appId }, options)),
+	/**
+	 *  Market data of a library game (its Steam listing, otherwise an exact Steam title match for the player count)
+	 *  or of a Steam store app.
+	 */
+	marketInfo: (gameId: string | null, appId: number | null, options?: InvokeOptions) => typedError<MarketInfoDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("market_info", { gameId, appId }, options)),
 };
 
 /** Events */
@@ -86,6 +91,9 @@ export const events = {
 };
 
 /* Types */
+/**  ADR-0017: the one accent colour (focus ring, buttons, progress). */
+export type Accent = "blue" | "amber" | "green" | "pink";
+
 export type AccountStateDto = "disconnected" | "connecting" | "connected" | "syncing" | "auth_expired" | "error";
 
 export type AccountStatusChanged = AccountStatusChanged_Serialize | AccountStatusChanged_Deserialize;
@@ -295,6 +303,13 @@ export type CoverSize = "compact" | "comfortable";
 
 export type DbReadOnlyReason = "BACKUP_FAILED" | "DB_NEWER_VERSION";
 
+export type DealDto = {
+	store: string,
+	priceCents: number,
+	retailCents: number,
+	savingsPercent: number,
+};
+
 /**  Stable error codes, no texts (ADR-0003). Only codes T1/T2 can produce; every new code needs a catalog entry. */
 export type ErrorCode = "NOT_FOUND" | "INVALID_INPUT" | "INTERNAL" | "ADAPTER_UNAVAILABLE" | "SCAN_TIMEOUT" | "LIBRARYFOLDERS_MISSING" | "LIBRARYFOLDERS_INVALID" | "LAUNCH_TIMEOUT" | "LAUNCHER_NOT_FOUND" | "URI_HANDLER_FAILED" | "EXE_NOT_FOUND" | "SPAWN_FAILED" | "LAUNCH_NOT_SUPPORTED" | "FOCUS_WINDOW_FAILED" | "GAME_BUSY" | "SOURCE_PATH_INVALID" | "SOURCE_NOT_CONFIGURED" | "NOT_INSTALLED" | "AUTH_REQUIRED" | "AUTH_EXPIRED" | "ACCOUNT_RATE_LIMITED" | "ACCOUNT_UNREACHABLE" | "ACCOUNT_FORMAT_CHANGED" | "INTEGRATION_DISABLED" | "ACCOUNT_PROFILE_PRIVATE" | "AUTH_CANCELLED" | "AUTH_TIMEOUT";
 
@@ -455,6 +470,24 @@ export type ManualOverlapDto = {
 	platform: PlatformDto,
 };
 
+export type MarketInfoDto = MarketInfoDto_Serialize | MarketInfoDto_Deserialize;
+
+export type MarketInfoDto_Deserialize = {
+	/**  `false` = switched off in the settings; nothing was requested. */
+	enabled: boolean,
+	steamAppId?: number | null,
+	currentPlayers?: number | null,
+	prices?: PricesDto_Deserialize | null,
+};
+
+export type MarketInfoDto_Serialize = {
+	/**  `false` = switched off in the settings; nothing was requested. */
+	enabled: boolean,
+	steamAppId: number | null,
+	currentPlayers: number | null,
+	prices: PricesDto_Serialize | null,
+};
+
 export type MinimizeBehavior = "keepMode" | "windowed";
 
 export type PickedExe = {
@@ -490,6 +523,26 @@ export type PreviewDto_Deserialize = {
 export type PreviewDto_Serialize = {
 	assetRef: string,
 	author: string | null,
+};
+
+export type PricesDto = PricesDto_Serialize | PricesDto_Deserialize;
+
+export type PricesDto_Deserialize = {
+	title: string,
+	deals: DealDto[],
+	historicLowCents?: number | null,
+	/**  ISO-8601 UTC. */
+	historicLowAt?: string | null,
+	currency: string,
+};
+
+export type PricesDto_Serialize = {
+	title: string,
+	deals: DealDto[],
+	historicLowCents: number | null,
+	/**  ISO-8601 UTC. */
+	historicLowAt: string | null,
+	currency: string,
 };
 
 /**  A session ended by process exit (only `process_exit`, both origins; RQ-LS2). `library_changed` follows. */
@@ -662,6 +715,17 @@ export type StoreItemDto_Serialize = {
 
 export type TargetCheck = { state: "available" } | { state: "duplicate"; gameId: string } | { state: "platformOwned"; gameId: string } | { state: "reactivatable"; gameId: string; title: string; linked: boolean };
 
+/**  ADR-0017: background of the whole app. */
+export type Theme = 
+/**  Neutral dark grey layers (tvOS-like), the default. */
+"graphite" | 
+/**  ICHI's earlier deep indigo. */
+"midnight" | 
+/**  True black for OLED screens. */
+"black" | 
+/**  Graphite with slow colour fields behind the content. */
+"aurora";
+
 export type UserPreferences = {
 	language: Language,
 	startupMode: StartupMode,
@@ -676,6 +740,12 @@ export type UserPreferences = {
 	continuePlaying: boolean,
 	continuePlayingLimit: number,
 	coverSize: CoverSize,
+	/**  ADR-0019: current players and best prices on game pages (public APIs, no account data). */
+	marketData: boolean,
+	theme: Theme,
+	accent: Accent,
+	/**  Opaque surfaces instead of glass (also for slow GPUs). */
+	reduceTransparency: boolean,
 };
 
 export type WindowModeChanged = {

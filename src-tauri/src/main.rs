@@ -7,6 +7,7 @@ mod cover;
 mod ipc;
 mod logging;
 mod manual_commands;
+mod market_commands;
 mod settings;
 mod sgdb;
 mod source_commands;
@@ -76,7 +77,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             manual_commands::manual_overlap_keep_both,
             store_commands::steam_store_featured,
             store_commands::steam_store_details,
-            store_commands::steam_store_open
+            store_commands::steam_store_open,
+            market_commands::market_info
         ])
         .events(collect_events![
             ipc::LibraryChanged,
@@ -221,6 +223,7 @@ fn main() {
             app.manage(Mutex::new(settings::WindowBehavior::from(&preferences)));
             app.manage(AppState::new(store));
             app.manage(ichi_core::steam_store::SteamStore::default());
+            app.manage(ichi_core::market::Market::default());
             app.manage(sgdb::Sgdb::new(SecretStore::system(dir.join("secrets"))));
             let cache = app
                 .path()
