@@ -127,3 +127,20 @@ describe('desktop library', () => {
     expect(screen.queryByText(/wird geladen|eingelesen …/)).toBeNull();
   });
 });
+
+describe('hub features', () => {
+  it('opens the statistics page and finds a game with Ctrl+K', async () => {
+    const games = [mockGame({ displayTitle: 'Alpha', playtimeMinutes: 90 }), mockGame({ gameId: 'b', displayTitle: 'Beta' })];
+    renderLibrary(<App api={createMockApi({ games })} />);
+    await screen.findAllByRole('listitem');
+    fireEvent.click(screen.getByRole('button', { name: 'Statistik' }));
+    expect(await screen.findByRole('heading', { name: 'Statistik' })).toBeTruthy();
+    expect(screen.getAllByText('1 h 30 min').length).toBeGreaterThan(0);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const input = await screen.findByRole('combobox');
+    fireEvent.change(input, { target: { value: 'bet' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByRole('heading', { name: 'Beta' })).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});

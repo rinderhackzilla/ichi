@@ -172,3 +172,10 @@
   .fullscreen-shell .nav-item:focus-visible, .fullscreen-shell .friend-card:focus-within, .fullscreen-shell .recent-rail .game-card:focus-visible .card-media { transform: none; }
   .fullscreen-shell .game-rail { scroll-behavior: auto; }
 }
+.fullscreen-shell .search-action { width: 48px; padding: 0; justify-content: center; }
+.fullscreen-shell .search-action .icon { display: block; }
+.fullscreen-shell .search-action .label, .fullscreen-shell .nav-kbd { display: none; }
+.fullscreen-shell .stats-ranking button, .fullscreen-shell .stats-list button { min-height: 76px; }
+.fullscreen-shell .stats-ranking button:focus-visible, .fullscreen-shell .stats-list button:focus-visible { background: var(--color-state-selected); transform: scale(1.02); }
+.fullscreen-shell .palette { width: min(820px, calc(100vw - 64px)); }
+.fullscreen-shell .palette-input { min-height: 76px; font-size: 24px; }
