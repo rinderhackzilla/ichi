@@ -100,7 +100,7 @@ it('groups the settings and hides the Store when it is switched off', async () =
   expect(navigation().getByRole('button', { name: 'Store' })).toBeTruthy();
   openSettings();
   expect(screen.getByRole('region', { name: 'Start und Fenster' })).toBeTruthy();
-  openCategory(/Online/);
+  openCategory(/^Module$/);
   const store = screen.getByRole('switch', { name: /Store in der Navigation/ });
   await waitFor(() => expect(store.matches(':disabled')).toBe(false));
   fireEvent.click(store);

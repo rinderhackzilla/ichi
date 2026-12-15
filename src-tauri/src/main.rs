@@ -9,6 +9,7 @@ mod ipc;
 mod logging;
 mod manual_commands;
 mod market_commands;
+mod module_commands;
 mod settings;
 mod sgdb;
 mod source_commands;
@@ -82,6 +83,13 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             store_commands::steam_store_details,
             store_commands::steam_store_open,
             market_commands::market_info,
+            module_commands::free_games_list,
+            module_commands::free_game_open,
+            module_commands::collections_list,
+            module_commands::collection_create,
+            module_commands::collection_rename,
+            module_commands::collection_delete,
+            module_commands::collection_set_game,
             friends_commands::friends_list
         ])
         .events(collect_events![
@@ -228,6 +236,7 @@ fn main() {
             app.manage(AppState::new(store));
             app.manage(ichi_core::steam_store::SteamStore::default());
             app.manage(ichi_core::market::Market::default());
+            app.manage(ichi_core::free_games::FreeGames::default());
             app.manage(sgdb::Sgdb::new(SecretStore::system(dir.join("secrets"))));
             let cache = app
                 .path()

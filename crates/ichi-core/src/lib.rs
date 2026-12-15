@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod adapters;
 pub mod artwork;
 pub mod domain;
+pub mod free_games;
 pub mod epic_account;
 pub mod gog_account;
 pub mod launch;

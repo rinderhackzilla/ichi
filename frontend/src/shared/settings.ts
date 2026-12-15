@@ -7,6 +7,7 @@ export const defaultPreferences: UserPreferences = {
   showTechnicalComponents: false, showHidden: false, continuePlaying: true, continuePlayingLimit: 12, coverSize: 'comfortable',
   marketData: true, theme: 'graphite', accent: 'blue', reduceTransparency: false,
   reduceMotion: false, textScale: 'normal', startView: 'home', friendAlerts: true, showStore: true,
+  freeGames: true, uiSounds: false, suggestMode: 'mixed', collectionShelves: true, corners: 'standard', coverGlow: false,
 };
 
 export function useSettings(api: Api) {

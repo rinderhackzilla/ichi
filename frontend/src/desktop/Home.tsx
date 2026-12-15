@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../shared/i18n';
-import type { UserPreferences } from '../shared/ipc/api';
+import type { Collection, UserPreferences } from '../shared/ipc/api';
 import { featuredGame, homeGames } from '../shared/library/select';
 import { useLanguage } from '../shared/locale';
 import { LibraryHero } from './LibraryHero';
 import { GameShelf, type GameGridProps } from './GameGrid';
+import { CollectionShelves } from './Modules';
 
-export function Home({ games, preferences, onSelect, onExit, actions }: Pick<GameGridProps, 'games' | 'onSelect' | 'actions'> & {
+export function Home({ games, preferences, collections = [], onSelect, onExit, actions }: Pick<GameGridProps, 'games' | 'onSelect' | 'actions'> & {
   preferences: UserPreferences;
+  collections?: Collection[];
   onExit: () => void;
 }) {
   const { ui } = useI18n();
@@ -40,6 +42,7 @@ export function Home({ games, preferences, onSelect, onExit, actions }: Pick<Gam
       <div ref={shelves}>
         <GameShelf title={ui.continuePlaying} games={continuePlaying} {...gridProps} recent />
         <GameShelf title={ui.favorites} games={favorites} {...gridProps} />
+        {preferences.collectionShelves && <CollectionShelves collections={collections} games={allGames} {...gridProps} />}
         <GameShelf title={ui.allGames} games={allGames} {...gridProps} />
       </div>
     </div>

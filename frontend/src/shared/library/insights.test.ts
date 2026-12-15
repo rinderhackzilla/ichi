@@ -49,6 +49,21 @@ describe('pickRandomGame', () => {
     expect(pickRandomGame(games, () => 0.5, NOW, 'old')?.gameId).toBe('recent');
     expect(pickRandomGame([games[2], games[3]], () => 0.5, NOW)).toBeNull();
   });
+  it('narrows the pick by suggestion mode and falls back to mixed', () => {
+    const pool = [
+      mockGame({ gameId: 'fresh', lastPlayedAt: null, playtimeMinutes: 0 }),
+      mockGame({ gameId: 'yesterday', lastPlayedAt: daysAgo(1) }),
+      mockGame({ gameId: 'dusty', lastPlayedAt: daysAgo(90) }),
+    ];
+    for (const roll of [0, 0.5, 0.99]) {
+      expect(pickRandomGame(pool, () => roll, NOW, undefined, 'backlog')?.gameId).toBe('fresh');
+      expect(pickRandomGame(pool, () => roll, NOW, undefined, 'forgotten')?.gameId).toBe('dusty');
+    }
+    // random: equal weights, so a roll in the middle third lands on the second game
+    expect(pickRandomGame(pool, () => 0.5, NOW, undefined, 'random')?.gameId).toBe('yesterday');
+    // no backlog left: falls back to every candidate
+    expect(pickRandomGame(pool.slice(1), () => 0.01, NOW, undefined, 'backlog')?.gameId).toBe('yesterday');
+  });
 });
 
 describe('friendChanges', () => {

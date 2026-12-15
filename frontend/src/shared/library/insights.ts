@@ -54,24 +54,36 @@ export function libraryStats(all: GameDto[], now = Date.now(), forgottenDays = 9
   };
 }
 
+/** How "Überrasch mich" picks (inspired by the SuggestMe Decky plugin, BSD-3; idea only, no code). */
+export type SuggestMode = 'mixed' | 'backlog' | 'forgotten' | 'random';
+
 /**
- * "Überrasch mich": one installed game that is not running. Games not played for a while weigh more,
- * so the pick does not keep landing on yesterday's game. `random` returns [0, 1).
+ * "Überrasch mich": one installed game that is not running. `random` returns [0, 1).
+ * - mixed: every candidate, games not played for a while weigh more, so the pick does not keep landing on yesterday's game
+ * - backlog: games never started or played for under an hour
+ * - forgotten: games not played for 30 days or more
+ * - random: every candidate with the same chance
+ * When a mode finds nothing it falls back to mixed, so the button never comes back empty while games exist.
  */
-export function pickRandomGame(all: GameDto[], random: () => number = Math.random, now = Date.now(), exclude?: string): GameDto | null {
+export function pickRandomGame(all: GameDto[], random: () => number = Math.random, now = Date.now(), exclude?: string, mode: SuggestMode = 'mixed'): GameDto | null {
   const candidates = real(all).filter(game => game.installState === 'installed' && game.status === 'ready' && game.gameId !== exclude);
   if (candidates.length === 0) return null;
-  const weights = candidates.map(game => {
-    const days = game.lastPlayedAt ? (now - playedAt(game)) / DAY_MS : 365;
-    return 1 + Math.min(Math.max(days, 0), 365) / 30;
-  });
+  const days = (game: GameDto) => game.lastPlayedAt ? (now - playedAt(game)) / DAY_MS : 365;
+  const narrowed = mode === 'backlog' ? candidates.filter(game => !game.lastPlayedAt && (game.playtimeMinutes ?? 0) < 60)
+    : mode === 'forgotten' ? candidates.filter(game => game.lastPlayedAt && days(game) >= FORGOTTEN_DAYS)
+      : candidates;
+  const pool = narrowed.length > 0 ? narrowed : candidates;
+  const uniform = mode === 'random' || (mode === 'backlog' && narrowed.length > 0);
+  const weights = pool.map(game => uniform ? 1 : 1 + Math.min(Math.max(days(game), 0), 365) / 30);
   let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
-  for (let i = 0; i < candidates.length; i += 1) {
+  for (let i = 0; i < pool.length; i += 1) {
     roll -= weights[i];
-    if (roll < 0) return candidates[i];
+    if (roll < 0) return pool[i];
   }
-  return candidates[candidates.length - 1];
+  return pool[pool.length - 1];
 }
+
+const FORGOTTEN_DAYS = 30;
 
 export interface FriendChange {
   friend: Friend;

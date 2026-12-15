@@ -21,9 +21,9 @@ export function useStoreValue<T>(load: () => Promise<T | null>, key: string): T 
   return state?.key === key ? state.value : undefined;
 }
 
-export const useFeatured = (api: Api) => {
+export const useFeatured = (api: Api, enabled = true) => {
   const language = useLanguage();
-  return useStoreValue(() => api.store.featured(language), `featured:${language}`);
+  return useStoreValue(() => enabled ? api.store.featured(language) : Promise.resolve(null), `featured:${language}:${enabled}`);
 };
 
 export const useStoreDetails = (api: Api, target: StoreTarget) => {

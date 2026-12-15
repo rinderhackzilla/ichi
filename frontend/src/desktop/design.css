@@ -516,3 +516,42 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
 [data-scale] body { zoom: var(--ui-zoom); }
 /* The zoomed shell fills exactly the window (--window-height is set from JS in pixels). */
 [data-scale] .shell { height: calc(var(--window-height, 100dvh) / var(--ui-zoom)); }
+
+/* ADR-0021 style patch "Leuchtender Fokus": focused and hovered covers glow in the accent colour. */
+[data-glow=on] .game-card:hover .card-media,
+[data-glow=on] .game-card:focus-visible .card-media,
+[data-glow=on] .store-card:focus-visible .store-capsule {
+  box-shadow: var(--lift-shadow), 0 0 0 2px var(--color-accent-line), 0 0 36px 4px var(--color-accent-glow);
+}
+
+/* Modules (ADR-0021): free games, collections */
+.free-games { margin: 8px 0 32px; }
+.free-games > h2 { margin: 0 0 12px; font: 700 22px/1.2 var(--font-display); }
+.free-games ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.free-game {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 6px; width: 100%; min-height: 108px; padding: 14px 16px; text-align: start;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg);
+  color: var(--color-text-primary); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.free-game:hover, .free-game:focus-visible { transform: translateY(-2px); box-shadow: var(--lift-shadow); }
+.free-game strong { font: 650 16px/1.3 var(--font); }
+.free-game-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; color: var(--color-text-secondary); font-size: 13px; }
+.free-game-meta s { color: var(--color-text-tertiary); }
+.free-game-price { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font-weight: 650; }
+.free-game-end { color: var(--color-text-tertiary); font-size: 12px; }
+.free-games-credit { margin: 10px 0 0; color: var(--color-text-tertiary); font-size: 12px; }
+.collection-picker { margin: 0 0 24px; }
+.collection-picker > summary {
+  display: inline-flex; gap: 8px; align-items: center; padding: 8px 16px; cursor: pointer; list-style: none;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-pill); background: var(--glass-bg); font-size: 14px;
+}
+.collection-picker > summary::-webkit-details-marker { display: none; }
+.collection-picker .count { color: var(--color-text-secondary); }
+.collection-picker fieldset {
+  display: grid; gap: 8px; max-width: 420px; margin: 10px 0 0; padding: 14px 16px;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg);
+}
+.collection-picker form { display: flex; gap: 8px; margin-top: 4px; }
+.collection-picker form input { flex: 1; }
+.collection-manager form.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; }
+.collection-manager fieldset { margin: 0; }

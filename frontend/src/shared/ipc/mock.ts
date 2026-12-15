@@ -1,4 +1,4 @@
-import type { Api, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
+import type { Api, Collection, CollectionSave, FreeGames, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
 import { defaultPreferences } from '../settings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
@@ -71,6 +71,8 @@ export interface MockData {
   market: MarketInfo;
   friends: Friends;
   sessions: PlaySession[];
+  freeGames: FreeGames;
+  collections: Collection[];
 }
 
 /** Test double only; the app uses the generated bindings. */
@@ -92,6 +94,8 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     market: { enabled: true, steamAppId: null, currentPlayers: null, prices: null },
     friends: { friends: [], sources: [] },
     sessions: [],
+    freeGames: { enabled: true, items: [] },
+    collections: [],
     ...initial,
   };
   const library = new Set<() => void>();
@@ -121,7 +125,48 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     accounts.set(platform, account);
     accountEvents.forEach((callback) => callback({ ...account, progress: null }));
   };
+  let collectionSeq = 0;
+  const nameProblem = (name: string, except?: string): CollectionSave | null => {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed.length > 60) return { id: null, problem: 'invalidName' };
+    if (data.collections.some(c => c.id !== except && c.name.toLowerCase() === trimmed.toLowerCase())) return { id: null, problem: 'nameTaken' };
+    return null;
+  };
+  const collectionsChanged = () => library.forEach(callback => callback());
   return {
+    modules: {
+      freeGames: async () => data.freeGames,
+      openFreeGame: async (id: number) => void calls.push(['openFreeGame', id]),
+      collections: async () => data.collections.map(c => ({ ...c, gameIds: [...c.gameIds] })),
+      createCollection: async (name: string): Promise<CollectionSave> => {
+        calls.push(['createCollection', name]);
+        const problem = nameProblem(name);
+        if (problem) return problem;
+        const id = `col-${++collectionSeq}`;
+        data.collections = [...data.collections, { id, name: name.trim(), gameIds: [] }];
+        collectionsChanged();
+        return { id, problem: null };
+      },
+      renameCollection: async (id: string, name: string): Promise<CollectionSave> => {
+        calls.push(['renameCollection', id, name]);
+        const problem = nameProblem(name, id);
+        if (problem) return problem;
+        data.collections = data.collections.map(c => c.id === id ? { ...c, name: name.trim() } : c);
+        collectionsChanged();
+        return { id, problem: null };
+      },
+      deleteCollection: async (id: string) => {
+        calls.push(['deleteCollection', id]);
+        data.collections = data.collections.filter(c => c.id !== id);
+        collectionsChanged();
+      },
+      setCollectionGame: async (collectionId: string, gameId: string, member: boolean) => {
+        calls.push(['setCollectionGame', collectionId, gameId, member]);
+        data.collections = data.collections.map(c => c.id !== collectionId ? c
+          : { ...c, gameIds: member ? (c.gameIds.includes(gameId) ? c.gameIds : [...c.gameIds, gameId]) : c.gameIds.filter(id => id !== gameId) });
+        collectionsChanged();
+      },
+    },
     friendsList: async () => data.friends,
     store: {
       featured: async () => data.featured,

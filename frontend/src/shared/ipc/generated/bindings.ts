@@ -80,6 +80,18 @@ export const commands = {
 	 *  or of a Steam store app.
 	 */
 	marketInfo: (gameId: string | null, appId: number | null, options?: InvokeOptions) => typedError<MarketInfoDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("market_info", { gameId, appId }, options)),
+	/**  Free games right now (module "Gratis-Spiele"). */
+	freeGamesList: (options?: InvokeOptions) => typedError<FreeGamesDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("free_games_list", undefined, options)),
+	/**
+	 *  Opens a listed giveaway's GamerPower page in the default browser. Only IDs from the last list are known, and
+	 *  only `https://www.gamerpower.com/…` addresses are opened.
+	 */
+	freeGameOpen: (id: number, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("free_game_open", { id }, options)),
+	collectionsList: (options?: InvokeOptions) => typedError<CollectionDto[], IpcError_Serialize>(__TAURI_INVOKE("collections_list", undefined, options)),
+	collectionCreate: (name: string, options?: InvokeOptions) => typedError<CollectionSaveDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("collection_create", { name }, options)),
+	collectionRename: (id: string, name: string, options?: InvokeOptions) => typedError<CollectionSaveDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("collection_rename", { id, name }, options)),
+	collectionDelete: (id: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("collection_delete", { id }, options)),
+	collectionSetGame: (collectionId: string, gameId: string, member: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("collection_set_game", { collectionId, gameId, member }, options)),
 	friendsList: (options?: InvokeOptions) => typedError<FriendsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("friends_list", undefined, options)),
 };
 
@@ -304,6 +316,32 @@ export type Candidate_Serialize = {
 	previewRef: string | null,
 };
 
+export type CollectionDto = {
+	id: string,
+	name: string,
+	gameIds: string[],
+};
+
+/**  Why a name was refused; the UI shows it next to the field. */
+export type CollectionProblem = "invalidName" | "nameTaken";
+
+export type CollectionSaveDto = CollectionSaveDto_Serialize | CollectionSaveDto_Deserialize;
+
+export type CollectionSaveDto_Deserialize = {
+	/**  The collection's ID when saved. */
+	id?: string | null,
+	problem?: CollectionProblem | null,
+};
+
+export type CollectionSaveDto_Serialize = {
+	/**  The collection's ID when saved. */
+	id: string | null,
+	problem: CollectionProblem | null,
+};
+
+/**  ADR-0021 style patch (idea from CSS Loader patches): how round corners are drawn everywhere. */
+export type Corners = "standard" | "square" | "round";
+
 export type CoverSize = "compact" | "comfortable";
 
 export type DbReadOnlyReason = "BACKUP_FAILED" | "DB_NEWER_VERSION";
@@ -324,6 +362,20 @@ export type ErrorParamsDto = {
 };
 
 export type FolderKind = "workingDir" | "installDir";
+
+export type FreeGamesDto = FreeGamesDto_Serialize | FreeGamesDto_Deserialize;
+
+export type FreeGamesDto_Deserialize = {
+	/**  `false` = module switched off; nothing was requested. */
+	enabled: boolean,
+	items: GiveawayDto_Deserialize[],
+};
+
+export type FreeGamesDto_Serialize = {
+	/**  `false` = module switched off; nothing was requested. */
+	enabled: boolean,
+	items: GiveawayDto_Serialize[],
+};
 
 export type FriendDto = FriendDto_Serialize | FriendDto_Deserialize;
 
@@ -494,6 +546,28 @@ export type GameStatusChanged_Serialize = {
 
 /**  ADR-0007 game status. `notInstalled` does not occur in the MVP. */
 export type GameStatusDto = "ready" | "notInstalled" | "launching" | "running" | "error" | "unavailable" | "missing";
+
+export type GiveawayDto = GiveawayDto_Serialize | GiveawayDto_Deserialize;
+
+export type GiveawayDto_Deserialize = {
+	/**  GamerPower's ID. */
+	id: number,
+	title: string,
+	worth?: string | null,
+	stores: string[],
+	/**  ISO-8601 UTC, `None` when open-ended. */
+	endsAt?: string | null,
+};
+
+export type GiveawayDto_Serialize = {
+	/**  GamerPower's ID. */
+	id: number,
+	title: string,
+	worth: string | null,
+	stores: string[],
+	/**  ISO-8601 UTC, `None` when open-ended. */
+	endsAt: string | null,
+};
 
 /**  `removed` never reaches the UI (`library_list` omits it). */
 export type InstallStateDto = "installed" | "missing" | "notInstalled";
@@ -812,6 +886,17 @@ export type StoreItemDto_Serialize = {
 	image: string | null,
 };
 
+/**  ADR-0021 module "Game suggestions" (idea from the Decky plugin SuggestMe): what "Surprise me" picks from. */
+export type SuggestMode = 
+/**  Installed games, long-unplayed ones weighted higher (the behaviour before ADR-0021). */
+"mixed" | 
+/**  Installed games never or barely played. */
+"backlog" | 
+/**  Installed games not played for 90 days or more. */
+"forgotten" | 
+/**  Any installed game, all equally likely. */
+"random";
+
 export type TargetCheck = { state: "available" } | { state: "duplicate"; gameId: string } | { state: "platformOwned"; gameId: string } | { state: "reactivatable"; gameId: string; title: string; linked: boolean };
 
 /**  ADR-0017: text and control size, mainly for the fullscreen mode on a TV. */
@@ -826,7 +911,11 @@ export type Theme =
 /**  True black for OLED screens. */
 "black" | 
 /**  Graphite with slow colour fields behind the content. */
-"aurora";
+"aurora" | 
+/**  ADR-0021: the Catppuccin Mocha palette (MIT), idea from the CSS Loader themes. */
+"catppuccin" | 
+/**  ADR-0021: the Rosé Pine palette (MIT). */
+"rosePine";
 
 export type UserPreferences = {
 	language: Language,
@@ -856,6 +945,16 @@ export type UserPreferences = {
 	friendAlerts: boolean,
 	/**  The Store page in the navigation (ADR-0017); off hides it everywhere. */
 	showStore: boolean,
+	/**  ADR-0021 module: currently free games from GamerPower on the Start pages. */
+	freeGames: boolean,
+	/**  ADR-0021 module: short synthesized sounds for navigation in the fullscreen mode. */
+	uiSounds: boolean,
+	suggestMode: SuggestMode,
+	/**  ADR-0021 module: a shelf per collection on the Start pages. */
+	collectionShelves: boolean,
+	corners: Corners,
+	/**  ADR-0021 style patch: focused covers glow in the accent colour. */
+	coverGlow: boolean,
 };
 
 export type WindowModeChanged = {

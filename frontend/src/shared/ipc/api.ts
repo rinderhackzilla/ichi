@@ -1,5 +1,5 @@
 import { commands, events } from './generated/bindings';
-import type { AddInput_Deserialize, FolderKind, FriendsDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
@@ -9,6 +9,10 @@ export type StoreFeatured = StoreFeaturedDto_Serialize;
 export type StoreDetails = StoreDetailsDto_Serialize;
 export type MarketInfo = MarketInfoDto_Serialize;
 export type Friends = FriendsDto_Serialize;
+export type FreeGames = FreeGamesDto_Serialize;
+export type Giveaway = FreeGames['items'][number];
+export type Collection = CollectionDto;
+export type CollectionSave = CollectionSaveDto_Serialize;
 export type Friend = Friends['friends'][number];
 export type FriendSource = Friends['sources'][number];
 /** Exactly one of both: a library game or a Steam store app. */
@@ -20,6 +24,7 @@ export interface Api {
   sgdb: typeof sgdbApi;
   manual: typeof manualApi;
   store: typeof storeApi;
+  modules: typeof modulesApi;
   /** ADR-0020: combined friends list of all connected accounts that allow it. */
   friendsList(): Promise<Friends>;
   libraryList(): Promise<GameDto[]>;
@@ -111,8 +116,22 @@ export const storeApi = {
     unwrap(commands.marketInfo('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null)),
 };
 
+/** ADR-0021: built-in modules (free games, collections). */
+export const modulesApi = {
+  /** Free games right now from GamerPower; `enabled: false` when the module is off. */
+  freeGames: (): Promise<FreeGames> => unwrap(commands.freeGamesList()),
+  /** Opens the giveaway's GamerPower page in the browser. */
+  openFreeGame: (id: number) => complete(commands.freeGameOpen(id)),
+  collections: (): Promise<Collection[]> => unwrap(commands.collectionsList()),
+  createCollection: (name: string): Promise<CollectionSave> => unwrap(commands.collectionCreate(name)),
+  renameCollection: (id: string, name: string): Promise<CollectionSave> => unwrap(commands.collectionRename(id, name)),
+  deleteCollection: (id: string) => complete(commands.collectionDelete(id)),
+  setCollectionGame: (collectionId: string, gameId: string, member: boolean) => complete(commands.collectionSetGame(collectionId, gameId, member)),
+};
+
 export const api: Api = {
   sgdb: sgdbApi,
+  modules: modulesApi,
   manual: manualApi,
   store: storeApi,
   friendsList: () => unwrap(commands.friendsList()),

@@ -151,6 +151,66 @@
   --glass-bg: rgb(32 33 42 / 0.5);
 }
 
+/* ADR-0021: palettes of two MIT-licensed colour schemes (docs/licenses/THIRD_PARTY.md), idea from CSS Loader themes.
+   Catppuccin Mocha: crust #11111b, mantle #181825, base #1e1e2e, surface0–2, overlay0, text, subtext0/1. */
+[data-theme=catppuccin] {
+  --color-bg-canvas: #11111b;
+  --color-bg-sidebar: #181825;
+  --color-bg-surface: #1e1e2e;
+  --color-bg-raised: #313244;
+  --color-bg-overlay: #45475a;
+  --color-bg-input: #181825;
+  --color-text-primary: #cdd6f4;
+  --color-text-secondary: #bac2de;
+  --color-text-tertiary: #a6adc8;
+  --color-line-subtle: #313244;
+  --color-line-strong: #45475a;
+  --color-line-control: #7f849c;
+  --color-primary-bg: #cdd6f4;
+  --color-primary-hover: #f5e0dc;
+  --color-primary-text: #11111b;
+  --color-stage-shadow: rgb(17 17 27 / 0.95);
+  --color-stage-translucent: rgb(17 17 27 / 0.66);
+  --color-stage-nav: rgb(24 24 37 / 0.74);
+  --color-stage-control: rgb(49 50 68 / 0.62);
+  --color-stage-fallback: #313244;
+  --color-cover-shade: rgb(17 17 27 / 0.72);
+  --glass-bg: rgb(49 50 68 / 0.55);
+  --glass-bg-strong: rgb(30 30 46 / 0.82);
+  --color-status-success: #a6e3a1;
+  --color-status-warning: #f9e2af;
+  --color-status-danger: #f38ba8;
+}
+/* Rosé Pine (main): base #191724, surface #1f1d2e, overlay #26233a, highlight low/med/high, muted, subtle, text. */
+[data-theme=rosePine] {
+  --color-bg-canvas: #191724;
+  --color-bg-sidebar: #1f1d2e;
+  --color-bg-surface: #1f1d2e;
+  --color-bg-raised: #26233a;
+  --color-bg-overlay: #403d52;
+  --color-bg-input: #21202e;
+  --color-text-primary: #e0def4;
+  --color-text-secondary: #908caa;
+  --color-text-tertiary: #908caa;
+  --color-line-subtle: #26233a;
+  --color-line-strong: #403d52;
+  --color-line-control: #6e6a86;
+  --color-primary-bg: #e0def4;
+  --color-primary-hover: #ebbcba;
+  --color-primary-text: #191724;
+  --color-stage-shadow: rgb(25 23 36 / 0.95);
+  --color-stage-translucent: rgb(25 23 36 / 0.66);
+  --color-stage-nav: rgb(31 29 46 / 0.74);
+  --color-stage-control: rgb(38 35 58 / 0.62);
+  --color-stage-fallback: #26233a;
+  --color-cover-shade: rgb(25 23 36 / 0.72);
+  --glass-bg: rgb(38 35 58 / 0.55);
+  --glass-bg-strong: rgb(31 29 46 / 0.82);
+  --color-status-success: #9ccfd8;
+  --color-status-warning: #f6c177;
+  --color-status-danger: #eb6f92;
+}
+
 /* ---------- Accents ---------- */
 [data-accent=amber] {
   --color-accent: #f4b53f;
@@ -178,6 +238,20 @@
   --color-accent-glow: rgb(255 92 138 / 0.4);
   --color-on-accent: #2a0612;
   --aurora-1: rgb(255 92 138 / 0.18);
+}
+
+/* ---------- Style patches (ADR-0021, idea from CSS Loader patches) ---------- */
+[data-corners=square] {
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+}
+[data-corners=round] {
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 30px;
 }
 
 /* ---------- Reduced transparency: glass becomes solid ---------- */

@@ -30,6 +30,8 @@ export interface LibraryQuery {
   installedOnly: boolean;
   favoritesOnly: boolean;
   sort: 'name' | 'lastPlayed';
+  /** Only games of this collection (its ID); not part of the saved defaults. */
+  collection?: string | null;
 }
 
 export const defaultLibraryQuery: LibraryQuery = { platforms: [], installedOnly: false, favoritesOnly: false, sort: 'name' };
@@ -57,8 +59,10 @@ const byLastPlayed = (language: string) => {
 export const isInstalled = (game: GameDto) =>
   game.installState === 'installed' && game.status !== 'notInstalled' && game.status !== 'missing';
 
-export function queryLibrary(games: GameDto[], query: LibraryQuery, language = 'de'): GameDto[] {
+export function queryLibrary(games: GameDto[], query: LibraryQuery, language = 'de', collections: readonly { id: string; gameIds: readonly string[] }[] = []): GameDto[] {
+  const members = query.collection ? new Set(collections.find(collection => collection.id === query.collection)?.gameIds ?? []) : null;
   return games.filter(game =>
+    (!members || members.has(game.gameId)) &&
     (!query.platforms.length || query.platforms.includes(game.platform)) &&
     (!query.installedOnly || isInstalled(game)) &&
     (!query.favoritesOnly || game.favorite),

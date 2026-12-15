@@ -1,7 +1,7 @@
 import { Icon } from './Icons';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../shared/i18n';
-import type { Api, GameDto, UserPreferences } from '../shared/ipc/api';
+import type { Api, Collection, GameDto, UserPreferences } from '../shared/ipc/api';
 import { countInvisible, defaultLibraryQuery, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
 import { useLibrary, type LibraryData } from '../shared/library/useLibrary';
 import { LanguageProvider, useLanguage, useTranslation } from '../shared/locale';
@@ -20,6 +20,8 @@ import { GameGrid } from './GameGrid';
 import { Start } from './Start';
 import { GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
 import { LibraryControls } from './LibraryControls';
+import { useUiSounds } from '../shared/sounds';
+import { CollectionManager, CollectionPicker, useCollections } from './Modules';
 import { GameDetails } from './GameDetails';
 import { ManualGameActions, ManualGameDialog } from './ManualGame';
 import { SteamGridDbArtwork, SteamGridDbSettings } from './SteamGridDb';
@@ -48,6 +50,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const language = useLanguage();
   const { onboarding: onboardingText, readOnlyText, readOnlyTitle, sources: sourceText, ui } = useI18n();
   const { data, failed, appStatus, onboardingDone, setOnboardingDone, reload } = useLibrary(api);
+  const collections = useCollections(api, data);
   const { preferences } = settings;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<View>('library');
@@ -139,6 +142,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   }, [friends.data]);
   useAppearance(preferences, fullscreen);
   useSpatialNavigation(shell, fullscreen);
+  useUiSounds(fullscreen && preferences.uiSounds);
   const gamepad = useGamepadConnected();
   const openSettings = (next: SettingsCategory) => {
     setCategory(next);
@@ -201,6 +205,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           actions.toast(t('Die Sichtbarkeit konnte nicht gespeichert werden.', 'The visibility could not be saved.'));
         }
       } : undefined} />
+      {!game.isTechnical && <CollectionPicker api={api} game={game} collections={collections} canEdit={canEditSources} onError={text => actions.toast(text)} />}
       {!game.isTechnical && <GameHistoryPanel api={api} game={game} />}
       {!game.isTechnical && <MarketPanel api={api} target={{ gameId: game.gameId }} />}
       {!game.isTechnical && <GameStoreInfo api={api} gameId={game.gameId} />}
@@ -235,7 +240,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   usePaletteShortcut(openPalette, onboardingDone === true && !!data && !manualOpen);
   const surprise = () => {
-    const game = data ? pickRandomGame(data.games, Math.random, Date.now(), detailId) : null;
+    const game = data ? pickRandomGame(data.games, Math.random, Date.now(), detailId, preferences.suggestMode) : null;
     if (game) openGame(game.gameId);
     else actions.toast(t('Kein installiertes Spiel zum Auslosen.', 'No installed game to pick from.'));
   };
@@ -455,6 +460,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           <Settings category={category} onCategory={setCategory} model={settings} writable={canEditSources}
             sources={data ? <SourcesPage api={api} sources={data.sources} games={data.games} actions={sourceActions} onRetry={() => void reload()} onShowManual={() => openLibrary(true)} /> : <Loading text={t('Quellen werden geladen …', 'Loading sources…')} />}
             artwork={<SteamGridDbSettings sgdb={api.sgdb} canEdit={canEditSources} />}
+            collections={<CollectionManager api={api} collections={collections} writable={canEditSources} />}
             onQuit={() => void api.appQuit().catch(() => actions.toast(t('ICHI konnte nicht beendet werden.', 'ICHI could not quit.')))}
           />
         ) : view === 'stats' ? (
@@ -466,16 +472,16 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             ? <StoreAppPage key={storeApp} api={api} appId={storeApp} onBack={() => setStoreApp(null)} />
             : <StorePage api={api} category={storeCategory} onCategory={setStoreCategory} onOpen={openStoreApp} />
         ) : selected ? renderDetails(selected) : data ? view === 'home' ? (
-          <Home games={data.games} preferences={preferences} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
+          <Home games={data.games} preferences={preferences} collections={collections} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
         ) : !fullscreen && onboardingSources && !selectedId ? (
           <>
             <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>
             <Onboarding sources={onboardingSources} games={data.games} actions={sourceActions} onDone={() => void finishOnboarding()} onOpenSources={openSources} completionError={completionError ? onboardingText.saveFailed : null} />
           </>
         ) : libraryLanding && !fullscreen && onboardingDone === true && selectVisibleGames(data.games, preferences, 'desktop', language).length > 0 ? (
-          <Start api={api} games={data.games} preferences={preferences} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} onLibrary={() => openLibrary()} />
+          <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} onLibrary={() => openLibrary()} />
         ) : (
-          <Library {...data} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
+          <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
             addManual={<>{onboardingDone === true && <button className="surprise" type="button" onClick={surprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}{addManual}</>} />
         ) : (
           <>
@@ -508,7 +514,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   );
 }
 
-function Library({ games, adapters, sources, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, addManual }: LibraryData & {
+function Library({ games, adapters, sources, collections, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, addManual }: LibraryData & {
+  collections: Collection[];
   preferences: UserPreferences;
   actions: Actions;
   sourceActions: SourceActions;
@@ -527,8 +534,8 @@ function Library({ games, adapters, sources, preferences, actions, sourceActions
   const { adapterErrorText, sources: sourceText, sourceName, status: statusText, ui } = useI18n();
   const allVisible = selectVisibleGames(games, preferences, fullscreen ? 'fullscreen' : 'desktop', language);
   const scoped = manualOnly ? allVisible.filter(game => game.platform === 'local') : allVisible;
-  const visible = queryLibrary(scoped, query, language);
-  const filtered = manualOnly || query.platforms.length > 0 || query.installedOnly || query.favoritesOnly;
+  const visible = queryLibrary(scoped, query, language, collections);
+  const filtered = manualOnly || query.platforms.length > 0 || query.installedOnly || query.favoritesOnly || !!query.collection;
   const gridProps = { onSelect, actions };
   const scanning = adapters.filter((a) => a.scanning).map((a) => sourceName[a.platform]);
   const scanningText = scanning.length ? t(`${scanning.join(', ')} wird eingelesen …`, `Scanning ${scanning.join(', ')}…`) : '';
@@ -565,7 +572,7 @@ function Library({ games, adapters, sources, preferences, actions, sourceActions
         {addManual}
       </div>
       {manualOnly && <button className="library-scope" type="button" aria-pressed="true" onClick={onClearManual}>{sourceText.groupManual} ×</button>}
-      {allVisible.length > 0 && <LibraryControls games={scoped} query={query} onChange={onQueryChange} />}
+      {allVisible.length > 0 && <LibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} />}
       {visible.length > 0 ? (
         <div className={`library ${preferences.coverSize === 'compact' ? 'compact-covers' : ''}`}>
           {scanningText && <Loading text={scanningText} />}

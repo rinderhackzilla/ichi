@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import type { UserPreferences } from './ipc/api';
 
-/** ADR-0017: theme, accent, transparency, motion, text size and mode as data attributes on <html>; tokens.css reacts to them. */
-export function useAppearance(preferences: Pick<UserPreferences, 'theme' | 'accent' | 'reduceTransparency' | 'reduceMotion' | 'textScale'>, fullscreen: boolean) {
-  const { theme, accent, reduceTransparency, reduceMotion, textScale } = preferences;
+/** ADR-0017/ADR-0021: theme, accent, transparency, motion, text size and mode as data attributes on <html>; tokens.css reacts to them. */
+export function useAppearance(preferences: Pick<UserPreferences, 'theme' | 'accent' | 'reduceTransparency' | 'reduceMotion' | 'textScale' | 'corners' | 'coverGlow'>, fullscreen: boolean) {
+  const { theme, accent, reduceTransparency, reduceMotion, textScale, corners, coverGlow } = preferences;
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
@@ -15,7 +15,12 @@ export function useAppearance(preferences: Pick<UserPreferences, 'theme' | 'acce
     else delete root.dataset.motion;
     if (textScale === 'normal') delete root.dataset.scale;
     else root.dataset.scale = textScale;
-  }, [theme, accent, reduceTransparency, reduceMotion, textScale, fullscreen]);
+    // ADR-0021 style patches (idea from CSS Loader).
+    if (corners === 'standard') delete root.dataset.corners;
+    else root.dataset.corners = corners;
+    if (coverGlow) root.dataset.glow = 'on';
+    else delete root.dataset.glow;
+  }, [theme, accent, reduceTransparency, reduceMotion, textScale, corners, coverGlow, fullscreen]);
 
   // With a larger text size the body is zoomed. Engines disagree on whether viewport units are zoomed too, but
   // pixel lengths always are; so the window height goes in as pixels and the shell divides it by the zoom.

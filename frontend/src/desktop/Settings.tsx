@@ -4,24 +4,26 @@ import type { GameDto, UserPreferences } from '../shared/ipc/api';
 import { languages, useTranslation } from '../shared/locale';
 import type { useSettings } from '../shared/settings';
 
-export type SettingsCategory = 'general' | 'appearance' | 'library' | 'online' | 'sources' | 'artwork' | 'controls';
+export type SettingsCategory = 'general' | 'appearance' | 'library' | 'modules' | 'sources' | 'artwork' | 'controls';
 
 /** Categories whose rows are user preferences (one save path, one disabled state). */
-const PREFERENCE_CATEGORIES: SettingsCategory[] = ['general', 'appearance', 'library', 'online'];
+const PREFERENCE_CATEGORIES: SettingsCategory[] = ['general', 'appearance', 'library', 'modules'];
 
-export function Settings({ category, onCategory, model, writable, sources, artwork, onQuit }: {
+export function Settings({ category, onCategory, model, writable, sources, artwork, collections, onQuit }: {
   category: SettingsCategory;
   onCategory: (category: SettingsCategory) => void;
   model: ReturnType<typeof useSettings>;
   writable: boolean;
   sources: ReactNode;
   artwork: ReactNode;
+  /** Collection manager, shown under the module switches. */
+  collections?: ReactNode;
   onQuit: () => void;
 }) {
   const t = useTranslation();
   const labels: Record<SettingsCategory, string> = {
     general: t('Allgemein', 'General'), appearance: t('Darstellung', 'Appearance'), library: t('Bibliothek', 'Library'),
-    online: t('Online & Hinweise', 'Online & notices'), sources: t('Plattformen & Accounts', 'Platforms & accounts'),
+    modules: t('Module', 'Modules'), sources: t('Plattformen & Accounts', 'Platforms & accounts'),
     artwork: t('Artwork', 'Artwork'), controls: t('Steuerung', 'Controls'),
   };
   const preferenceProps = { preferences: model.preferences, onChange: model.update };
@@ -42,7 +44,7 @@ export function Settings({ category, onCategory, model, writable, sources, artwo
               {category === 'general' ? <General {...preferenceProps} />
                 : category === 'appearance' ? <Appearance {...preferenceProps} />
                   : category === 'library' ? <Library {...preferenceProps} />
-                    : <Online {...preferenceProps} />}
+                    : <Modules {...preferenceProps} />}
             </fieldset>
           </>
         )}
@@ -54,6 +56,7 @@ export function Settings({ category, onCategory, model, writable, sources, artwo
             <button type="button" onClick={onQuit}>{t('ICHI beenden', 'Quit ICHI')}</button>
           </div>
         )}
+        {category === 'modules' && collections}
         {category === 'sources' && sources}
         {category === 'artwork' && artwork}
         {category === 'controls' && <Shortcuts />}
@@ -99,6 +102,7 @@ function Appearance({ preferences: p, onChange }: SectionProps) {
       <Group title={t('Farben', 'Colours')}>
         <Choice label={t('Farbschema', 'Theme')} value={p.theme} options={[
           ['graphite', t('Graphit', 'Graphite')], ['midnight', t('Mitternacht', 'Midnight')], ['black', t('Schwarz (OLED)', 'Black (OLED)')], ['aurora', 'Aurora'],
+          ['catppuccin', 'Catppuccin Mocha'], ['rosePine', 'Rosé Pine'],
         ]} onChange={theme => onChange({ theme })} />
         <fieldset className="settings-row accent-picker">
           <legend>{t('Akzentfarbe', 'Accent color')}</legend>
@@ -121,6 +125,11 @@ function Appearance({ preferences: p, onChange }: SectionProps) {
           value={p.reduceTransparency} onChange={reduceTransparency => onChange({ reduceTransparency })} />
         <Toggle label={t('Bewegung reduzieren', 'Reduce motion')} hint={t('Keine Animationen und Übergänge, auch wenn Windows sie erlaubt.', 'No animations or transitions, even when Windows allows them.')}
           value={p.reduceMotion} onChange={reduceMotion => onChange({ reduceMotion })} />
+      </Group>
+      <Group title={t('Stil-Patches', 'Style patches')} note={t('Kleine Anpassungen nach dem Vorbild der CSS-Loader-Patches; Catppuccin und Rosé Pine stehen unter MIT-Lizenz.', 'Small tweaks modelled on CSS Loader patches; Catppuccin and Rosé Pine are MIT licensed.')}>
+        <Choice label={t('Ecken', 'Corners')} value={p.corners} options={[['standard', t('Standard', 'Standard')], ['square', t('Eckig', 'Square')], ['round', t('Rund', 'Round')]]} onChange={corners => onChange({ corners })} />
+        <Toggle label={t('Leuchtender Fokus', 'Glowing focus')} hint={t('Cover und Store-Kacheln leuchten in der Akzentfarbe, wenn sie den Fokus haben.', 'Covers and store tiles glow in the accent color when focused.')}
+          value={p.coverGlow} onChange={coverGlow => onChange({ coverGlow })} />
       </Group>
     </>
   );
@@ -166,7 +175,8 @@ function Library({ preferences: p, onChange }: SectionProps) {
   );
 }
 
-function Online({ preferences: p, onChange }: SectionProps) {
+/** Built-in modules (ADR-0021). Each card says what it does, what it talks to and which plugin inspired it. */
+function Modules({ preferences: p, onChange }: SectionProps) {
   const t = useTranslation();
   return (
     <>
@@ -175,13 +185,34 @@ function Online({ preferences: p, onChange }: SectionProps) {
           hint={t('Fragt Steam und CheapShark ohne Konto ab; dabei erfahren beide, welches Spiel du ansiehst.', 'Asks Steam and CheapShark without an account; both learn which game you are viewing.')}
           value={p.marketData} onChange={marketData => onChange({ marketData })} />
       </Group>
+      <Group title={t('Gratis-Spiele', 'Free games')} note={t('Idee aus dem Decky-Plugin Free Loader (BSD-3). Daten von GamerPower.com, höchstens einmal pro Stunde abgefragt.', 'Idea from the Free Loader Decky plugin (BSD-3). Data from GamerPower.com, requested at most once an hour.')}>
+        <Toggle label={t('Aktuelle Gratis-Spiele auf der Startseite', 'Current free games on the start page')}
+          hint={t('Steam, Epic, GOG und andere Shops; „Ansehen“ öffnet die Aktion im Browser.', 'Steam, Epic, GOG and other stores; “View” opens the offer in your browser.')}
+          value={p.freeGames} onChange={freeGames => onChange({ freeGames })} />
+      </Group>
+      <Group title={t('Sammlungen', 'Collections')} note={t('Idee aus TabMaster und Deck-Shelves. Sammlungen bleiben lokal in ICHI.', 'Idea from TabMaster and Deck-Shelves. Collections stay local in ICHI.')}>
+        <Toggle label={t('Sammlungen als Regale auf Start und im Vollbild', 'Collections as shelves on Start and in fullscreen')}
+          value={p.collectionShelves} onChange={collectionShelves => onChange({ collectionShelves })} />
+      </Group>
+      <Group title={t('Spielvorschläge', 'Game suggestions')} note={t('Idee aus dem Decky-Plugin SuggestMe (BSD-3). Gilt für „Überrasch mich“. Backlog: nie oder kaum gespielt. Vergessen: 30 Tage und länger nicht gespielt. Gemischt: länger nicht gespielte Spiele kommen öfter.', 'Idea from the SuggestMe Decky plugin (BSD-3). Applies to “Surprise me”. Backlog: never or barely played. Forgotten: not played for 30 days or more. Mixed: games not played for a while come up more often.')}>
+        <Choice label={t('Vorschlagsart', 'Suggestion mode')} value={p.suggestMode} options={[
+          ['mixed', t('Gemischt', 'Mixed')],
+          ['backlog', 'Backlog'],
+          ['forgotten', t('Vergessen', 'Forgotten')],
+          ['random', t('Reiner Zufall', 'Pure chance')],
+        ]} onChange={suggestMode => onChange({ suggestMode })} />
+      </Group>
+      <Group title={t('Klänge im Vollbild', 'Sounds in fullscreen')} note={t('Idee aus dem Decky-Plugin Audio Loader (MIT). Die Töne erzeugt ICHI selbst, es werden keine Klangpakete geladen.', 'Idea from the Audio Loader Decky plugin (MIT). ICHI makes the tones itself; no sound packs are loaded.')}>
+        <Toggle label={t('Leise Klänge beim Bewegen, Auswählen und Zurück', 'Quiet sounds when moving, selecting and going back')}
+          value={p.uiSounds} onChange={uiSounds => onChange({ uiSounds })} />
+      </Group>
       <Group title={t('Freunde', 'Friends')}>
         <Toggle label={t('Hinweis, wenn Freunde online kommen oder ein Spiel starten', 'Notice when friends come online or start a game')}
           hint={t('Höchstens drei Hinweise auf einmal.', 'At most three notices at a time.')}
           value={p.friendAlerts} onChange={friendAlerts => onChange({ friendAlerts })} />
       </Group>
       <Group title="Store">
-        <Toggle label={t('Store in der Navigation anzeigen', 'Show Store in the navigation')}
+        <Toggle label={t('Store in der Navigation und auf Start anzeigen', 'Show Store in the navigation and on Start')}
           hint={t('Steam-Angebote, Neuheiten und Bestseller als eigene Seite.', 'Steam deals, new releases and top sellers as a page of its own.')}
           value={p.showStore} onChange={showStore => onChange({ showStore })} />
       </Group>

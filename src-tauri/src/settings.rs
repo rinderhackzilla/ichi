@@ -74,6 +74,10 @@ pub enum Theme {
     Black,
     /// Graphite with slow colour fields behind the content.
     Aurora,
+    /// ADR-0021: the Catppuccin Mocha palette (MIT), idea from the CSS Loader themes.
+    Catppuccin,
+    /// ADR-0021: the Rosé Pine palette (MIT).
+    RosePine,
 }
 
 /// ADR-0017: the one accent colour (focus ring, buttons, progress).
@@ -95,6 +99,31 @@ pub enum TextScale {
     Normal,
     Large,
     Larger,
+}
+
+/// ADR-0021 style patch (idea from CSS Loader patches): how round corners are drawn everywhere.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Corners {
+    #[default]
+    Standard,
+    Square,
+    Round,
+}
+
+/// ADR-0021 module "Game suggestions" (idea from the Decky plugin SuggestMe): what "Surprise me" picks from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum SuggestMode {
+    /// Installed games, long-unplayed ones weighted higher (the behaviour before ADR-0021).
+    #[default]
+    Mixed,
+    /// Installed games never or barely played.
+    Backlog,
+    /// Installed games not played for 90 days or more.
+    Forgotten,
+    /// Any installed game, all equally likely.
+    Random,
 }
 
 /// Which page the desktop mode opens on (the fullscreen mode always opens on Home).
@@ -137,6 +166,16 @@ pub struct UserPreferences {
     pub friend_alerts: bool,
     /// The Store page in the navigation (ADR-0017); off hides it everywhere.
     pub show_store: bool,
+    /// ADR-0021 module: currently free games from GamerPower on the Start pages.
+    pub free_games: bool,
+    /// ADR-0021 module: short synthesized sounds for navigation in the fullscreen mode.
+    pub ui_sounds: bool,
+    pub suggest_mode: SuggestMode,
+    /// ADR-0021 module: a shelf per collection on the Start pages.
+    pub collection_shelves: bool,
+    pub corners: Corners,
+    /// ADR-0021 style patch: focused covers glow in the accent colour.
+    pub cover_glow: bool,
 }
 
 impl Default for UserPreferences {
@@ -164,6 +203,12 @@ impl Default for UserPreferences {
             start_view: StartView::default(),
             friend_alerts: true,
             show_store: true,
+            free_games: true,
+            ui_sounds: false,
+            suggest_mode: SuggestMode::default(),
+            collection_shelves: true,
+            corners: Corners::default(),
+            cover_glow: false,
         }
     }
 }
@@ -354,7 +399,7 @@ mod tests {
             continue_playing_limit: 4,
             cover_size: CoverSize::Compact,
             market_data: false,
-            theme: Theme::Black,
+            theme: Theme::RosePine,
             accent: Accent::Amber,
             reduce_transparency: true,
             reduce_motion: true,
@@ -362,6 +407,12 @@ mod tests {
             start_view: StartView::Library,
             friend_alerts: false,
             show_store: false,
+            free_games: false,
+            ui_sounds: true,
+            suggest_mode: SuggestMode::Forgotten,
+            collection_shelves: false,
+            corners: Corners::Round,
+            cover_glow: true,
         };
         assert!(!preferences.starts_fullscreen(&store));
         ichi_core::sources::complete_onboarding(store.conn(), "now").unwrap();
