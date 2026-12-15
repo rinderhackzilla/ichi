@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { artworkUrl } from '../shared/ipc/artwork';
+
+export function CoverArt({ coverId, title }: { coverId: string | null; title?: string }) {
+  return <Artwork key={coverId} id={coverId} kind="cover" title={title} />;
+}
+
+export function HeroArt({ heroId, coverId }: { heroId: string | null; coverId?: string | null }) {
+  return <Artwork key={JSON.stringify([heroId, coverId])} id={heroId} kind="hero" coverId={coverId} />;
+}
+
+export function GameTitle({ title, logoId, as: Heading }: {
+  title: string;
+  logoId?: string | null;
+  as: 'h1' | 'h2';
+}) {
+  return <Heading className="stage-title" dir="auto">
+    <TitleArtwork key={logoId} title={title} logoId={logoId} />
+  </Heading>;
+}
+
+function TitleArtwork({ title, logoId }: { title: string; logoId?: string | null }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  return (
+    <>
+      <span className={state === 'ready' ? 'sr-only' : undefined}>{title}</span>
+      {logoId && state !== 'failed' && (
+        <img className="stage-logo" src={artworkUrl(logoId, 'original')} alt="" aria-hidden="true"
+          hidden={state !== 'ready'} decoding="async" draggable={false}
+          onLoad={() => setState('ready')} onError={() => setState('failed')} />
+      )}
+    </>
+  );
+}
+
+function Artwork({ id, kind, title, coverId }: { id: string | null; kind: 'cover' | 'hero'; title?: string; coverId?: string | null }) {
+  const [attempt, setAttempt] = useState(0);
+  const variants = kind === 'cover' ? ['w300', 'original'] as const : ['original', 'w300'] as const;
+  const useCover = kind === 'hero' && !!coverId && (!id || attempt >= variants.length);
+  const variant = useCover ? variants[attempt - (id ? variants.length : 0)] : variants[attempt];
+  const artworkId = useCover ? coverId : id;
+  const src = artworkId && variant ? artworkUrl(artworkId, variant) : null;
+  const artClass = src ? (useCover ? ' hero-from-cover' : '') : ` ${kind}-fallback`;
+
+  return (
+    <span data-title={src ? undefined : title} className={`${kind}-art${artClass}`} aria-hidden="true">
+      {src && <img key={src} src={src} alt="" loading={kind === 'cover' ? 'lazy' : 'eager'} decoding="async" draggable={false} onError={() => setAttempt(attempt + 1)} />}
+    </span>
+  );
+}

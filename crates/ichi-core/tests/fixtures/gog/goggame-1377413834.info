@@ -1,0 +1,24 @@
+{
+    "buildId": "57222061572393507",
+    "clientId": "56989322965405741",
+    "gameId": "1377413834",
+    "language": "English",
+    "languages": [
+        "en-US"
+    ],
+    "name": "Spells & Secrets",
+    "playTasks": [
+        {
+            "category": "game",
+            "isPrimary": true,
+            "languages": [
+                "en-US"
+            ],
+            "name": "Spells & Secrets",
+            "path": "Spells & Secrets.exe",
+            "type": "FileTask"
+        }
+    ],
+    "rootGameId": "1377413834",
+    "version": 1
+}

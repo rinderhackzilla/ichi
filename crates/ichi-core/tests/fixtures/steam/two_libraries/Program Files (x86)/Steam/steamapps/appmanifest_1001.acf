@@ -1,0 +1,8 @@
+"AppState"
+{
+	"appid"		"1001"
+	"name"		"Example Game One"
+	"StateFlags"		"4"
+	"installdir"		"Example Game One"
+	"LastPlayed"		"1764000000"
+}

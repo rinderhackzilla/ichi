@@ -1,0 +1,19 @@
+{
+  "_comment": "S5 GOG spike: galaxy-2.0.db (Galaxy 2.1.13.83), read from a temporary copy (db + wal) that was deleted right after reading. Only the test game's rows; userId replaced by 0 (it is the GOG account id and must never be stored). Row counts per releaseKey prefix show that the DB also holds other platforms (Galaxy integrations).",
+  "tables": {
+    "GameTimes": { "columns": { "userId": "INT64", "releaseKey": "TEXT", "minutesInGame": "INTEGER" } },
+    "LastPlayedDates": { "columns": { "userId": "INT64", "gameReleaseKey": "TEXT", "lastPlayedDate": "TEXT" } }
+  },
+  "rows": {
+    "GameTimes": [ { "userId": 0, "releaseKey": "gog_1377413834", "minutesInGame": 1 } ],
+    "LastPlayedDates": [ { "userId": 0, "gameReleaseKey": "gog_1377413834", "lastPlayedDate": "2026-12-14 09:04:50" } ]
+  },
+  "observed": {
+    "session": "warm launch 10:03:30 local (UTC+1), game process gone about 84 s later; lastPlayedDate is UTC without zone and matches the session end",
+    "prefixCounts": {
+      "GameTimes": { "epic_": 204, "gog_": 53, "origin_": 34, "psn_": 443, "steam_": 1107, "uplay_": 16, "xboxone_": 280 },
+      "LastPlayedDates": { "gog_": 9, "origin_": 10, "psn_": 315, "steam_": 581, "uplay_": 3, "xboxone_": 277 }
+    },
+    "excludedTables": ["Users", "ExternalAccounts", "PlatformConnections", "ProductAuthorizations"]
+  }
+}

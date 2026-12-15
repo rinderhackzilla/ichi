@@ -1,0 +1,21 @@
+﻿"AppState"
+{
+	"appid"		"1033"
+	"name"		"Extra Fields CRLF BOM"
+	"StateFlags"		"4"
+	"installdir"		"Extra Fields"
+	"LastPlayed"		"1764200000"
+	"universe"		"1"
+	"SizeOnDisk"		"0"
+	"InstalledDepots"
+	{
+		"1"
+		{
+			"manifest"		"0"
+			"size"		"0"
+		}
+	}
+	"UserConfig"
+	{
+	}
+}
