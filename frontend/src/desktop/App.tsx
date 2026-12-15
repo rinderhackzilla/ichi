@@ -685,7 +685,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         ) : view === 'store' ? (
           <>
             {data && (
-              <DiscoverPage api={api} games={data.games} preferences={preferences} actions={actions} fullscreen={fullscreen}
+              <DiscoverPage api={api} games={data.games} collections={collections} preferences={preferences} actions={actions} fullscreen={fullscreen}
                 section={storeSection} hidden={storeApp !== null} pickId={discoverPick} onPick={setDiscoverPick}
                 onOpenApp={openStoreApp} onOpenGame={openGame} onError={text => actions.toast(text)} />
             )}

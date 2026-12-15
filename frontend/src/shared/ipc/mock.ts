@@ -1,4 +1,4 @@
-import type { Achievement, Api, Collection, CollectionSave, FreeGames, SoundPacks, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
+import type { Achievement, Api, Collection, CollectionSave, FreeGames, SoundPacks, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured, StoreTarget } from './api';
 import { defaultPreferences } from '../settings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
@@ -70,6 +70,8 @@ export interface MockData {
   settings: SettingsDto;
   featured: StoreFeatured;
   storeDetails: StoreDetails | null;
+  /** Store details per app (`app:<id>`) or library game (`game:<id>`); falls back to `storeDetails`. */
+  storeCatalog: Record<string, StoreDetails | null>;
   market: MarketInfo;
   friends: Friends;
   sessions: PlaySession[];
@@ -95,6 +97,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     settings: { preferences: defaultPreferences, version: '0.1.0', fullscreen: false },
     featured: { specials: [], topSellers: [], newReleases: [], comingSoon: [] },
     storeDetails: null,
+    storeCatalog: {},
     market: { enabled: true, steamAppId: null, currentPlayers: null, prices: null },
     friends: { friends: [], sources: [] },
     sessions: [],
@@ -177,7 +180,10 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     friendsList: async () => data.friends,
     store: {
       featured: async () => data.featured,
-      details: async () => data.storeDetails,
+      details: async (target: StoreTarget) => {
+        const key = 'gameId' in target ? `game:${target.gameId}` : `app:${target.appId}`;
+        return key in data.storeCatalog ? data.storeCatalog[key] : data.storeDetails;
+      },
       open: async (appId: number) => void calls.push(['storeOpen', appId]),
       market: async () => data.market,
       openDeal: async (dealId: string) => void calls.push(['openDeal', dealId]),
