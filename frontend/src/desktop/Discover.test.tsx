@@ -77,45 +77,49 @@ it('opens with recommendations for the user, each with its reason, and the taste
   const api = personalApi();
   render(<App api={api} />);
   const page = await openDiscover();
-  expect(page.getByText('Für dich zusammengestellt aus deiner Bibliothek und dem Steam Store')).toBeTruthy();
-
-  // The stage: the strongest match, its reason and what it rests on.
-  const stage = within(document.getElementById('discover-for-you')!);
-  expect(await stage.findByRole('heading', { name: 'Zellen', level: 2 })).toBeTruthy();
-  expect(stage.getByText('Für dich · Weil du Hades spielst')).toBeTruthy();
-  expect(stage.getByText(/Gemeinsam: Action, Indie, RPG · Hades: .*gespielt · Favorit/)).toBeTruthy();
-  const picks = within(stage.getByRole('group', { name: 'Deine Empfehlungen' }));
-  expect(picks.getAllByRole('button').length).toBeGreaterThan(1);
+  // "Für dich": one rail of equal cards, the strongest match first, each with one line why.
+  const forYou = within(document.getElementById('discover-for-you')!);
+  const first = await forYou.findByRole('button', { name: 'Zellen: Details' });
+  const card = within(first.closest('article')!);
+  expect(card.getByText('Weil du Hades spielst')).toBeTruthy();
+  const rail = within(forYou.getByRole('list', { name: 'Für dich' }));
+  expect(rail.getAllByRole('article').length).toBeGreaterThan(1);
   // Never something the user owns, something not out yet, or a giveaway.
-  for (const name of ['Hades', 'Bald Action', 'Gratis Abenteuer']) expect(picks.queryByRole('button', { name: new RegExp(name) })).toBeNull();
-  fireEvent.click(stage.getByRole('button', { name: 'Im Steam Store' }));
+  for (const name of ['Hades', 'Bald Action', 'Gratis Abenteuer']) expect(rail.queryByRole('article', { name })).toBeNull();
+  fireEvent.click(card.getByRole('button', { name: 'Im Steam Store: Zellen' }));
   expect(api.calls.at(-1)).toEqual(['storeOpen', 10]);
 
-  // The taste: genres from the Steam pages of the library games, with the games they come from.
+  // The taste waits behind one button beside "Für dich": genres from the Steam pages of the library games.
+  expect(page.queryByRole('region', { name: 'Dein Geschmack' })).toBeNull();
+  fireEvent.click(page.getByRole('button', { name: 'Geschmack anpassen' }));
   const taste = within(page.getByRole('region', { name: 'Dein Geschmack' }));
   expect([...document.querySelectorAll('.taste-genre-name')].map(entry => entry.textContent)).toEqual(['Indie', 'Action', 'RPG', 'Simulation']);
-  expect(taste.getByText('Hades, Hofleben')).toBeTruthy();
+  expect(taste.getByText('Aus 2 Spielen')).toBeTruthy();
 
-  // Shelves by library game, the user's genres, something different and new games; the chart stays general.
-  expect(page.getByRole('region', { name: 'Weil du Hofleben spielst' })).toBeTruthy();
+  // Open: Für dich, one "Weil du … spielst", wishlist, deals, free games. The rest waits under "Mehr entdecken".
+  expect(page.queryByRole('region', { name: 'Steam-Charts' })).toBeNull();
+  expect(page.queryByRole('region', { name: 'Mal was anderes' })).toBeNull();
+  fireEvent.click(page.getByRole('button', { name: /Mehr entdecken/ }));
+  // "Weil du X spielst" never opens with X itself; the user's genres, something different, new and soon.
+  const because = within(page.getByRole('region', { name: 'Weil du Hofleben spielst' }));
+  expect(because.queryByRole('article', { name: 'Hofleben' })).toBeNull();
+  expect(because.getAllByRole('article').length).toBeGreaterThan(0);
   expect(within(page.getByRole('region', { name: 'Mal was anderes' })).getByText('Neu für dich: Racing und Sports')).toBeTruthy();
-  expect(within(page.getByRole('region', { name: 'Neu und bald' })).getByText('März 2027')).toBeTruthy();
+  expect(within(page.getByRole('region', { name: 'Erscheint bald' })).getByText('März 2027')).toBeTruthy();
   const charts = within(page.getByRole('region', { name: 'Steam-Charts' }));
-  expect(charts.getByText('Allgemein: meistverkauft bei Steam, nicht persönlich')).toBeTruthy();
+  expect(charts.getByText('Allgemein, nicht persönlich')).toBeTruthy();
   expect(within(charts.getByRole('button', { name: /Hades/ })).getByText('In deiner Bibliothek')).toBeTruthy();
-  expect(within(charts.getByRole('button', { name: /Rennfieber/ })).getByText('Oben für dich empfohlen')).toBeTruthy();
+  expect(within(charts.getByRole('button', { name: /Rennfieber/ })).getByText('Für dich')).toBeTruthy();
 
   // Offers: the giveaway stays with the free games, the owned game is not offered.
-  const offers = within(page.getByRole('region', { name: 'Angebote' }));
-  expect(offers.getByRole('region', { name: 'Gerade gratis' })).toBeTruthy();
-  const deals = within(offers.getByRole('list', { name: 'Steam-Angebote' }));
-  expect(deals.getByText('Feldherr')).toBeTruthy();
+  const deals = within(within(page.getByRole('region', { name: 'Angebote' })).getByRole('list', { name: 'Steam-Angebote' }));
+  expect(deals.getByRole('article', { name: 'Feldherr' })).toBeTruthy();
   expect(deals.getAllByText('−60 %').length).toBeGreaterThan(0);
-  expect(deals.queryByText('Hades')).toBeNull();
-  expect(deals.queryByText('Gratis Abenteuer')).toBeNull();
+  expect(deals.queryByRole('article', { name: 'Hades' })).toBeNull();
+  expect(deals.queryByRole('article', { name: 'Gratis Abenteuer' })).toBeNull();
+  expect(page.getByRole('region', { name: 'Gerade gratis' })).toBeTruthy();
 
-  const jump = within(page.getByRole('navigation', { name: 'Abschnitte' }));
-  expect(jump.getAllByRole('button').map(button => button.textContent)).toEqual(['Für dich', 'Dein Geschmack', 'Neu und bald', 'Angebote', 'Steam-Charts']);
+  expect(page.getByRole('button', { name: 'Weniger zeigen' }).getAttribute('aria-expanded')).toBe('true');
   expect(page.getByText(/ICHI verkauft nichts/)).toBeTruthy();
 });
 
@@ -123,37 +127,62 @@ it('learns from the answers: not interested removes, the wishlist keeps, a genre
   const api = personalApi();
   const { unmount } = render(<App api={api} />);
   const page = await openDiscover();
-  const stage = within(document.getElementById('discover-for-you')!);
-  await stage.findByRole('heading', { name: 'Zellen', level: 2 });
+  const forYou = within(document.getElementById('discover-for-you')!);
+  await forYou.findByRole('button', { name: 'Zellen: Details' });
+  // The answers sit on the artwork and keep their place; pressing one only changes its state.
+  const interested = page.getAllByRole('button', { name: 'Interessiert mich: Zellen' })[0];
+  fireEvent.click(interested);
+  await waitFor(() => expect(page.getAllByRole('button', { name: 'Interessiert mich: Zellen' })[0].getAttribute('aria-pressed')).toBe('true'));
 
-  fireEvent.click(stage.getByRole('button', { name: 'Nicht interessiert' }));
-  await waitFor(() => expect(stage.queryByRole('heading', { name: 'Zellen', level: 2 })).toBeNull());
-  expect(page.queryAllByText('Zellen')).toHaveLength(0);
-  expect(page.getByText(/1 Spiel als nicht interessant ausgeblendet/)).toBeTruthy();
+  fireEvent.click(page.getAllByRole('button', { name: 'Nicht interessiert: Zellen' })[0]);
+  await waitFor(() => expect(page.queryAllByRole('article', { name: 'Zellen' })).toHaveLength(0));
+  expect(page.getByRole('button', { name: '1 ausgeblendet · wieder zeigen' })).toBeTruthy();
+  fireEvent.click(page.getByRole('button', { name: 'Geschmack anpassen' }));
 
-  const next = stage.getByRole('heading', { level: 2 }).textContent!;
-  fireEvent.click(stage.getByRole('button', { name: 'Wunschliste' }));
-  const wish = within(await page.findByRole('region', { name: 'Deine Wunschliste' }));
-  expect(wish.getByText(next)).toBeTruthy();
-  expect(page.getByText('In ICHI gemerkt, nicht mit deinem Steam-Konto verbunden')).toBeTruthy();
+  const next = forYou.getAllByRole('article')[0].getAttribute('aria-label')!;
+  fireEvent.click(forYou.getByRole('button', { name: `Wunschliste: ${next}` }));
+  const wish = within(page.getByRole('region', { name: 'Deine Wunschliste' }));
+  expect(await wish.findByRole('article', { name: next })).toBeTruthy();
+  expect(wish.getByText('Steam-Konto nicht verbunden, nur ICHI')).toBeTruthy();
 
-  const simulation = document.querySelector('.taste-genres li:last-child') as HTMLElement;
-  expect(simulation.querySelector('.taste-genre-name')?.textContent).toBe('Simulation');
-  fireEvent.click(within(simulation).getByRole('button', { name: 'Weniger' }));
-  await waitFor(() => expect(page.queryByRole('region', { name: 'Weil du Hofleben spielst' })).toBeNull());
-  expect(document.querySelector('.taste-genres li[data-adjusted=less] .taste-genre-name')?.textContent).toBe('Simulation');
+  fireEvent.click(page.getByRole('button', { name: /Mehr entdecken/ }));
+  const simulation = page.getByRole('button', { name: /^Simulation: normal/ });
+  fireEvent.click(simulation);
+  fireEvent.click(page.getByRole('button', { name: /^Simulation: mehr davon/ }));
+  await waitFor(() => expect(page.getByRole('button', { name: /^Simulation: weniger/ })).toBeTruthy());
+  expect(document.querySelector('.taste-chip[data-adjusted=less] .taste-genre-name')?.textContent).toBe('Simulation');
 
   const stored = JSON.parse(localStorage.getItem(FEEDBACK_KEY)!);
   expect(stored).toMatchObject({ dismissed: [10], less: ['Simulation'] });
   expect(stored.wishlist.map((entry: { name: string }) => entry.name)).toEqual([next]);
 
-  // A new visit remembers it; "Wieder zeigen" brings the dismissed game back.
+  // A new visit remembers it; the restore button brings the dismissed game back.
   unmount();
   render(<App api={api} />);
   const again = await openDiscover();
-  expect(await again.findByRole('region', { name: 'Deine Wunschliste' })).toBeTruthy();
-  fireEvent.click(await again.findByRole('button', { name: 'Wieder zeigen' }));
-  expect((await again.findAllByText('Zellen')).length).toBeGreaterThan(0);
+  expect(await within(again.getByRole('region', { name: 'Deine Wunschliste' })).findByRole('article', { name: next })).toBeTruthy();
+  fireEvent.click(await again.findByRole('button', { name: '1 ausgeblendet · wieder zeigen' }));
+  expect((await again.findAllByRole('article', { name: 'Zellen' })).length).toBeGreaterThan(0);
+});
+
+it('shows the Steam wishlist beside the ICHI one and says when it is private', async () => {
+  const api = personalApi({ steamWishlist: [{ appId: 22, priority: 1, addedAt: null }] });
+  render(<App api={api} />);
+  const page = await openDiscover();
+  const wish = within(page.getByRole('region', { name: 'Deine Wunschliste' }));
+  const card = within(await wish.findByRole('article', { name: 'Feldherr' }));
+  expect(card.getByText('Steam')).toBeTruthy();
+  expect(wish.getByText('Steam und in ICHI gemerkt')).toBeTruthy();
+  // A wished game is not recommended again.
+  await within(document.getElementById('discover-for-you')!).findByRole('button', { name: 'Zellen: Details' });
+  expect(page.getAllByRole('article', { name: 'Feldherr' })).toHaveLength(1);
+  cleanup();
+
+  const hidden = personalApi({ steamWishlist: Object.assign(new Error('private'), { code: 'ACCOUNT_PROFILE_PRIVATE', params: {} }) });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  render(<App api={hidden} />);
+  const other = await openDiscover();
+  expect(await other.findByText('Steam-Wunschliste privat, daher nicht lesbar')).toBeTruthy();
 });
 
 it('says plainly when there is no taste yet and still shows what is new and the charts', async () => {
@@ -161,10 +190,11 @@ it('says plainly when there is no taste yet and still shows what is new and the 
   render(<App api={api} />);
   const page = await openDiscover();
   expect(await page.findByRole('heading', { name: 'Noch kein Geschmacksprofil' })).toBeTruthy();
-  expect(page.getByText(/markiere Favoriten in deiner Bibliothek/)).toBeTruthy();
-  expect(page.queryByRole('region', { name: 'Dein Geschmack' })).toBeNull();
+  expect(page.getByText(/markiere Favoriten/)).toBeTruthy();
+  expect(page.queryByRole('button', { name: 'Geschmack anpassen' })).toBeNull();
   expect(page.queryByText(/Weil du/)).toBeNull();
-  expect(page.getByRole('region', { name: 'Neu und bald' })).toBeTruthy();
+  fireEvent.click(await page.findByRole('button', { name: /Mehr entdecken/ }));
+  expect(await page.findByRole('region', { name: 'Neu bei Steam' })).toBeTruthy();
   expect(page.getByRole('region', { name: 'Steam-Charts' })).toBeTruthy();
 });
 
@@ -172,8 +202,10 @@ it('names the library games without a Steam page instead of guessing their genre
   const api = personalApi({ storeCatalog: { ...catalog, 'game:farm': null } });
   render(<App api={api} />);
   const page = await openDiscover();
-  await page.findByRole('region', { name: 'Dein Geschmack' });
-  expect(document.querySelector('.taste-note')?.textContent).toMatch(/Hofleben/);
+  fireEvent.click(await page.findByRole('button', { name: 'Geschmack anpassen' }));
+  const taste = within(page.getByRole('region', { name: 'Dein Geschmack' }));
+  const basis = taste.getByText(/1 ohne Steam-Seite/);
+  expect(basis.getAttribute('title')).toMatch(/Ohne Steam-Seite: Hofleben/);
   expect([...document.querySelectorAll('.taste-genre-name')].map(entry => entry.textContent)).not.toContain('Simulation');
 });
 
@@ -203,7 +235,7 @@ it('tells when the Steam Store is not reachable and asks again on request', asyn
   expect(page.getByText(/Deine Bibliothek ist davon nicht betroffen/)).toBeTruthy();
   load.mockResolvedValue(featured);
   fireEvent.click(retry);
-  expect(await page.findByRole('region', { name: 'Steam-Charts' })).toBeTruthy();
+  expect(await page.findByRole('region', { name: 'Angebote' })).toBeTruthy();
   expect(load.mock.calls.length).toBeGreaterThanOrEqual(2);
 });
 
@@ -222,6 +254,7 @@ it('leads from a store app the user owns to its game page and back to Discover',
   const api = personalApi({ storeDetails: details(1145360, 'Hades', ['Action']) });
   render(<App api={api} />);
   const page = await openDiscover();
+  fireEvent.click(await page.findByRole('button', { name: /Mehr entdecken/ }));
   fireEvent.click(within(await page.findByRole('region', { name: 'Steam-Charts' })).getByRole('button', { name: /Hades/ }));
   const app = within(await screen.findByRole('region', { name: 'Hades' }));
   expect(app.getByText('Aus dem Steam Store')).toBeTruthy();
@@ -233,17 +266,16 @@ it('leads from a store app the user owns to its game page and back to Discover',
   expect(await screen.findByRole('heading', { name: 'Entdecken', level: 1 })).toBeTruthy();
 });
 
-it('gives the TV its own layout: rails, the charts as numbered tiles, no jump row', async () => {
+it('gives the TV its own layout: rails and the charts as numbered tiles', async () => {
   const api = personalApi({ settings: { preferences: { ...defaultPreferences, freeGames: true }, version: '0.1.0', fullscreen: true } });
   render(<App api={api} />);
   await waitFor(() => expect(document.querySelector('.fullscreen-shell')).toBeTruthy());
   await screen.findAllByText('Hades');
   const page = await openDiscover();
+  fireEvent.click(await page.findByRole('button', { name: /Mehr entdecken/ }));
   const charts = within(await page.findByRole('region', { name: 'Steam-Charts' }));
-  expect(page.queryByRole('navigation', { name: 'Abschnitte' })).toBeNull();
   expect(charts.getByRole('button', { name: /Platz 1.*Rennfieber/ })).toBeTruthy();
   expect(document.querySelector('.discover-page')?.getAttribute('data-layout')).toBe('tv');
   expect(document.querySelector('.discover-chart-tv')).toBeTruthy();
-  expect(document.querySelector('.anchor-row-tv')).toBeTruthy();
-  expect(document.querySelector('.discover-mosaic')).toBeNull();
+  expect(document.querySelectorAll('.fullscreen-shell .discover-page .rec-rail').length).toBeGreaterThan(0);
 });

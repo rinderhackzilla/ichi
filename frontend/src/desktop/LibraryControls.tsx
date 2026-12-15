@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { Collection, GameDto } from '../shared/ipc/api';
-import { useTranslation } from '../shared/locale';
-import type { LibraryQuery, LibrarySortMode } from '../shared/library/select';
+import { isInstalled, isUnplayed, type LibraryQuery, type LibrarySortMode } from '../shared/library/select';
+import { useLanguage, useTranslation } from '../shared/locale';
 import { Icon } from './Icons';
 import { PlatformLogo } from './PlatformLogo';
 
@@ -50,6 +50,9 @@ export function LibraryControls({ games, collections = [], query, onChange }: { 
     ['added', t('Zuletzt hinzugefügt', 'Recently added')],
   ];
   const view = (favoritesOnly: boolean, collection: string | null) => onChange({ ...query, favoritesOnly, collection });
+  const language = useLanguage();
+  const count = (value: number) => <span className="segment-count" aria-hidden="true">{value.toLocaleString(language)}</span>;
+  const real = games.filter(game => !game.isTechnical);
 
   return (
     <div className="library-controls">
@@ -79,7 +82,8 @@ export function LibraryControls({ games, collections = [], query, onChange }: { 
           <kbd className="search-kbd" aria-hidden="true">{t('Strg F', 'Ctrl F')}</kbd>
         </label>
         <div className="segment" role="group" aria-label={t('Anzeigen', 'Show')}>
-          <label className="segment-item"><input type="checkbox" checked={query.installedOnly} onChange={event => onChange({ ...query, installedOnly: event.target.checked })} />{status.installed}</label>
+          <label className="segment-item"><input type="checkbox" checked={query.installedOnly} onChange={event => onChange({ ...query, installedOnly: event.target.checked })} />{status.installed}{count(real.filter(isInstalled).length)}</label>
+          <label className="segment-item"><input type="checkbox" checked={!!query.unplayedOnly} onChange={event => onChange({ ...query, unplayedOnly: event.target.checked })} />{t('Ungespielt', 'Unplayed')}{count(real.filter(isUnplayed).length)}</label>
         </div>
         {platforms.length > 1 && (
           <div className="filter-menu" ref={box}>
@@ -165,6 +169,7 @@ export function TvLibraryControls({ games, collections = [], query, onChange, on
         )}
         <div className="tv-pills tv-library-actions" role="group" aria-label={t('Anzeigen und sortieren', 'Show and sort')}>
           <button type="button" aria-pressed={query.installedOnly} onClick={() => onChange({ ...query, installedOnly: !query.installedOnly })}>{status.installed}</button>
+          <button type="button" aria-pressed={!!query.unplayedOnly} onClick={() => onChange({ ...query, unplayedOnly: !query.unplayedOnly })}>{t('Ungespielt', 'Unplayed')}</button>
           <button type="button" className="tv-sort" onClick={() => onChange({ ...query, sort: nextSort })}
             aria-label={t(`Sortiert nach ${sorts[sortIndex][1]}. Drücken für ${sorts.find(([id]) => id === nextSort)![1]}.`, `Sorted by ${sorts[sortIndex][1]}. Press for ${sorts.find(([id]) => id === nextSort)![1]}.`)}>
             <span className="tv-sort-label">{ui.sortBy}</span><b>{sorts[sortIndex][1]}</b>

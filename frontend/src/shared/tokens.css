@@ -3,20 +3,21 @@
    :root carries the default theme "graphite" (neutral, tvOS-like); [data-theme] blocks only override layers.
    Glass (backdrop blur) is a token too, so [data-transparency=reduced] can turn every glass surface solid. */
 :root {
-  /* Graphite layers, darkest first (default theme). */
-  --color-bg-canvas: #101113;
-  --color-bg-sidebar: #16171a;
-  --color-bg-surface: #1c1d21;
-  --color-bg-raised: #26272c;
-  --color-bg-overlay: #303137;
-  --color-bg-input: #141518;
+  /* Graphite layers, darkest first (default theme). Joe 2026-12-16: "nicht mit tiefschwarz arbeiten", so the default is a
+     soft blue-grey slate instead of near-black; the theme "black" keeps true black for OLED screens. */
+  --color-bg-canvas: #1d2029;
+  --color-bg-sidebar: #22252f;
+  --color-bg-surface: #282c37;
+  --color-bg-raised: #323642;
+  --color-bg-overlay: #3c404e;
+  --color-bg-input: #1f222b;
   --color-text-primary: #f5f5f7;
-  --color-text-secondary: #a8a8b0;
-  --color-text-tertiary: #85858e;
-  --color-line-subtle: #2a2b30;
-  --color-line-strong: #3b3c43;
+  --color-text-secondary: #bcbfcc;
+  --color-text-tertiary: #a0a3b2;
+  --color-line-subtle: #353946;
+  --color-line-strong: #484d5c;
   /* Borders of controls keep 3:1 against their background (WCAG 1.4.11). */
-  --color-line-control: #6f707a;
+  --color-line-control: #838797;
   /* One accent, used sparingly (active state, switches, progress, small marks); default blue. */
   --color-accent: #3d96ff;
   --color-accent-hover: #66adff;
@@ -37,28 +38,27 @@
   --color-status-warning-soft: rgb(233 180 76 / 0.12);
   --color-state-hover: rgb(255 255 255 / 0.05);
   --color-state-selected: rgb(255 255 255 / 0.08);
-  --color-scrim: rgb(0 0 0 / 0.6);
-  --color-stage-shadow: rgb(8 9 11 / 0.94);
-  --color-stage-translucent: rgb(8 9 11 / 0.62);
+  --color-scrim: rgb(14 16 22 / 0.6);
+  --color-stage-shadow: rgb(29 32 41 / 0.94);
+  --color-stage-translucent: rgb(29 32 41 / 0.6);
   --color-hero-paper: #ece9dd;
   --color-hero-ink: #171815;
   --color-hero-secondary: #4a4b41;
   --color-hero-hover: #dcd9ce;
-  --color-stage-nav: rgb(14 15 18 / 0.72);
-  --color-stage-control: rgb(44 45 52 / 0.62);
+  --color-stage-nav: rgb(34 37 47 / 0.74);
+  --color-stage-control: rgb(60 64 78 / 0.62);
   --color-stage-line: rgb(245 241 234 / 0.23);
   --color-stage-text: #e2ded7;
-  --color-stage-fallback: #2a2c33;
-  --color-cover-shade: rgb(8 9 11 / 0.72);
+  --color-stage-fallback: #323642;
+  --color-cover-shade: rgb(22 24 31 / 0.7);
   /* Missing cover: a calm two-tone tint per title (CoverArt sets --fallback-hue); low chroma so artwork stays the colour. */
   --color-fallback-top: hsl(var(--fallback-hue, 220) 34% 30%);
   --color-fallback-bottom: hsl(var(--fallback-hue, 220) 30% 13%);
   --color-fallback-text: hsl(var(--fallback-hue, 220) 30% 92%);
   /* Owned but not installed: the cover recedes until hover or focus (creative-foundation.md §4.2). */
-  --owned-filter: saturate(0.45) brightness(0.7);
   /* Glass surfaces (sidebar, top bar, menus, toasts, panels). */
-  --glass-bg: rgb(36 37 43 / 0.58);
-  --glass-bg-strong: rgb(28 29 34 / 0.78);
+  --glass-bg: rgb(50 54 66 / 0.6);
+  --glass-bg-strong: rgb(40 44 55 / 0.82);
   --glass-line: rgb(255 255 255 / 0.1);
   --glass-highlight: rgb(255 255 255 / 0.06);
   --glass-filter: blur(28px) saturate(1.7);
@@ -80,7 +80,7 @@
   --swatch-amber: #f4b53f;
   --swatch-green: #34d27a;
   --swatch-pink: #ff5c8a;
-  --color-ambient-veil: rgb(8 9 11 / 0.55);
+  --color-ambient-veil: rgb(29 32 41 / 0.5);
   --aurora-1: rgb(61 150 255 / 0.22);
   --aurora-2: rgb(175 82 222 / 0.18);
   --aurora-3: rgb(48 209 88 / 0.1);

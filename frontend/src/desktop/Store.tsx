@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { Api, GameDto, StoreDetails, StoreFeatured, StoreItem, StoreTarget } from '../shared/ipc/api';
 import { useI18n } from '../shared/i18n';
 import { useLanguage, useTranslation } from '../shared/locale';
+import { CoverGlow } from './CoverArt';
 import { Icon } from './Icons';
 import { MarketPanel } from './Market';
+import { Rail } from './Rail';
 
 export type StoreCategory = keyof StoreFeatured;
 
@@ -73,7 +75,7 @@ export function StoreShelf({ title, items, onOpen, onAll }: { title: string; ite
         <h3>{title}</h3>
         <button type="button" className="shelf-link" onClick={onAll}>{t('Alle anzeigen', 'View all')}</button>
       </div>
-      <ul className="store-list">{items.map(item => <StoreCard key={item.appId} item={item} onOpen={onOpen} />)}</ul>
+      <Rail className="store-list" label={title}>{items.map(item => <StoreCard key={item.appId} item={item} onOpen={onOpen} />)}</Rail>
     </section>
   );
 }
@@ -182,6 +184,7 @@ export function StoreAppPage({ api, appId, findOwned, onBack, onOpenGame, onErro
   const art = details?.screenshots[0] ?? details?.background;
   return (
     <section className="details store-app" aria-label={details?.name ?? 'Steam Store'}>
+      <CoverGlow src={details?.headerImage ?? art} />
       <div className="game-stage detail-stage">
         <span className="hero-art" aria-hidden="true">{art && <img src={art} alt="" decoding="async" />}</span>
         <button type="button" className="stage-button detail-back" onClick={onBack}><Icon name="back" />{t('Zurück', 'Back')}</button>

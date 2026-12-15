@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { GameDto } from '../shared/ipc/api';
 import { isNotInstalled } from '../shared/library/select';
@@ -6,6 +6,7 @@ import { CoverArt, HeroArt } from './CoverArt';
 import { artworkUrl } from '../shared/ipc/artwork';
 import { PlatformLogo } from './PlatformLogo';
 import { ContextMenu } from './Overlays';
+import { Rail } from './Rail';
 import { primaryAction, type useGameActions } from './useGameActions';
 
 export interface GameGridProps {
@@ -24,6 +25,11 @@ export interface GameGridProps {
 }
 
 const STEP = 96;
+
+/** Shelves scroll sideways in a rail (drag, arrows); the library grid is a plain list. */
+function List({ shelf, className, label, children }: { shelf: boolean; className: string; label?: string; children: ReactNode }) {
+  return shelf ? <Rail className={className} label={label}>{children}</Rail> : <ul className={className} aria-label={label}>{children}</ul>;
+}
 let rendered: { key: string; count: number } | null = null;
 
 export function GameShelf({ title, ...props }: Omit<GameGridProps, 'shelf' | 'label'> & { title: string }) {
@@ -126,7 +132,7 @@ export function GameGrid({ games, actions, onSelect, recent = false, shelf = fal
 
   return (
     <>
-      <ul className={`games game-grid${shelf ? ` game-rail${recent ? ' recent-rail' : ''}` : layout === 'list' ? ' game-list' : ''}`} aria-label={label}>
+      <List shelf={shelf} className={`games game-grid${shelf ? ` game-rail${recent ? ' recent-rail' : ''}` : layout === 'list' ? ' game-list' : ''}`} label={label}>
         {shown.map(game => (
           <li key={game.gameId} data-owned={isNotInstalled(game) ? '' : undefined}>
             <button type="button" className="row game-card" data-game-id={game.gameId}
@@ -189,7 +195,7 @@ export function GameGrid({ games, actions, onSelect, recent = false, shelf = fal
             )}
           </li>
         ))}
-      </ul>
+      </List>
       {limited && shown.length < games.length && <div ref={more} className="grid-more" aria-hidden="true" />}
       {menu && menuGame && entry && (
         <ContextMenu x={menu.x} y={menu.y} items={[{ ...entry, onSelect: () => actions.run(menuGame) }]} onClose={closeMenu} />

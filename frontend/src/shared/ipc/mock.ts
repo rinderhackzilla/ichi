@@ -1,4 +1,4 @@
-import type { Achievement, Api, Collection, CollectionSave, FreeGames, SoundPacks, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured, StoreTarget } from './api';
+import type { Achievement, Api, Collection, CollectionSave, FreeGames, SoundPacks, Friends, MarketInfo, SettingsDto, SteamWishEntry, StoreDetails, StoreFeatured, StoreTarget } from './api';
 import { defaultPreferences } from '../settings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
@@ -73,6 +73,8 @@ export interface MockData {
   /** Store details per app (`app:<id>`) or library game (`game:<id>`); falls back to `storeDetails`. */
   storeCatalog: Record<string, StoreDetails | null>;
   market: MarketInfo;
+  /** The Steam wishlist; `null`: no Steam account; an Error: reading fails. */
+  steamWishlist: SteamWishEntry[] | null | Error;
   friends: Friends;
   sessions: PlaySession[];
   freeGames: FreeGames;
@@ -99,6 +101,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     storeDetails: null,
     storeCatalog: {},
     market: { enabled: true, steamAppId: null, currentPlayers: null, prices: null },
+    steamWishlist: null,
     friends: { friends: [], sources: [] },
     sessions: [],
     freeGames: { enabled: true, items: [] },
@@ -185,6 +188,10 @@ export function createMockApi(initial: Partial<MockData> = {}) {
         return key in data.storeCatalog ? data.storeCatalog[key] : data.storeDetails;
       },
       open: async (appId: number) => void calls.push(['storeOpen', appId]),
+      wishlist: async () => {
+        if (data.steamWishlist instanceof Error) throw data.steamWishlist;
+        return data.steamWishlist;
+      },
       market: async () => data.market,
       openDeal: async (dealId: string) => void calls.push(['openDeal', dealId]),
     },

@@ -16,7 +16,7 @@ const details: StoreDetails = {
   headerImage: null, background: null, screenshots: [], isFree: false, price: '9,99 €', discountPercent: 0, website: null,
 };
 const featured = {
-  // Store Game is a top seller and a deal at once; Entdecken shows it only once, under Topseller.
+  // Store Game is a top seller and a deal at once; Start shows the deals and links to the other lists.
   specials: [item(1, 'Deal A'), item(2, 'Deal B'), item(3, 'Deal C'), item(7, 'Store Game', { discountPercent: 0, finalPrice: 0 })],
   topSellers: [item(7, 'Store Game', { discountPercent: 0, finalPrice: 0 })],
   newReleases: [], comingSoon: [item(9, 'Bald da')],
@@ -33,12 +33,13 @@ it('starts with Weiterspielen and ends with Entdecken, each Steam app only once'
   expect(screen.queryByRole('list', { name: 'Alle Spiele' })).toBeNull();
 
   const discover = within(screen.getByRole('region', { name: 'Entdecken' }));
-  expect(within(discover.getByRole('region', { name: 'Topseller' })).getByText('Kostenlos')).toBeTruthy();
   const deals = within(discover.getByRole('region', { name: 'Angebote' }));
   expect(deals.getAllByRole('button', { name: /Deal/ })).toHaveLength(3);
+  expect(within(deals.getByRole('button', { name: /Store Game/ })).getByText('Kostenlos')).toBeTruthy();
   expect(discover.getAllByText('Store Game')).toHaveLength(1);
-  // Empty categories leave no heading behind; "Demnächst" stays on the Store page only.
-  expect(discover.queryByRole('region', { name: 'Neuerscheinungen' })).toBeNull();
+  // The other lists are links into Discover; an empty list gets none, and nothing of them is shown on Start.
+  const links = within(discover.getByRole('navigation', { name: 'Mehr im Steam Store' }));
+  expect(links.getAllByRole('button').map(button => button.textContent)).toEqual(['Topseller', 'Demnächst']);
   expect(discover.queryByText('Bald da')).toBeNull();
 });
 

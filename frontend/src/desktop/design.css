@@ -90,59 +90,75 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
    Content scrolls under the bar; pages with a stage put their artwork behind it. */
 .desktop-shell {
   --page-gutter: clamp(24px, 3vw, 48px);
-  --page-top: 28px;
-  --nav-height: 76px;
+  --page-top: 24px;
+  --nav-height: 60px;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
+/* Round 3 (Joe, 2026-12-16): a flat bar across the whole width instead of the floating pill. Brand and tabs on the
+   left, the active tab underlined in the accent colour, search and tools on the right. Over a stage it is
+   transparent, so the artwork runs to the top edge. */
 .desktop-shell > nav,
 .desktop-shell:has(.game-stage, .start-hero) > nav {
   grid-area: 1 / 1;
   align-self: start;
   z-index: 5;
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
-  min-height: 56px;
-  margin: 12px calc(var(--page-gutter) + 8px) 0 var(--page-gutter);
-  padding: 6px 6px 6px 20px;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--radius-bar);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(20px, 2.4vw, 40px);
+  height: var(--nav-height);
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--page-gutter);
+  border: 0;
+  border-bottom: 1px solid var(--color-line-subtle);
+  border-radius: 0;
   background: var(--glass-bar);
   backdrop-filter: var(--glass-filter);
-  box-shadow: inset 0 1px 0 var(--glass-rim), var(--shadow-e2);
+  box-shadow: none;
 }
+.desktop-shell:has(.game-stage, .start-hero) > nav { border-bottom-color: transparent; background: transparent; backdrop-filter: none; }
 .desktop-shell > main,
 .desktop-shell:has(.game-stage, .start-hero) > main {
   grid-area: 1 / 1;
   padding: calc(var(--nav-height) + var(--page-top)) var(--page-gutter) 56px;
+  overflow-x: hidden;
+  overflow-y: auto;
   scroll-padding-top: calc(var(--nav-height) + 16px);
 }
-/* Scroll edge: content fades out under the bar instead of colliding with it. */
+/* Over a stage, a soft shade keeps the tabs readable on bright artwork. */
 .desktop-shell::after {
   content: '';
   grid-area: 1 / 1;
   align-self: start;
   z-index: 4;
-  height: calc(var(--nav-height) + 8px);
-  background: linear-gradient(180deg, var(--color-bg-canvas) 35%, transparent);
+  height: calc(var(--nav-height) + 24px);
+  background: linear-gradient(180deg, var(--color-stage-shadow), transparent);
+  opacity: 0;
   pointer-events: none;
 }
-/* Over a stage the fade stays light, so the artwork under the bar is only dimmed, never cut off. */
-.desktop-shell:has(.game-stage, .start-hero, .stats-stage)::after { opacity: 0.6; height: calc(var(--nav-height) - 4px); }
-.desktop-shell .brand { font-size: 19px; }
+.desktop-shell:has(.game-stage, .start-hero, .stats-stage)::after { opacity: 0.55; }
+.desktop-shell .brand { font-size: 18px; }
 .signet { background: var(--color-text-primary); }
-.desktop-shell .nav-links { gap: 2px; }
+.desktop-shell .nav-links { justify-self: start; gap: 4px; height: 100%; }
 .desktop-shell .nav-item {
-  min-height: 42px;
-  padding: 0 18px;
-  border-radius: var(--radius-pill);
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 0 14px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   color: var(--color-text-secondary);
   font-size: 14px;
   font-weight: 600;
 }
 .desktop-shell .nav-links .icon { display: none; }
-.desktop-shell .nav-item:hover:not(:disabled) { background: var(--color-state-hover); color: var(--color-text-primary); }
-.desktop-shell .nav-item[aria-current] { box-shadow: inset 0 1px 0 var(--glass-rim); background: var(--color-state-selected); color: var(--color-text-primary); }
-.desktop-shell .nav-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.desktop-shell .nav-item::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; border-radius: var(--radius-pill); background: var(--color-accent); transform: scaleX(0); transition: transform 200ms var(--ease); }
+.desktop-shell .nav-item:hover:not(:disabled) { background: none; color: var(--color-text-primary); }
+.desktop-shell .nav-item[aria-current] { background: none; box-shadow: none; color: var(--color-text-primary); }
+.desktop-shell .nav-item[aria-current]::after { transform: scaleX(1); }
+.desktop-shell .nav-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -6px; border-radius: var(--radius-md); }
 .nav-count {
   display: inline-grid;
   place-items: center;
@@ -156,14 +172,15 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
   font-size: 11px;
   font-weight: 700;
 }
-.nav-end { display: flex; align-items: center; justify-content: flex-end; gap: 4px; grid-column: 3; }
-/* Tools: a search field look plus round icon buttons; their labels stay for screen readers. */
-.desktop-shell .search-action { width: clamp(180px, 16vw, 260px); justify-content: flex-start; gap: 10px; min-height: 42px; padding: 0 14px; background: var(--color-stage-control); color: var(--color-text-tertiary); font-weight: 500; }
+.nav-end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; grid-column: 3; }
+/* Tools: a compact search field plus round icon buttons; their labels stay for screen readers. */
+.desktop-shell .search-action { width: clamp(150px, 13vw, 220px); justify-content: flex-start; gap: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--color-line-subtle); border-radius: var(--radius-pill); background: var(--color-stage-control); color: var(--color-text-tertiary); font-weight: 500; }
 .desktop-shell .search-action .nav-kbd { margin-left: auto; }
-.desktop-shell .icon-action { position: relative; width: 42px; padding: 0; }
+.desktop-shell .icon-action { position: relative; width: 38px; min-height: 38px; padding: 0; border-radius: var(--radius-pill); }
 .desktop-shell .icon-action .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .desktop-shell .icon-action .badge { position: absolute; top: 2px; right: 2px; font-size: 11px; }
 .mode-action { grid-column: auto; }
+@media (prefers-reduced-motion: reduce) { .desktop-shell .nav-item::after { transition: none; } }
 
 /* ---------- Friends dock (sidebar) ---------- */
 .friends-dock { display: grid; gap: 4px; margin: 14px 0 0; padding: 8px; border-radius: var(--radius-lg); box-shadow: none; background: var(--color-state-hover); backdrop-filter: none; }
@@ -256,7 +273,7 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 .card-play:hover:not(:disabled) { background: var(--color-primary-hover); }
 .favorite-mark { z-index: 2; background: var(--glass-bg-strong); backdrop-filter: var(--glass-filter); }
 
-.start-hero .stage-title { text-transform: none; font: 780 clamp(38px, 5vw, 80px)/0.96 var(--font-display); letter-spacing: -0.035em; }
+.start-hero .stage-title { text-transform: none; font: 760 clamp(32px, 3.6vw, 58px)/0.98 var(--font-display); letter-spacing: -0.03em; }
 .score-badge { clip-path: none; border-radius: var(--radius-lg); width: 56px; height: 56px; }
 
 .game-list .card-media { border-radius: var(--radius-sm); box-shadow: none; }
@@ -450,18 +467,34 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 /* Modules (ADR-0021): free games, collections */
 .free-games { margin: 8px 0 32px; }
 .free-games > h2 { margin: 0 0 12px; font: 700 22px/1.2 var(--font-display); }
-.free-games ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Round 3: one row per store, the store's logo and colour on its heading and cards. */
+.free-groups { display: grid; gap: 18px; }
+.free-group { --store-color: var(--color-text-secondary); }
+.free-group[data-platform=steam] { --store-color: var(--color-platform-steam); }
+.free-group[data-platform=epic] { --store-color: var(--color-platform-epic); }
+.free-group[data-platform=gog] { --store-color: var(--color-platform-gog); }
+.free-group[data-platform=ubisoft] { --store-color: var(--color-platform-ubisoft); }
+.free-group[data-platform=ea] { --store-color: var(--color-platform-ea); }
+.free-group[data-platform=battlenet] { --store-color: var(--color-platform-battlenet); }
+.free-group-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--color-text-primary); font: 650 14px/1.2 var(--font); }
+.free-group-head .platform-logo { color: var(--store-color); }
+.free-group-count { min-width: 20px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--color-state-hover); color: var(--color-text-secondary); font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; }
+.free-list > li { flex: 0 0 clamp(220px, 17vw, 270px); }
 .free-game {
-  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 6px; width: 100%; min-height: 108px; padding: 14px 16px; text-align: start;
-  border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg);
-  color: var(--color-text-primary); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+  display: grid; align-content: start; justify-items: start; gap: 8px; width: 100%; height: 100%; min-height: 112px; padding: 14px 16px;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--store-color) 18%, var(--color-bg-surface)), var(--color-bg-surface) 70%);
+  box-shadow: inset 3px 0 var(--store-color); color: var(--color-text-primary); font-weight: 400; text-align: start;
+  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
 }
-.free-game:hover, .free-game:focus-visible { transform: translateY(-2px); box-shadow: var(--lift-shadow); }
-.free-game strong { font: 650 16px/1.3 var(--font); }
-.free-game-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; color: var(--color-text-secondary); font-size: 13px; }
+.free-game:hover:not(:disabled), .free-game:focus-visible { background: linear-gradient(150deg, color-mix(in srgb, var(--store-color) 26%, var(--color-bg-surface)), var(--color-bg-surface) 70%); transform: translateY(-2px); box-shadow: inset 3px 0 var(--store-color), var(--lift-shadow); }
+.free-game strong { display: -webkit-box; overflow: hidden; font: 650 15px/1.3 var(--font); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.free-game-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; color: var(--color-text-secondary); font-size: 13px; }
 .free-game-meta s { color: var(--color-text-tertiary); }
-.free-game-price { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font-weight: 650; }
+.free-game-price { padding: 2px 9px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font-weight: 650; }
 .free-game-end { color: var(--color-text-tertiary); font-size: 12px; }
+.free-game-end[data-soon] { color: var(--color-status-warning); font-weight: 600; }
+.free-game-store { color: var(--color-text-tertiary); font-size: 12px; }
 .free-games-credit { margin: 10px 0 0; color: var(--color-text-tertiary); font-size: 12px; }
 .collection-picker { margin: 0 0 24px; }
 .collection-picker > summary {
@@ -562,11 +595,9 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .card-meta { gap: 4px; padding: 12px 2px 0; }
 .card-meta .title { font-size: 14px; line-height: 19px; }
 
-/* Owned, not installed: muted cover and a dashed ring (circle-dashed, creative-foundation.md §4.2); full colour on hover or focus. */
-.game-grid li[data-owned] .card-media > .cover-art { filter: var(--owned-filter); transition: filter 240ms var(--ease); }
-.game-grid li[data-owned]:hover .card-media > .cover-art, .game-grid li[data-owned]:focus-within .card-media > .cover-art { filter: none; }
-.game-grid li[data-owned] .card-meta .title { color: var(--color-text-secondary); }
-.game-grid li[data-owned]:hover .card-meta .title, .game-grid li[data-owned]:focus-within .card-meta .title { color: var(--color-text-primary); }
+/* Owned, not installed: full colour (Joe, 2026-12-16: "zu entfärbt"); a small dashed ring on the cover and the state
+   line say it, the title stays readable. */
+.game-grid li[data-owned] .card-media::after { content: ''; position: absolute; z-index: 1; top: 8px; left: 8px; width: 10px; height: 10px; border: 1.5px dashed var(--color-stage-text); border-radius: 50%; background: var(--color-stage-shadow); pointer-events: none; }
 .state.owned { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-tertiary); }
 .state.owned::before { content: ''; flex: none; width: 8px; height: 8px; border: 1.5px dashed currentColor; border-radius: 50%; }
 
@@ -585,7 +616,7 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 /* Weiterspielen: landscape tiles with the backdrop and the game's wordmark, sized to read across the room. */
 .recent-shelf { margin-bottom: 36px; }
 .game-rail.recent-rail { gap: 18px; padding: 6px 4px 16px; }
-.recent-rail li { flex: 0 0 clamp(260px, 24vw, 420px); }
+.recent-rail li { flex: 0 0 clamp(220px, 17vw, 300px); }
 .recent-rail .card-media { aspect-ratio: 16 / 9; border-radius: var(--radius-lg); }
 .recent-rail .card-media > .hero-art { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
 .recent-rail .card-media > .hero-art img { object-position: center 30%; }
@@ -603,7 +634,35 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .card-logo { position: absolute; z-index: 1; left: 16px; bottom: 14px; max-width: 58%; max-height: 42%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 10px var(--color-stage-shadow)); pointer-events: none; }
 .recent-rail .card-meta { padding-top: 12px; }
 .recent-rail .card-meta .source { font-size: 12.5px; }
-.recent-rail .card-play { top: calc(56.25cqi - 54px); right: 14px; }
+.recent-rail .card-play { top: calc(56.25cqi - 50px); right: 12px; }
+
+/* Colour wash of a detail page (Joe, 2026-12-16): the game's artwork, blurred far beyond recognition, gives the page
+   its colours; a radial light from the top and a fade into the canvas keep text on the theme's own layers. */
+.game-page, .store-app { position: relative; isolation: isolate; }
+.cover-glow {
+  position: absolute; z-index: -1; top: calc(-1 * (var(--nav-height) + var(--page-top))); left: calc(-1 * var(--page-gutter)); right: calc(-1 * var(--page-gutter));
+  height: clamp(760px, 130dvh, 1500px); overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 700ms var(--ease);
+  mask-image: linear-gradient(to bottom, var(--color-focus) 30%, transparent);
+}
+.cover-glow[data-ready] { opacity: 1; }
+.cover-glow img { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(90px) saturate(1.7); opacity: 0.62; }
+.cover-glow::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(120% 70% at 70% 0%, transparent, color-mix(in srgb, var(--color-bg-canvas) 45%, transparent) 70%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-bg-canvas) 15%, transparent), var(--color-bg-canvas) 92%);
+}
+/* Over the wash the stage is see-through, so the artwork's colours run on below it instead of stopping at a band. */
+.details:has(> .cover-glow[data-ready]) > .detail-stage { background: transparent; }
+.details:has(> .cover-glow[data-ready]) > .detail-stage > .hero-art { background: transparent; }
+.details:has(> .cover-glow[data-ready]) > .detail-stage > .hero-art::after {
+  background:
+    linear-gradient(90deg, var(--color-stage-shadow), var(--color-stage-translucent) 32%, transparent 78%),
+    linear-gradient(0deg, color-mix(in srgb, var(--color-bg-canvas) 40%, transparent) 0%, transparent 59%);
+}
+[data-transparency=reduced] .cover-glow img { filter: blur(60px) saturate(1.2); opacity: 0.35; }
+.fullscreen-shell .cover-glow { display: none; }
+@media (prefers-reduced-motion: reduce) { .cover-glow { transition: none; } }
 
 /* Game page: stage across the full width, then the sections on the left and a fact column on the right. */
 .game-page {
@@ -646,7 +705,6 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
   .game-page .facts > div { border-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game-grid li[data-owned] .card-media > .cover-art { transition: none; }
 }
 
 /* ---------- Concept A (2026-12-15): controls with one shape language ----------
@@ -683,7 +741,7 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 /* Start (concept A): the stage runs under the bar; the context line is plain text, the secondary action a quiet rect. */
 .start-hero { border-radius: 0; }
 .start-hero .stage-actions { gap: 12px; }
-.start-hero .stage-actions button { min-height: 48px; padding: 0 26px; font-size: 15px; }
+.start-hero .stage-actions button { min-height: 42px; padding: 0 22px; font-size: 14px; }
 .start-hero .stage-button { border: 1px solid var(--glass-line); background: var(--color-stage-control); backdrop-filter: var(--glass-filter); }
 
 /* Game page (concept A): wordmark instead of a second cover, one plain fact line, round secondary actions. */
@@ -703,24 +761,22 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 /* ---------- Home (2026-12-15): Weiterspielen, Zuletzt gespielt, collections, Entdecken ----------
    One dominant hero, its artwork across the window; "Zuletzt gespielt" rises into the foot of the hero; collection
    shelves follow; "Entdecken" closes the page behind a hairline as the only part that is not the user's own. */
-.start-hero { min-height: clamp(480px, 76dvh, 860px); align-items: end; padding-bottom: clamp(128px, 15dvh, 176px); }
-.start-hero-copy { gap: 14px; max-width: min(640px, 56vw); }
+.start-hero { min-height: clamp(360px, 56dvh, 620px); align-items: end; padding-bottom: clamp(92px, 11dvh, 128px); }
+.start-hero-copy { gap: 10px; max-width: min(560px, 50vw); }
 .hero-context { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-stage-text); font: 650 15px/1.3 var(--font); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-presence-ingame); box-shadow: 0 0 0 4px var(--color-status-success-soft); }
-.start-hero .stage-logo:not([hidden]) { max-width: min(540px, 100%); max-height: clamp(96px, 20dvh, 200px); }
+.start-hero .stage-logo:not([hidden]) { max-width: min(420px, 100%); max-height: clamp(72px, 14dvh, 140px); }
 .start-hero .stage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-stage-text); font-size: 15px; }
 .start-hero-quote { max-width: 58ch; -webkit-line-clamp: 2; color: var(--color-text-secondary); font-size: 15px; font-style: normal; }
 .start-hero .stage-actions { margin-top: 10px; }
 /* A fallback hero of a game that is not installed stays muted, like its cover in the library. */
-.start-hero[data-status=notInstalled] > .hero-art img { filter: var(--owned-filter); }
-.start-hero + .home-recent, .start-hero + div > .recent-shelf:first-child { position: relative; z-index: 1; margin-top: calc(-1 * clamp(96px, 11dvh, 128px)); }
+.start-hero + .home-recent, .start-hero + div > .recent-shelf:first-child { position: relative; z-index: 1; margin-top: calc(-1 * clamp(70px, 8dvh, 96px)); }
 
 .start .game-shelf, .home .game-shelf { margin-bottom: 44px; }
 .discover { margin-top: 20px; padding-top: 36px; border-top: 1px solid var(--color-line-subtle); }
 .discover:not(:has(.store-shelf, .free-games, .store-note)) { display: none; }
 .discover-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .discover-head h2 { margin: 0; font: 700 clamp(24px, 2.2vw, 30px)/1.15 var(--font-display); letter-spacing: -0.02em; }
-.discover-source { color: var(--color-text-tertiary); font-size: 13px; }
 .shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
 .shelf-head h3 { margin: 0; font: 650 17px/1.25 var(--font-display); letter-spacing: -0.01em; }
 .shelf-link { min-height: 0; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
@@ -729,13 +785,11 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .store-shelf .store-list li { flex: 0 0 clamp(240px, 21vw, 340px); }
 .discover .store-note { margin: 0 0 32px; }
 .discover .free-games { margin: 0 0 32px; }
-.discover .free-games ul { display: flex; gap: 14px; padding: 6px 4px 18px; overflow-x: auto; }
-.discover .free-games li { flex: 0 0 clamp(240px, 21vw, 320px); }
 
-.store-shelf .store-list, .discover .free-games ul { margin-inline: -4px; }
+.store-shelf .store-list { margin-inline: -4px; }
 /* Rails scroll by wheel, keys and drag; the bar only shows while the pointer is on the rail. */
-.game-rail, .store-list, .discover .free-games ul { scrollbar-color: transparent transparent; }
-.game-rail:hover, .store-list:hover, .discover .free-games ul:hover { scrollbar-color: var(--color-line-strong) transparent; }
+.game-rail, .store-list { scrollbar-color: transparent transparent; }
+.game-rail:hover, .store-list:hover { scrollbar-color: var(--color-line-strong) transparent; }
 
 /* ---------- Library (2026-12-15): the continuation of Home ----------
    Views as underlined tabs (all games, favorites, collections), then one toolbar: search, installed, platform, sort.
@@ -895,251 +949,224 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
   .stats-top-layout, .stats-achievement-columns { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------- Discover, iteration 2 (2026-12-15): a personal discovery page ----------
-   Hierarchy: "Für dich" on the stage (one large recommendation, the next ones in a column with their reasons), the
-   taste as a glass panel with ICHI's signet, shelves "Weil du … spielst" that pair a library game with a large and two
-   small cards, a mosaic from the user's genres, wide cards for something different, then new and upcoming games,
-   the wishlist and offers. The Steam charts close the page, smaller and without accent: general, not personal.
-   The accent marks only what is personal (the reason line, shared genres, pressed answers). */
-.discover-page { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* ---------- Scrolling rows (Rail.tsx, round 3) ----------
+   One row that scrolls sideways: drag with the mouse, the wheel or touchpad, or the round arrows at its ends, which
+   show only where there is more. The scrollbar stays hidden. */
+.rail { position: relative; min-width: 0; }
+.rail-track { display: flex; gap: 16px; margin: 0 -4px; padding: 6px 4px 14px; overflow-x: auto; overscroll-behavior-x: contain; list-style: none; scrollbar-width: none; scroll-snap-type: x proximity; }
+.rail-track::-webkit-scrollbar { display: none; }
+.rail-track > li { flex-shrink: 0; scroll-snap-align: start; }
+.rail[data-dragging] .rail-track { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+.rail[data-dragging] .rail-track * { pointer-events: none; }
+.rail-arrow {
+  position: absolute; z-index: 3; top: calc(50% - 30px); display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-pill); background: var(--glass-bar); backdrop-filter: var(--glass-filter);
+  color: var(--color-text-primary); box-shadow: var(--shadow-e2); opacity: 0; transition: opacity 160ms var(--ease);
+}
+.rail-arrow[hidden] { display: none; }
+.rail:hover .rail-arrow, .rail:focus-within .rail-arrow { opacity: 1; }
+.rail-arrow:hover:not(:disabled) { background: var(--color-bg-raised); }
+.rail-prev { left: -14px; }
+.rail-next { right: -14px; }
+.rail-chevron { width: 9px; height: 9px; border-top: 2px solid currentColor; border-right: 2px solid currentColor; transform: translateX(-2px) rotate(45deg); }
+.rail-prev .rail-chevron { transform: translateX(2px) rotate(-135deg); }
+.fullscreen-shell .rail-arrow { display: none; }
+@media (hover: none) { .rail-arrow { display: none; } }
+
+.segment-count { margin-left: 6px; color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Discover, round 3 (2026-12-16): compact ----------
+   A header line, the taste as chips, then rows of cards of one size. Texts are one line each; the answers to a
+   card are four icons in a fixed place on its artwork. */
+.discover-page { display: grid; grid-template-columns: minmax(0, 1fr); --rec-width: clamp(220px, 16vw, 268px); --rec-large: clamp(300px, 23vw, 380px); }
 .discover-page[hidden] { display: none; }
-.discover-stage { min-height: clamp(560px, 82dvh, 920px); grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 24px; padding-bottom: clamp(36px, 5dvh, 60px); margin-bottom: 8px; }
-.discover-stage > .hero-art { mask-image: linear-gradient(to bottom, var(--color-focus) 70%, transparent); }
-.discover-stage > .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
-.discover-capsule-art { filter: blur(28px) saturate(1.2); transform: scale(1.15); opacity: 0.7; }
-.discover-shot { opacity: 0; transition: opacity 480ms var(--ease); }
-.discover-shot[data-loaded] { opacity: 1; }
-.discover-stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; align-self: start; }
-.discover-stage-head h1 { margin: 0; color: var(--color-text-primary); font: 700 clamp(22px, 1.9vw, 28px)/1.15 var(--font-display); letter-spacing: -0.02em; }
-.discover-source { color: var(--color-text-tertiary); font-size: 13px; }
-.discover-stage .discover-source { color: var(--color-stage-text); }
-.discover-stage-note { display: grid; justify-items: start; gap: 14px; align-self: end; max-width: 60ch; margin: 0; color: var(--color-stage-text); font-size: 15px; }
-.discover-stage-note p { margin: 0; }
-.discover-cold .stage-title { margin: 0; font: 760 clamp(34px, 4vw, 64px)/1 var(--font-display); letter-spacing: -0.03em; }
-.discover-progress { display: block; width: min(420px, 60vw); height: 4px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-stage-line); }
+.discover-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin: 0 0 18px; }
+.discover-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.discover-title h1 { margin: 0; font: 720 clamp(24px, 2vw, 30px)/1.15 var(--font-display); letter-spacing: -0.02em; }
+.discover-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 0 auto; color: var(--color-text-tertiary); font-size: 12.5px; }
+.discover-status[data-state=failed] { color: var(--color-text-secondary); }
+.discover-status .shelf-link { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 0; }
+.discover-status .shelf-link .icon { width: 14px; height: 14px; }
+.discover-progress { display: block; width: 120px; height: 3px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-line-subtle); }
 .discover-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width 240ms var(--ease); }
+.discover-off, .discover-empty { max-width: 60ch; margin: 0 0 8px; color: var(--color-text-secondary); font-size: 14px; }
+.discover-cold { display: grid; gap: 4px; padding: 18px 20px; border: 1px dashed var(--color-line-strong); border-radius: var(--radius-lg); }
+.discover-cold h3 { margin: 0; font: 650 16px/1.3 var(--font); }
+.discover-cold p { margin: 0; color: var(--color-text-secondary); font-size: 13.5px; }
 
-.discover-feature { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 380px); align-items: end; align-self: end; gap: clamp(24px, 3vw, 48px); }
-.discover-copy { display: grid; justify-items: start; gap: 12px; max-width: min(700px, 58vw); }
-.foryou-kicker { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-accent-hover); font-weight: 650; }
-.foryou-kicker .icon { width: 18px; height: 18px; }
-.discover-copy .stage-title { margin: 0; max-width: 18ch; font: 780 clamp(36px, 4.6vw, 76px)/0.97 var(--font-display); letter-spacing: -0.032em; }
-.discover-copy .stage-meta { margin: 0; color: var(--color-stage-text); }
-.discover-copy .start-hero-quote { max-width: 56ch; margin: 0; -webkit-line-clamp: 2; color: var(--color-text-secondary); font-size: 15px; font-style: normal; }
-.discover-buy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
-.discover-buy .store-price { font-size: 18px; font-weight: 650; }
-.discover-buy .store-price s { font-size: 14px; font-weight: 450; }
-.discover-buy-source { color: var(--color-stage-text); font-size: 13px; }
-.discover-copy .stage-actions { display: flex; flex-wrap: wrap; align-items: center; margin-top: 6px; gap: 10px; }
-.discover-copy .stage-actions > .primary { min-height: 48px; padding: 0 28px; font-size: 15px; }
-.discover-copy .rec-actions:not([data-compact]) { display: flex; flex-wrap: wrap; gap: 8px; }
-.discover-copy .rec-actions:not([data-compact]) .rec-action {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
-  border: 1px solid var(--color-stage-line); border-radius: var(--radius-pill); background: var(--color-stage-control); color: var(--color-text-primary); font: 600 13.5px/1 var(--font);
-}
-.discover-copy .rec-action .icon { width: 18px; height: 18px; }
+.discover-section { margin-bottom: 28px; scroll-margin-top: calc(var(--nav-height) + 16px); }
+.discover-section .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 4px; }
+.discover-section .section-head h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 680 17px/1.3 var(--font); }
+.discover-section .section-note { color: var(--color-text-tertiary); font-size: 12.5px; }
+.anchor-thumb { display: inline-block; width: 22px; overflow: hidden; border-radius: var(--radius-sm); box-shadow: var(--shadow-e1); vertical-align: middle; }
 
-/* The next recommendations: a column of rows on glass, capsule left, name and reason right. */
-.foryou-picker { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); backdrop-filter: var(--glass-filter); box-shadow: inset 0 1px 0 var(--glass-rim); }
-.foryou-picker button {
-  display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; padding: 6px;
-  border: 0; border-radius: var(--radius-lg); background: none; color: var(--color-text-primary); font-weight: 400; text-align: start;
-}
-.foryou-picker button:hover:not(:disabled), .foryou-picker button:focus-visible { background: var(--color-state-hover); }
-.foryou-picker button[aria-pressed=true] { background: var(--color-state-selected); box-shadow: inset 3px 0 var(--color-accent); }
-.foryou-picker .store-capsule { border-radius: var(--radius-md); box-shadow: var(--shadow-e1); }
-.foryou-pick-copy { display: grid; gap: 3px; min-width: 0; }
-.foryou-pick-copy strong { overflow: hidden; font: 650 14px/1.25 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.foryou-pick-copy span { overflow: hidden; color: var(--color-text-secondary); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+/* The taste: one line of chips. A click cycles mehr → weniger → normal; the mark shows which. */
+.taste-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 24px; padding: 10px 14px; border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg); scroll-margin-top: calc(var(--nav-height) + 16px); }
+.taste-label { margin: 0; color: var(--color-text-secondary); font: 650 13px/1 var(--font); }
+.taste-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.taste-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-pill); background: none; color: var(--color-text-primary); font: 600 12.5px/1 var(--font); }
+.taste-chip:hover:not(:disabled), .taste-chip:focus-visible { background: var(--color-state-hover); }
+.taste-chip[data-adjusted=more] { border-color: var(--color-accent-line); background: var(--color-accent-soft); }
+.taste-chip[data-adjusted=less] { color: var(--color-text-tertiary); text-decoration: line-through; }
+.taste-share { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.taste-mark { width: 0; height: 0; border-inline: 4px solid transparent; }
+.taste-mark[data-adjusted=more] { border-bottom: 6px solid var(--color-accent-hover); }
+.taste-mark[data-adjusted=less] { border-top: 6px solid var(--color-text-tertiary); }
+.taste-basis { color: var(--color-text-tertiary); font-size: 12.5px; }
+.taste-restore { min-height: 0; padding: 0; font-size: 12.5px; }
 
-/* Jump row: underlined text tabs like the library views; it only scrolls, it never filters. */
-.discover-jump { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 36px; border-bottom: 1px solid var(--color-line-subtle); }
-.discover-jump button { min-height: 42px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-text-secondary); font: 600 14px/1 var(--font); }
-.discover-jump button:hover:not(:disabled), .discover-jump button:focus-visible { background: none; color: var(--color-text-primary); box-shadow: inset 0 -2px var(--color-text-primary); }
-
-.discover-section { margin-bottom: 56px; scroll-margin-top: calc(var(--nav-height) + 16px); }
-.discover-heading { margin-bottom: 20px; }
-.discover-off { max-width: 60ch; margin: 0 0 32px; color: var(--color-text-secondary); }
-.discover-rail { display: flex; gap: 16px; margin: 0 -4px; padding: 6px 4px 18px; overflow-x: auto; list-style: none; scrollbar-color: transparent transparent; }
-.discover-rail:hover { scrollbar-color: var(--color-line-strong) transparent; }
-.discover-rail > li { flex: 0 0 clamp(250px, 21vw, 330px); }
-
-/* ---------- Cards: one family, four formats ---------- */
-.rec-card { position: relative; display: grid; align-content: start; min-width: 0; color: var(--color-text-primary); }
-.rec-open { display: block; width: 100%; min-height: 0; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); box-shadow: var(--shadow-cover); transition: transform 240ms var(--ease), box-shadow 240ms var(--ease); }
-.rec-open:hover:not(:disabled), .rec-open:focus-visible { background: var(--color-bg-raised); transform: scale(1.02); box-shadow: var(--lift-shadow); }
+/* Cards: one size per row, so nothing jumps. */
+.rec-rail > li { width: var(--rec-width); }
+.rec-rail > li:has(> .rec-card[data-size=large]) { width: var(--rec-large); }
+.rec-skeletons { display: flex; gap: 16px; margin: 0 -4px; padding: 6px 4px 14px; overflow: hidden; list-style: none; }
+.rec-skeletons > li { flex-shrink: 0; width: var(--rec-width); }
+.rec-skeletons > li:has(> .rec-skeleton[data-size=large]) { width: var(--rec-large); }
+.rec-card { position: relative; display: block; min-width: 0; color: var(--color-text-primary); }
+.rec-open { display: grid; gap: 0; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-lg); background: none; color: inherit; font-weight: 400; text-align: start; }
+.rec-open:hover:not(:disabled), .rec-open:focus-visible { background: none; }
 .rec-open:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.rec-open .store-capsule { border-radius: 0; box-shadow: none; }
-.rec-art { display: block; aspect-ratio: 16 / 9; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
+.rec-art { position: relative; display: block; aspect-ratio: 460 / 215; overflow: hidden; border-radius: var(--radius-lg); background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); box-shadow: var(--shadow-cover); transition: transform 220ms var(--ease), box-shadow 220ms var(--ease); }
+.rec-open:hover .rec-art, .rec-open:focus-visible .rec-art { transform: translateY(-2px); box-shadow: var(--lift-shadow); }
 .rec-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.rec-body { display: grid; justify-items: start; gap: 6px; min-width: 0; padding: 12px 2px 0; }
-.rec-body h3 { max-width: 100%; margin: 0; overflow: hidden; font: 650 15px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.rec-reason, .rec-fit, .foryou-mark { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; overflow: hidden; color: var(--color-accent-hover); font: 600 12.5px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.rec-reason .icon, .rec-fit .icon, .foryou-mark .icon { flex: none; width: 14px; height: 14px; }
-.rec-reason-fresh { color: var(--color-status-warning); }
-.rec-evidence { max-width: 100%; margin: 0; overflow: hidden; color: var(--color-text-tertiary); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.rec-blurb { display: -webkit-box; margin: 0; overflow: hidden; color: var(--color-text-secondary); font-size: 13.5px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.rec-date { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
-.rec-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.rec-genres { display: flex; flex-wrap: wrap; gap: 6px; }
-.genre-chip { padding: 3px 10px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-pill); color: var(--color-text-secondary); font: 600 11.5px/1.3 var(--font); }
-.genre-chip[data-match] { border-color: var(--color-accent-line); background: var(--color-accent-soft); color: var(--color-text-primary); }
-.discover-stage .genre-chip { border-color: var(--color-stage-line); background: var(--color-stage-control); color: var(--color-stage-text); }
-.discover-stage .genre-chip[data-match] { border-color: var(--color-accent-line); background: var(--color-accent-soft); color: var(--color-text-primary); }
-.rec-rating { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 12.5px; }
-.discover-stage .rec-rating { color: var(--color-stage-text); }
-.metascore { display: inline-grid; place-items: center; min-width: 28px; height: 24px; padding: 0 5px; border-radius: var(--radius-sm); color: var(--color-bg-canvas); font: 750 12.5px/1 var(--font); font-variant-numeric: tabular-nums; }
-.metascore[data-tier=high] { background: var(--color-status-success); }
-.metascore[data-tier=mid] { background: var(--color-status-warning); }
-.metascore[data-tier=low] { background: var(--color-status-danger); }
-.rec-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 34px; }
-.rec-foot .store-price { font-size: 14px; }
-
-/* The answers: quiet round buttons that light up when pressed; full labels only on the stage. */
-.rec-actions[data-compact] { display: inline-flex; flex: none; gap: 2px; }
-.rec-actions[data-compact] .rec-action { display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-text-tertiary); }
-.rec-actions[data-compact] .rec-action .icon { width: 17px; height: 17px; }
-.rec-action:hover:not(:disabled), .rec-action:focus-visible { background: var(--color-state-selected); color: var(--color-text-primary); }
-.rec-action[aria-pressed=true] { color: var(--color-accent-hover); }
-.rec-action[aria-pressed=true] .icon { fill: currentColor; }
-.discover-copy .rec-action[aria-pressed=true] { border-color: var(--color-accent-line); background: var(--color-accent-soft); }
-
-/* Feature: a raised card with the screenshot on top; the strongest match of a shelf. */
-.rec-feature { padding: 0 0 14px; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--color-bg-surface); box-shadow: var(--shadow-e2); overflow: hidden; }
-.rec-feature .rec-open { border-radius: 0; box-shadow: none; }
-.rec-feature .rec-open:hover:not(:disabled), .rec-feature .rec-open:focus-visible { transform: none; box-shadow: none; }
-.rec-feature .rec-open:hover .rec-art img, .rec-feature .rec-open:focus-visible .rec-art img { transform: scale(1.03); }
-.rec-feature .rec-art img { transition: transform 360ms var(--ease); }
-.rec-feature .rec-open:focus-visible { outline-offset: -3px; }
-.rec-feature .rec-body { gap: 8px; padding: 16px 18px 0; }
-.rec-feature .rec-body h3 { font: 720 clamp(19px, 1.5vw, 24px)/1.15 var(--font-display); letter-spacing: -0.015em; white-space: normal; }
-
-/* Wide: screenshot beside the copy. */
-.discover-wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
-.rec-wide { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: stretch; gap: 0; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--color-bg-surface); overflow: hidden; }
-.rec-wide .rec-open { height: 100%; border-radius: 0; box-shadow: none; }
-.rec-wide .rec-open:hover:not(:disabled), .rec-wide .rec-open:focus-visible { transform: none; box-shadow: none; }
-.rec-wide .rec-open:focus-visible { outline-offset: -3px; }
-.rec-wide .rec-art { height: 100%; min-height: 200px; aspect-ratio: auto; }
-.rec-wide .rec-body { align-content: center; gap: 8px; padding: 18px 20px; }
-.rec-wide .rec-body h3 { font: 700 20px/1.2 var(--font-display); white-space: normal; }
-
-/* Mosaic from the user's genres: the first two cards span two columns. */
-.discover-mosaic { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 18px; margin: 0; padding: 0; list-style: none; }
-.discover-mosaic > li[data-size=large] { grid-column: span 2; }
-
-/* "Weil du … spielst": the library game on the left (ICHI's own, from its artwork), then the matches. */
-.anchor-row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr) minmax(0, 1fr); align-items: stretch; gap: 18px; }
-.anchor-game { position: relative; display: block; min-height: 300px; padding: 0; overflow: hidden; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--color-bg-raised); color: var(--color-text-primary); font-weight: 400; text-align: start; box-shadow: var(--shadow-cover); }
-.anchor-game:hover:not(:disabled), .anchor-game:focus-visible { background: var(--color-bg-raised); box-shadow: var(--lift-shadow); }
-.anchor-game:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.anchor-game > .hero-art { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
-.anchor-game > .hero-from-cover img { filter: blur(18px) saturate(1.2); transform: scale(1.2); opacity: 0.8; }
-.anchor-game::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, var(--color-stage-shadow) 8%, transparent 72%); }
-.anchor-copy { position: absolute; z-index: 1; inset: auto 0 0; display: grid; gap: 6px; padding: 20px; }
-.anchor-copy strong { font: 740 clamp(22px, 2vw, 32px)/1.05 var(--font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.anchor-copy .pick-label { color: var(--color-stage-text); }
-.anchor-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-stage-text); font-size: 12.5px; }
-.anchor-more { display: grid; align-content: start; gap: 18px; }
-
-/* Taste: a glass panel with ICHI's signet, genres as bars, the games it comes from as small covers. */
-.taste-panel {
-  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px clamp(28px, 3vw, 56px);
-  margin: 0 0 56px; padding: clamp(22px, 2.4vw, 34px); scroll-margin-top: calc(var(--nav-height) + 16px);
-  border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); box-shadow: inset 0 1px 0 var(--glass-rim);
-}
-.taste-head { grid-column: 1 / -1; display: grid; gap: 6px; }
-.taste-head h2 { margin: 0; font: 740 clamp(26px, 2.4vw, 38px)/1.05 var(--font-display); letter-spacing: -0.025em; }
-.taste-head .section-note { max-width: 80ch; }
-.taste-genres { display: grid; align-content: start; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.taste-genres li { display: grid; grid-template-columns: minmax(96px, 0.9fr) minmax(80px, 1.4fr) 46px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 44px; border-bottom: 1px solid var(--color-line-subtle); }
-.taste-genre-name { overflow: hidden; font: 650 14.5px/1.2 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.taste-bar { display: block; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-line-subtle); }
-.taste-bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-accent), var(--color-accent-hover)); }
-.taste-share { color: var(--color-text-secondary); font: 650 13px/1 var(--font); font-variant-numeric: tabular-nums; text-align: end; }
-.taste-genre-games { overflow: hidden; color: var(--color-text-tertiary); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.taste-genres li[data-adjusted=less] .taste-genre-name { color: var(--color-text-tertiary); text-decoration: line-through; }
-.taste-adjust { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--glass-line); border-radius: var(--radius-pill); }
-.taste-adjust button { min-height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-text-tertiary); font: 600 12px/1 var(--font); }
-.taste-adjust button:hover:not(:disabled), .taste-adjust button:focus-visible { background: var(--color-state-selected); color: var(--color-text-primary); }
-.taste-adjust button[aria-pressed=true] { background: var(--color-accent-soft); color: var(--color-text-primary); }
-.taste-empty { margin: 0; color: var(--color-text-secondary); }
-.taste-side { display: grid; align-content: start; gap: 22px; }
-.taste-seeds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; padding: 0; list-style: none; }
-.taste-seed { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 4px; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
-.taste-seed:hover:not(:disabled), .taste-seed:focus-visible { background: var(--color-state-hover); }
-.taste-cover { display: block; overflow: hidden; border-radius: var(--radius-sm); box-shadow: var(--shadow-e1); }
-.taste-seed-copy { display: grid; gap: 2px; min-width: 0; }
-.taste-seed-copy strong { overflow: hidden; font: 650 13.5px/1.25 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.taste-seed-copy span { overflow: hidden; color: var(--color-text-tertiary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.taste-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding-top: 16px; border-top: 1px solid var(--color-line-subtle); }
-.taste-facts div { display: grid; gap: 4px; min-width: 0; }
-.taste-facts dt { color: var(--color-text-tertiary); font-size: 12px; }
-.taste-facts dd { margin: 0; overflow: hidden; font: 700 17px/1.2 var(--font-display); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.taste-note { grid-column: 1 / -1; margin: 0; color: var(--color-text-tertiary); font-size: 12.5px; }
-.taste-note .shelf-link { min-height: 0; padding: 0; font-size: 12.5px; }
-
-/* New and upcoming: two lanes under one heading. */
-.discover-lanes { display: grid; gap: 22px; }
-.lane-title { margin: 0 0 6px; color: var(--color-text-secondary); font: 650 14px/1.3 var(--font); }
-
-.discover-deals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 28px 16px; margin: 0; padding: 0; list-style: none; }
-.rec-deal .deal-flag { font-size: 15px; padding: 4px 11px; }
-.capsule-name { display: flex; align-items: flex-end; height: 100%; padding: 14px 16px; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); color: var(--color-fallback-text); font: 700 18px/1.1 var(--font-heading); text-wrap: balance; }
+.rec-copy { display: grid; gap: 3px; min-width: 0; padding: 9px 2px 0; }
+.rec-name, .rec-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-name { font: 650 14px/1.3 var(--font); }
+.rec-card[data-size=large] .rec-name { font-size: 15px; }
+.rec-why { display: flex; align-items: center; gap: 5px; min-height: 17px; color: var(--color-text-secondary); font-size: 12.5px; line-height: 17px; }
+.rec-why .icon { flex: none; width: 13px; height: 13px; color: var(--color-accent-hover); }
+.rec-why[data-fresh] { color: var(--color-status-warning); }
+.rec-price { display: flex; align-items: center; min-height: 20px; font-size: 13px; }
+.rec-price .store-price { font-size: 13px; }
+.rec-date { color: var(--color-text-secondary); font-size: 12.5px; font-weight: 600; }
+.capsule-name { display: flex; align-items: flex-end; height: 100%; padding: 12px 14px; color: var(--color-fallback-text); font: 700 16px/1.1 var(--font-heading); text-wrap: balance; }
 .store-capsule { position: relative; }
-.deal-flag { position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 12.5px/1.2 var(--font); font-variant-numeric: tabular-nums; box-shadow: var(--shadow-e1); }
+.deal-flag { position: absolute; bottom: 8px; left: 8px; padding: 3px 8px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 12px/1.2 var(--font); font-variant-numeric: tabular-nums; box-shadow: var(--shadow-e1); }
+
+/* The answers: four icons on the artwork's top right, shown on hover and focus, lit while pressed. */
+.card-actions { position: absolute; z-index: 2; top: 6px; right: 6px; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--glass-bar); backdrop-filter: var(--glass-filter); opacity: 0; transition: opacity 140ms var(--ease); }
+.rec-card:hover .card-actions, .rec-card:focus-within .card-actions, .card-actions:has([aria-pressed=true]) { opacity: 1; }
+.card-action { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--color-text-secondary); }
+.card-action .icon { width: 15px; height: 15px; }
+.card-action:hover:not(:disabled), .card-action:focus-visible { background: var(--color-state-selected); color: var(--color-text-primary); }
+.card-action[aria-pressed=true] { color: var(--color-accent-hover); }
+.card-action[aria-pressed=true] .icon { fill: currentColor; }
+.card-action:disabled { opacity: 1; cursor: default; }
+@media (hover: none) { .card-actions { opacity: 1; } }
+
+.rec-skeleton .rec-art { box-shadow: none; animation: rec-pulse 1.4s var(--ease) infinite alternate; }
+.rec-line { display: block; height: 10px; margin: 10px 2px 0; border-radius: var(--radius-pill); background: var(--color-line-subtle); }
+.rec-line.short { width: 55%; margin-top: 7px; }
+@keyframes rec-pulse { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* Wishlist: where each entry is kept. */
+.wish-source { gap: 6px; }
+.wish-badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--color-line-subtle); border-radius: var(--radius-pill); color: var(--color-text-secondary); font-size: 11px; font-weight: 600; }
+
 /* "In deiner Bibliothek": ICHI's signet, never a store badge. */
-.owned-mark { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 12.5px; font-weight: 600; }
-.owned-mark .signet { width: 14px; height: 4px; }
+.owned-mark, .foryou-mark { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+.foryou-mark { color: var(--color-accent-hover); }
+.foryou-mark .icon { width: 13px; height: 13px; }
+.owned-mark .signet { width: 12px; height: 4px; }
 
-/* Steam charts: general, so smaller and quieter; ranks run down the first column, then the second. */
-.discover-charts .section-head h2 { color: var(--color-text-secondary); }
-.discover-chart { columns: 2 340px; column-gap: 32px; margin: 0; padding: 0; list-style: none; }
-.discover-chart li { break-inside: avoid; border-bottom: 1px solid var(--color-line-subtle); }
-.chart-row { display: grid; grid-template-columns: 34px clamp(84px, 7vw, 108px) minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; min-height: 0; padding: 8px; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
+/* Steam charts: general, so small and quiet, in columns. */
+.discover-chart { columns: 3 280px; column-gap: 24px; margin: 0; padding: 0; list-style: none; }
+.discover-chart li { break-inside: avoid; }
+.chart-row { display: grid; grid-template-columns: 22px 72px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; min-height: 0; padding: 5px 6px; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
 .chart-row:hover:not(:disabled), .chart-row:focus-visible { background: var(--color-state-hover); }
-.chart-rank { color: var(--color-text-tertiary); font: 700 22px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
-.chart-row .store-capsule { border-radius: var(--radius-sm); box-shadow: var(--shadow-e1); }
-.chart-copy { display: grid; justify-items: start; gap: 4px; min-width: 0; }
-.chart-copy strong { max-width: 100%; overflow: hidden; font: 600 14px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.chart-rank { color: var(--color-text-tertiary); font: 700 14px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+.chart-row .store-capsule { display: block; aspect-ratio: 460 / 215; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-bg-raised); }
+.chart-row .store-capsule img { width: 100%; height: 100%; object-fit: cover; }
+.chart-copy { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.chart-copy strong { max-width: 100%; overflow: hidden; font: 600 13px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.chart-copy .store-price { font-size: 12px; }
 
-/* "Überrasch mich": the user's own library, a glass band with ICHI's signet. */
-.discover-pick {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 3vw, 48px);
-  margin: 0 0 56px; padding: clamp(18px, 2.2vw, 30px);
-  border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); box-shadow: inset 0 1px 0 var(--glass-rim);
-}
-.pick-art { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 0; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); box-shadow: var(--shadow-cover); transition: transform 220ms var(--ease), box-shadow 220ms var(--ease); }
-.pick-art:hover:not(:disabled), .pick-art:focus-visible { background: var(--color-bg-raised); transform: scale(1.015); box-shadow: var(--lift-shadow); }
+/* "Überrasch mich": one row from the user's own library. */
+.discover-pick { display: grid; grid-template-columns: clamp(140px, 12vw, 190px) minmax(0, 1fr) auto; align-items: center; gap: 18px; margin: 0 0 28px; padding: 12px; border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg); }
+.pick-art { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 0; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-md); background: var(--color-bg-raised); box-shadow: var(--shadow-e1); }
+.pick-art:hover:not(:disabled), .pick-art:focus-visible { background: var(--color-bg-raised); box-shadow: var(--lift-shadow); }
 .pick-art > .hero-art { height: 100%; aspect-ratio: auto; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
 .pick-art > .hero-art img { object-position: center 30%; }
 .pick-art > .hero-from-cover img { filter: blur(18px) saturate(1.2); transform: scale(1.2); opacity: 0.8; }
-.pick-copy { display: grid; justify-items: start; gap: 10px; min-width: 0; }
-.pick-label { display: inline-flex; align-items: center; gap: 10px; margin: 0; color: var(--color-text-secondary); font: 650 13px/1.3 var(--font); }
-.pick-label .signet { width: 18px; }
-.pick-copy h2 { margin: 0; font: 720 clamp(26px, 2.6vw, 40px)/1.05 var(--font-display); letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
-.pick-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 14px; }
-.pick-why { margin: 0; color: var(--color-text-tertiary); font-size: 13.5px; }
-.pick-copy .stage-actions { margin-top: 6px; gap: 10px; }
+.pick-copy { display: grid; gap: 4px; min-width: 0; }
+.pick-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-tertiary); font: 600 12px/1.3 var(--font); }
+.pick-label .signet { width: 14px; }
+.pick-copy h2 { margin: 0; overflow: hidden; font: 700 18px/1.25 var(--font-display); text-overflow: ellipsis; white-space: nowrap; }
+.pick-meta { display: flex; align-items: center; gap: 6px; margin: 0; overflow: hidden; color: var(--color-text-secondary); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.pick-meta .platform-logo { flex: none; }
+.pick-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pick-actions button { min-height: 36px; padding: 0 16px; font-size: 13.5px; }
+.pick-actions .icon { width: 16px; height: 16px; }
 
-.discover-free { margin: 0 0 28px; }
-.discover-credit { margin: 0; color: var(--color-text-tertiary); font-size: 12px; }
+.discover-credit { max-width: 110ch; margin: 8px 0 0; color: var(--color-text-tertiary); font-size: 12px; }
 
-@media (max-width: 1280px) {
-  .discover-mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .anchor-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
-  .anchor-more { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .taste-panel { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 1100px) {
-  .discover-feature { grid-template-columns: minmax(0, 1fr); }
-  .discover-copy { max-width: 100%; }
-  .discover-pick { grid-template-columns: minmax(0, 1fr); }
-  .taste-genres li { grid-template-columns: minmax(96px, 1fr) minmax(80px, 1.4fr) 46px auto; }
-  .taste-genre-games { display: none; }
-  .rec-wide { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .discover-pick { grid-template-columns: 120px minmax(0, 1fr); }
+  .pick-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .discover-status { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .discover-shot, .rec-open, .rec-feature .rec-art img, .pick-art, .discover-progress > span { transition: none; }
-  .rec-open:hover:not(:disabled), .rec-open:focus-visible, .pick-art:hover:not(:disabled), .pick-art:focus-visible { transform: none; }
+  .rec-art, .card-actions, .discover-progress > span, .rail-arrow, .free-game { transition: none; }
+  .rec-open:hover .rec-art, .rec-open:focus-visible .rec-art, .free-game:hover:not(:disabled), .free-game:focus-visible { transform: none; }
+  .rec-skeleton .rec-art { animation: none; }
 }
+
+/* ---------- Discover: weight and air (Joe, 2026-12-16: "viel Weißraum", "nicht alles hat den gleichen visuellen Wert") ----------
+   One lead row ("Für dich") at full size, the rest smaller and further apart; the long tail waits behind "Mehr entdecken". */
+.discover-page > .discover-header { display: flex; align-items: baseline; gap: 12px 28px; margin: 8px 0 clamp(28px, 4dvh, 44px); }
+.discover-page > .discover-header h1 { margin: 0; font: 740 clamp(30px, 2.6vw, 42px)/1.1 var(--font-display); letter-spacing: -0.025em; }
+.discover-page .discover-section { margin-bottom: clamp(44px, 6dvh, 72px); }
+.discover-page .discover-lead { margin-bottom: clamp(56px, 8dvh, 96px); }
+.discover-page .discover-lead > .section-head { margin-bottom: 10px; }
+.discover-page .discover-lead > .section-head h2 { font: 720 clamp(22px, 1.7vw, 28px)/1.2 var(--font-display); letter-spacing: -0.015em; }
+.discover-page .section-head .taste-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--color-text-secondary); font-size: 13px; }
+.discover-page .section-head .taste-toggle .icon { width: 16px; height: 16px; }
+.discover-page .section-head .taste-toggle[aria-expanded=true] { color: var(--color-text-primary); }
+.discover-page .discover-lead .taste-strip { margin: 4px 0 16px; }
+.discover-page .discover-lead .taste-restore { margin-top: 4px; color: var(--color-text-tertiary); font-size: 12.5px; }
+/* The wishlist is a reminder, not a stage: small cards, no reason line. */
+#discover-wishlist .rec-rail > li { width: clamp(168px, 11.5vw, 206px); }
+#discover-wishlist .rec-name { font-size: 13px; }
+#discover-wishlist .wish-badge { font-size: 10.5px; }
+/* "Mehr entdecken": one quiet pill in the middle of the page. */
+.discover-more { display: flex; justify-content: center; margin: clamp(8px, 2dvh, 24px) 0 clamp(48px, 7dvh, 80px); }
+.discover-more-toggle {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 22px; border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill); background: var(--color-state-hover); color: var(--color-text-primary); font: 650 14px/1 var(--font);
+}
+.discover-more-toggle:hover:not(:disabled) { background: var(--color-state-selected); border-color: var(--color-line-control); }
+.discover-more-toggle .icon { width: 16px; height: 16px; transition: transform 200ms var(--ease); }
+.discover-more-toggle[aria-expanded=true] .icon { transform: rotate(180deg); }
+.discover-more-hint { color: var(--color-text-tertiary); font-weight: 500; font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .discover-more-toggle .icon { transition: none; } }
+
+/* ---------- Air and weight on every page (Joe, 2026-12-16: "für jede Seite und jede Sektion") ----------
+   One element leads per page; sections below it get room instead of borders, and secondary sections are smaller. */
+.start .game-shelf, .home .game-shelf { margin-bottom: clamp(52px, 7dvh, 84px); }
+.start .home-recent .game-shelf .shelf-head h2 { font-size: clamp(20px, 1.5vw, 24px); }
+.discover { margin-top: clamp(24px, 4dvh, 48px); padding-top: 0; border-top: 0; }
+.discover-head { margin-bottom: 18px; }
+.discover-head h2 { font-size: clamp(20px, 1.6vw, 24px); }
+.discover-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.discover-links .shelf-link { color: var(--color-text-tertiary); font-size: 13px; }
+.discover-links .shelf-link:hover, .discover-links .shelf-link:focus-visible { color: var(--color-text-primary); }
+.discover .store-shelf, .discover .free-games { margin-bottom: clamp(40px, 6dvh, 64px); }
+.game-page > section, .game-page > details, .game-page > .game-tools { margin-bottom: clamp(52px, 7dvh, 80px); }
+.stats-page .stats-section { margin-bottom: clamp(52px, 7dvh, 80px); }
+.friend-group { margin-bottom: clamp(40px, 6dvh, 64px); }
+.settings-content > fieldset.settings-groups, .settings-groups { row-gap: clamp(32px, 5dvh, 48px); }
+
+/* "Mehr zum Spiel": Steam facts, prices and artwork tools wait behind one quiet row. */
+.game-more { grid-column: 1; min-width: 0; }
+.game-more > summary {
+  display: flex; align-items: center; gap: 12px; width: fit-content; min-height: 44px; padding: 0 20px; border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill); background: var(--color-state-hover); color: var(--color-text-primary); font: 650 14px/1 var(--font); cursor: pointer; list-style: none;
+}
+.game-more > summary::-webkit-details-marker { display: none; }
+.game-more > summary:hover { background: var(--color-state-selected); }
+.game-more > summary:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.game-more > summary .icon { width: 16px; height: 16px; transition: transform 200ms var(--ease); }
+.game-more[open] > summary { margin-bottom: clamp(28px, 4dvh, 44px); }
+.game-more[open] > summary .icon { transform: rotate(180deg); }
+.game-more-hint { color: var(--color-text-tertiary); font-weight: 500; font-size: 12.5px; }
+.game-more > section, .game-more > .game-tools { margin-bottom: clamp(44px, 6dvh, 64px); }
+@media (prefers-reduced-motion: reduce) { .game-more > summary .icon { transition: none; } }

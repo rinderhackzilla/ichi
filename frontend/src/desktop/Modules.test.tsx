@@ -4,6 +4,7 @@ import { createMockApi, mockGame } from '../shared/ipc/mock';
 import { defaultPreferences } from '../shared/settings';
 import { playWith, setAudioContextForTests, soundForKey } from '../shared/sounds';
 import { App } from './App';
+import { giveawayTitle, groupGiveaways } from './Modules';
 import { renderLibrary } from './testUtils';
 
 afterEach(() => {
@@ -19,7 +20,9 @@ it('lists free games on Start with the GamerPower credit and opens an offer', as
     settings: { preferences: { ...defaultPreferences, freeGames: true }, version: '0.1.0', fullscreen: false } });
   render(<App api={api} />);
   const section = within(await screen.findByRole('region', { name: 'Gerade gratis' }));
-  expect(section.getByText('Epic Games Store')).toBeTruthy();
+  // Grouped by store: the Epic group carries its name and how many offers it has.
+  const epic = section.getByRole('heading', { name: /Epic/ });
+  expect(epic.closest('[data-platform]')?.getAttribute('data-platform')).toBe('epic');
   expect(section.getByText('$19.99').tagName).toBe('S');
   expect(section.getByText(/GamerPower\.com/)).toBeTruthy();
   fireEvent.click(section.getByRole('button', { name: /Gratis Abenteuer/ }));
@@ -122,4 +125,19 @@ it('synthesises short interface sounds and stays silent without audio', () => {
   expect(oscillator.frequency.linearRampToValueAtTime).toHaveBeenCalledWith(990, expect.closeTo(1.09, 5));
   expect(gain.connect).toHaveBeenCalledWith(audio.destination);
   expect(oscillator.stop).toHaveBeenCalled();
+});
+
+it('groups giveaways by their first known store, once each, and cleans the titles', () => {
+  const offer = (id: number, title: string, stores: string[]) => ({ id, title, worth: null, stores, endsAt: null });
+  const groups = groupGiveaways([
+    offer(1, 'Alpha (Epic Games) Giveaway', ['Epic Games Store']),
+    offer(2, 'Beta (Steam)', ['Steam', 'Epic Games Store']),
+    offer(3, 'Gamma', ['itch.io']),
+    offer(4, 'Delta', ['GOG']),
+  ]);
+  expect(groups.map(group => [group.platform, group.items.map(item => item.id)])).toEqual([
+    ['steam', [2]], ['epic', [1]], ['gog', [4]], [null, [3]],
+  ]);
+  expect(giveawayTitle('Alpha (Epic Games) Giveaway')).toBe('Alpha');
+  expect(giveawayTitle('Beta (Steam)')).toBe('Beta');
 });

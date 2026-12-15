@@ -1,5 +1,5 @@
 import { commands, events } from './generated/bindings';
-import type { AchievementDto_Serialize, AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, PageLayouts_Serialize, SoundPacksDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AchievementDto_Serialize, AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, PageLayouts_Serialize, WishlistEntryDto_Serialize, SoundPacksDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
@@ -10,6 +10,7 @@ export type StoreFeatured = StoreFeaturedDto_Serialize;
 export type StoreDetails = StoreDetailsDto_Serialize;
 export type MarketInfo = MarketInfoDto_Serialize;
 export type Friends = FriendsDto_Serialize;
+export type SteamWishEntry = WishlistEntryDto_Serialize;
 export type FreeGames = FreeGamesDto_Serialize;
 export type Giveaway = FreeGames['items'][number];
 export type Collection = CollectionDto;
@@ -119,6 +120,8 @@ export const storeApi = {
   details: (target: StoreTarget, language: Language): Promise<StoreDetails | null> =>
     unwrap(commands.steamStoreDetails('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null, language)),
   open: (appId: number) => complete(commands.steamStoreOpen(appId)),
+  /** The connected Steam account's wishlist in the user's order; `null` without a Steam account. */
+  wishlist: (): Promise<SteamWishEntry[] | null> => unwrap(commands.steamWishlist()),
   /** ADR-0019: current Steam players and best prices (CheapShark); empty when switched off. */
   market: (target: StoreTarget): Promise<MarketInfo> =>
     unwrap(commands.marketInfo('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null)),

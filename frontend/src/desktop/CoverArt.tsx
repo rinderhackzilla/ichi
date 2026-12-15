@@ -1,6 +1,25 @@
 import { useState, type CSSProperties } from 'react';
 import { artworkUrl } from '../shared/ipc/artwork';
 
+/**
+ * The colour wash behind a detail page (Joe, 2026-12-16: "an den Farben des Headers/Covers orientieren, mit Verläufen
+ * und Unschärfen"): the game's own artwork, small, heavily blurred and faded into the page, so every page takes the
+ * colours of its game without reading pixels. Decorative only; it appears once the image has loaded.
+ */
+export function CoverGlow({ src }: { src: string | null | undefined }) {
+  const [ready, setReady] = useState<string | null>(null);
+  if (!src) return null;
+  return (
+    <div className="cover-glow" aria-hidden="true" data-ready={ready === src || undefined}>
+      <img src={src} alt="" decoding="async" draggable={false} onLoad={() => setReady(src)} />
+    </div>
+  );
+}
+
+/** The small artwork a game's colour wash is made from: its cover first (the most colourful), else its hero. */
+export const glowSource = (game: { coverId: string | null; heroId: string | null }) =>
+  game.coverId ? artworkUrl(game.coverId, 'w300') : game.heroId ? artworkUrl(game.heroId, 'w300') : null;
+
 export function CoverArt({ coverId, title }: { coverId: string | null; title?: string }) {
   return <Artwork key={coverId} id={coverId} kind="cover" title={title} />;
 }

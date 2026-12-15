@@ -84,6 +84,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             store_commands::steam_store_featured,
             store_commands::steam_store_details,
             store_commands::steam_store_open,
+            store_commands::steam_wishlist,
             market_commands::market_info,
             market_commands::market_deal_open,
             module_commands::free_games_list,
@@ -240,14 +241,16 @@ fn main() {
             let fullscreen = preferences.starts_fullscreen(&store);
             app.manage(Mutex::new(settings::WindowBehavior::from(&preferences)));
             app.manage(AppState::new(store));
-            app.manage(ichi_core::steam_store::SteamStore::default());
-            app.manage(ichi_core::market::Market::default());
-            app.manage(ichi_core::free_games::FreeGames::default());
-            app.manage(sgdb::Sgdb::new(SecretStore::system(dir.join("secrets"))));
             let cache = app
                 .path()
                 .app_cache_dir()
                 .unwrap_or_else(|_| dir.join("cache"));
+            app.manage(ichi_core::steam_store::SteamStore::with_disk_cache(
+                cache.join("steam-store"),
+            ));
+            app.manage(ichi_core::market::Market::default());
+            app.manage(ichi_core::free_games::FreeGames::default());
+            app.manage(sgdb::Sgdb::new(SecretStore::system(dir.join("secrets"))));
             app.manage(
                 Accounts::new(SecretStore::system(dir.join("secrets")), dir.join("auth"))
                     .with_connectors(vec![

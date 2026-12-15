@@ -37,6 +37,8 @@ export interface LibraryQuery {
   collection?: string | null;
   /** Text search over the title (case, accents, ™/® and punctuation ignored); not saved either. */
   search?: string;
+  /** Only games never started (no playtime, no last session; Joe, 2026-12-16); not saved either. */
+  unplayedOnly?: boolean;
 }
 
 export const defaultLibraryQuery: LibraryQuery = { platforms: [], installedOnly: false, favoritesOnly: false, sort: 'name' };
@@ -64,6 +66,9 @@ const byLastPlayed = (language: string) => {
 export const isInstalled = (game: GameDto) =>
   game.installState === 'installed' && game.status !== 'notInstalled' && game.status !== 'missing';
 
+/** Never started: no playtime from the platform and no session in ICHI. */
+export const isUnplayed = (game: GameDto) => !game.lastPlayedAt && !(game.playtimeMinutes && game.playtimeMinutes > 0);
+
 const byPlaytime = (language: string) => {
   const compareTitle = byName(language);
   return (a: GameDto, b: GameDto) => (b.playtimeMinutes ?? -1) - (a.playtimeMinutes ?? -1) || compareTitle(a, b);
@@ -77,7 +82,7 @@ const sorters = { name: byName, lastPlayed: byLastPlayed, playtime: byPlaytime, 
 
 /** True when the query narrows the library (everything except the sort order). */
 export const isFiltered = (query: LibraryQuery) =>
-  query.platforms.length > 0 || query.installedOnly || query.favoritesOnly || !!query.collection || !!query.search?.trim();
+  query.platforms.length > 0 || query.installedOnly || query.favoritesOnly || !!query.unplayedOnly || !!query.collection || !!query.search?.trim();
 
 export function queryLibrary(games: GameDto[], query: LibraryQuery, language = 'de', collections: readonly { id: string; gameIds: readonly string[] }[] = []): GameDto[] {
   const members = query.collection ? new Set(collections.find(collection => collection.id === query.collection)?.gameIds ?? []) : null;
@@ -87,7 +92,8 @@ export function queryLibrary(games: GameDto[], query: LibraryQuery, language = '
     (!members || members.has(game.gameId)) &&
     (!query.platforms.length || query.platforms.includes(game.platform)) &&
     (!query.installedOnly || isInstalled(game)) &&
-    (!query.favoritesOnly || game.favorite),
+    (!query.favoritesOnly || game.favorite) &&
+    (!query.unplayedOnly || isUnplayed(game)),
   ).sort((sorters[query.sort] ?? byName)(language));
 }
 

@@ -5,7 +5,7 @@ pub mod openid;
 use crate::account_http::Http;
 use crate::accounts::{
     AccountConnector, AccountError, AccountInfo, AccountSnapshot, Achievement, AuthKind, Friend,
-    Metadata, Playtime, Presence, SecretHandle, SyncScope,
+    Metadata, Playtime, Presence, SecretHandle, SyncScope, WishlistEntry,
 };
 use crate::domain::{now_unix, unix_to_iso, CoreErrorCode as Code, Platform};
 use crate::secrets::{Secret, SecretKind};
@@ -203,6 +203,54 @@ impl SteamConnector {
 
 /// ADR-0020: Steam friends with the user's own Web API key. `GetFriendList` answers 401 when the friend list is
 /// private; that is reported as `ACCOUNT_PROFILE_PRIVATE`.
+/// Wishlist entries, the user's order first. Entries without an app ID are skipped; dates in the future are dropped.
+pub fn parse_wishlist(
+    status: u16,
+    body: &[u8],
+    now: i64,
+) -> Result<Vec<WishlistEntry>, AccountError> {
+    match status {
+        200 => {}
+        401 | 403 => return Err(Code::AccountProfilePrivate.into()),
+        _ => return Err(Code::AccountFormatChanged.into()),
+    }
+    let value: Value = serde_json::from_slice(body).map_err(|_| Code::AccountFormatChanged)?;
+    let Some(items) = value.pointer("/response/items") else {
+        // An empty or private wishlist answers `{"response":{}}`.
+        return Ok(Vec::new());
+    };
+    let mut entries: Vec<WishlistEntry> = items
+        .as_array()
+        .ok_or(Code::AccountFormatChanged)?
+        .iter()
+        .filter_map(|item| {
+            let app_id = item
+                .get("appid")
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|&n| n > 0)?;
+            let priority = item
+                .get("priority")
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(u32::MAX);
+            let added_at = item
+                .get("date_added")
+                .and_then(Value::as_i64)
+                .filter(|&s| s > 0 && s <= now + 86_400)
+                .map(unix_to_iso);
+            Some(WishlistEntry {
+                app_id,
+                priority,
+                added_at,
+            })
+        })
+        .collect();
+    entries.sort_by_key(|entry| entry.priority);
+    entries.dedup_by_key(|entry| entry.app_id);
+    Ok(entries)
+}
+
 pub fn parse_friend_ids(status: u16, body: &[u8]) -> Result<Vec<String>, AccountError> {
     match status {
         200 => {}
@@ -331,6 +379,18 @@ impl AccountConnector for SteamConnector {
             friends.extend(parse_summaries(&http.get(&url, Some((&header, &key)))?)?);
         }
         Ok(Some(friends))
+    }
+
+    /// IWishlistService/GetWishlist (Web API, with the user's key). A private wishlist answers like an empty one.
+    fn wishlist(&self, secrets: &SecretHandle) -> Result<Option<Vec<WishlistEntry>>, AccountError> {
+        let (key, id) = Self::credentials(secrets)?;
+        let id = id.expose_str().ok_or(Code::AuthRequired)?;
+        let (status, body) = self.api()?.get_accepting(
+            &format!("{API}/IWishlistService/GetWishlist/v1/?steamid={id}"),
+            Some((&Self::key(), &key)),
+            &[401, 403],
+        )?;
+        parse_wishlist(status, &body, now_unix()).map(Some)
     }
 
     fn verify(&self, secrets: &SecretHandle) -> Result<AccountInfo, AccountError> {
@@ -608,6 +668,22 @@ mod tests {
             "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/100/header.jpg",
             "http://cdn.cloudflare.steamstatic.com/steam/apps/10/header.jpg",
         ] { assert!(!valid_asset(url, 10)); }
+    }
+
+    #[test]
+    fn wishlist_in_the_users_order() {
+        let body = br#"{"response":{"items":[
+            {"appid":20,"priority":2,"date_added":1700000000},
+            {"appid":10,"priority":1,"date_added":1600000000},
+            {"appid":0,"priority":0},
+            {"appid":30,"priority":0,"date_added":99999999999}]}}"#;
+        let list = parse_wishlist(200, body, 1_800_000_000).unwrap();
+        assert_eq!(list.iter().map(|e| e.app_id).collect::<Vec<_>>(), [30, 10, 20]);
+        assert_eq!(list[0].added_at, None);
+        assert!(list[1].added_at.as_deref().unwrap().starts_with("2020-09-13"));
+        assert_eq!(parse_wishlist(200, br#"{"response":{}}"#, 0).unwrap(), []);
+        assert_eq!(parse_wishlist(403, b"", 0).unwrap_err().code, Code::AccountProfilePrivate);
+        assert_eq!(parse_wishlist(500, b"", 0).unwrap_err().code, Code::AccountFormatChanged);
     }
 
     #[test]

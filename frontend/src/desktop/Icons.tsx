@@ -20,6 +20,8 @@ const paths = {
   thumb: 'M7 10v10H4V10zM7 10l4-6.5a1.8 1.8 0 0 1 3.3 1.3L13.5 9H19a1.5 1.5 0 0 1 1.5 1.8l-1.6 7.6A2 2 0 0 1 17 20H7',
   close: 'M6 6l12 12M18 6 6 18',
   sparkle: 'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 16l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z',
+  sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  chevron: 'm6 9 6 6 6-6',
 } as const;
 
 export type IconName = keyof typeof paths;

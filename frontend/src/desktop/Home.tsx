@@ -26,7 +26,7 @@ export function Home({ api, games, preferences, collections = [], onSelect, onEx
   const gridProps = { onSelect, actions };
 
   useLayoutEffect(() => {
-    const target = isEmpty ? exit.current : shelves.current?.querySelector('button');
+    const target = isEmpty ? exit.current : shelves.current?.querySelector<HTMLButtonElement>('button:not(.rail-arrow)');
     // First shelf card; with no shelf (all switched off or empty) the hero's first action, so focus never gets lost.
     (target ?? document.querySelector<HTMLButtonElement>('.start-hero button'))?.focus({ preventScroll: true });
   }, [isEmpty]);

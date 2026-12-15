@@ -58,7 +58,8 @@ export function libraryStats(all: GameDto[], now = Date.now(), forgottenDays = 9
 export type SuggestMode = 'mixed' | 'backlog' | 'forgotten' | 'random';
 
 /**
- * "Überrasch mich": one installed game that is not running. `random` returns [0, 1).
+ * "Überrasch mich": one game of the whole library, installed or not (Joe, 2026-12-16), that is not running, hidden or
+ * missing its files. `random` returns [0, 1).
  * - mixed: every candidate, games not played for a while weigh more, so the pick does not keep landing on yesterday's game
  * - backlog: games never started or played for under an hour
  * - forgotten: games not played for 30 days or more
@@ -66,7 +67,7 @@ export type SuggestMode = 'mixed' | 'backlog' | 'forgotten' | 'random';
  * When a mode finds nothing it falls back to mixed, so the button never comes back empty while games exist.
  */
 export function pickRandomGame(all: GameDto[], random: () => number = Math.random, now = Date.now(), exclude?: string, mode: SuggestMode = 'mixed'): GameDto | null {
-  const candidates = real(all).filter(game => game.installState === 'installed' && game.status === 'ready' && game.gameId !== exclude);
+  const candidates = real(all).filter(game => !game.hidden && (game.status === 'ready' || game.status === 'notInstalled') && game.gameId !== exclude);
   if (candidates.length === 0) return null;
   const days = (game: GameDto) => game.lastPlayedAt ? (now - playedAt(game)) / DAY_MS : 365;
   const narrowed = mode === 'backlog' ? candidates.filter(game => !game.lastPlayedAt && (game.playtimeMinutes ?? 0) < 60)

@@ -1,10 +1,13 @@
 // Built-in modules (ADR-0021): free games, collections and their shelves.
 // Each module is switched in Settings → Module; nothing here loads third-party code.
 import { useEffect, useState, type FormEvent } from 'react';
-import type { Api, Collection, CollectionSave, GameDto, Giveaway } from '../shared/ipc/api';
+import type { Api, Collection, CollectionSave, GameDto, Giveaway, Platform } from '../shared/ipc/api';
+import { useI18n } from '../shared/i18n';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { GameShelf } from './GameGrid';
 import { Icon } from './Icons';
+import { PlatformLogo } from './PlatformLogo';
+import { Rail } from './Rail';
 import { useStoreValue } from './Store';
 import type { useGameActions } from './useGameActions';
 
@@ -49,28 +52,89 @@ export function FreeGames({ api, enabled }: { api: Api; enabled: boolean }) {
   );
 }
 
-/** The giveaway cards of "Gerade gratis" (Start and Discover share them). */
+/** Store groups for "Gerade gratis", in this order; anything else (itch.io, DRM-free, …) goes under "Weitere". */
+const FREE_STORES: { platform: Platform; names: string[] }[] = [
+  { platform: 'steam', names: ['steam'] },
+  { platform: 'epic', names: ['epic games store', 'epic games', 'epic'] },
+  { platform: 'gog', names: ['gog', 'gog.com'] },
+  { platform: 'ubisoft', names: ['ubisoft', 'ubisoft connect', 'uplay'] },
+  { platform: 'ea', names: ['ea app', 'ea', 'origin'] },
+  { platform: 'battlenet', names: ['battle.net', 'battlenet'] },
+];
+
+export interface FreeGroup { platform: Platform | null; items: Giveaway[] }
+
+/** Groups giveaways by store (Joe, 2026-12-16: "nach Plattform gestaffelt"). Each one counts once, under its first known store. */
+export function groupGiveaways(items: Giveaway[]): FreeGroup[] {
+  const groups = new Map<Platform | null, Giveaway[]>();
+  for (const item of items) {
+    const names = item.stores.map(store => store.trim().toLowerCase());
+    const platform = FREE_STORES.find(store => names.some(name => store.names.includes(name)))?.platform ?? null;
+    groups.set(platform, [...(groups.get(platform) ?? []), item]);
+  }
+  return [...FREE_STORES.map(store => store.platform), null]
+    .filter(platform => groups.has(platform))
+    .map(platform => ({ platform, items: groups.get(platform)! }));
+}
+
+/** GamerPower titles often carry "(Steam) Giveaway"; the group heading already says that. */
+export function giveawayTitle(title: string): string {
+  return title.replace(/\s*\((?:steam|epic games|epic|gog|ubisoft|ea|battle\.net|itch\.io|drm-free)\)\s*/i, ' ').replace(/\s+giveaway$/i, '').trim() || title;
+}
+
+/** The giveaway cards of "Gerade gratis" (Start and Discover share them), one scrolling row per store. */
 export function FreeGameList({ items, onOpen }: { items: Giveaway[]; onOpen: (id: number) => void }) {
   const t = useTranslation();
   const language = useLanguage();
+  const { sourceName } = useI18n();
   const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
   return (
-    <ul>
-      {items.map(item => (
-        <li key={item.id}>
-          <button type="button" className="free-game" onClick={() => onOpen(item.id)}>
-            <strong>{item.title}</strong>
-            <span className="free-game-meta">
-              {item.stores.length > 0 && <span>{item.stores.join(', ')}</span>}
-              {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
-              <span className="free-game-price">{t('Gratis', 'Free')}</span>
-            </span>
-            <span className="free-game-end">{item.endsAt ? t(`bis ${date.format(new Date(item.endsAt))}`, `until ${date.format(new Date(item.endsAt))}`) : t('ohne Enddatum', 'no end date')}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div className="free-groups">
+      {groupGiveaways(items).map(group => {
+        const name = group.platform ? sourceName[group.platform] : t('Weitere Stores', 'Other stores');
+        return (
+          <section key={group.platform ?? 'other'} className="free-group" data-platform={group.platform ?? 'other'} aria-label={name}>
+            <h4 className="free-group-head">
+              {group.platform && <PlatformLogo platform={group.platform} size={18} />}
+              <span>{name}</span>
+              <span className="free-group-count">{group.items.length}</span>
+            </h4>
+            <Rail className="free-list" label={t(`Gratis bei ${name}`, `Free on ${name}`)}>
+              {group.items.map(item => {
+                const left = item.endsAt ? daysLeft(item.endsAt) : null;
+                return (
+                  <li key={item.id}>
+                    <button type="button" className="free-game" data-platform={group.platform ?? 'other'} onClick={() => onOpen(item.id)}>
+                      <strong>{giveawayTitle(item.title)}</strong>
+                      <span className="free-game-meta">
+                        <span className="free-game-price">{t('Gratis', 'Free')}</span>
+                        {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
+                      </span>
+                      <span className="free-game-end" data-soon={left !== null && left <= 2 || undefined}>
+                        {item.endsAt
+                          ? left !== null && left <= 2
+                            ? t(left <= 0 ? 'endet heute' : left === 1 ? 'endet morgen' : 'noch 2 Tage', left <= 0 ? 'ends today' : left === 1 ? 'ends tomorrow' : '2 days left')
+                            : t(`bis ${date.format(new Date(item.endsAt))}`, `until ${date.format(new Date(item.endsAt))}`)
+                          : t('ohne Enddatum', 'no end date')}
+                      </span>
+                      {group.platform === null && item.stores.length > 0 && <span className="free-game-store">{item.stores.join(', ')}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </Rail>
+          </section>
+        );
+      })}
+    </div>
   );
+}
+
+/** Whole calendar days until `iso`, from today. */
+function daysLeft(iso: string, now = new Date()): number {
+  const end = new Date(iso);
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(end) - day(now)) / 86_400_000);
 }
 
 /** One shelf per collection that holds visible games (inspired by TabMaster and Deck-Shelves; ideas only). */

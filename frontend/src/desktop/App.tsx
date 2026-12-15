@@ -56,7 +56,9 @@ interface Crumb extends Place {
 }
 const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const TRAIL_LIMIT = 50;
-const RAIL = '.game-rail, .discover-rail';
+/** Game page sections that wait behind "Mehr zum Spiel" (Joe, 2026-12-16: only what really matters stays open). */
+const GAME_FOLD = new Set<SectionId<'game'>>(['storeInfo', 'market', 'tools']);
+const RAIL = '.rail-track, .game-rail, .discover-rail';
 const holders = (root: Element, attr: 'gameId' | 'appId', id: string) =>
   Array.from(root.querySelectorAll<HTMLElement>(attr === 'gameId' ? '[data-game-id]' : '[data-app-id]')).filter(element => element.dataset[attr] === id && !element.closest('[hidden]'));
 const focusableIn = (element: HTMLElement) =>
@@ -364,7 +366,14 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           actions.toast(t('Die Sichtbarkeit konnte nicht gespeichert werden.', 'The visibility could not be saved.'));
         }
       } : undefined} otherVersions={data ? otherVersions(game, data.games) : []} onOpenVersion={openGame} />
-      {gameSections.map(id => <Fragment key={id}>{renderSection(game, id)}</Fragment>)}
+      {gameSections.filter(id => !GAME_FOLD.has(id)).map(id => <Fragment key={id}>{renderSection(game, id)}</Fragment>)}
+      {gameSections.some(id => GAME_FOLD.has(id)) && !game.isTechnical && (
+        <details className="game-more">
+          <summary><span>{t('Mehr zum Spiel', 'More about the game')}</span><span className="game-more-hint">{t('Steam-Infos, Preise, Artwork', 'Steam info, prices, artwork')}</span><Icon name="chevron" /></summary>
+          {gameSections.filter(id => GAME_FOLD.has(id)).map(id => <Fragment key={id}>{renderSection(game, id)}</Fragment>)}
+        </details>
+      )}
+      {game.isTechnical && gameSections.includes('tools') && renderSection(game, 'tools')}
     </div>
   );
   const changeMode = async (target: boolean) => {
@@ -392,7 +401,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const surprise = () => {
     const game = data ? pickRandomGame(data.games, Math.random, Date.now(), detailId, preferences.suggestMode) : null;
     if (game) openGame(game.gameId);
-    else actions.toast(t('Kein installiertes Spiel zum Auslosen.', 'No installed game to pick from.'));
+    else actions.toast(t('Kein Spiel zum Auslosen.', 'No game to pick from.'));
   };
   // Store apps already in the library, by title (Discover and the store app page share the rule).
   const storeOwned = useMemo(() => ownedByTitle(data ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language) : []), [data, preferences, fullscreen, language]);

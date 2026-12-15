@@ -232,6 +232,21 @@ pub trait AccountConnector: Send + Sync {
     fn friends(&self, _secrets: &SecretHandle) -> Result<Option<Vec<Friend>>, AccountError> {
         Ok(None)
     }
+    /// The account's wishlist, read live. `Ok(None)`: the platform has no permitted wishlist endpoint.
+    fn wishlist(&self, _secrets: &SecretHandle) -> Result<Option<Vec<WishlistEntry>>, AccountError> {
+        Ok(None)
+    }
+}
+
+/// One game on a platform wishlist (2026-12-16, Discover). Names and prices come from the store, not from here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WishlistEntry {
+    /// The platform's game ID (Steam: app ID).
+    pub app_id: u32,
+    /// The user's own order on the platform; 0 is the top.
+    pub priority: u32,
+    /// ISO-8601 UTC.
+    pub added_at: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -709,6 +724,15 @@ impl Accounts {
     pub fn read_friends(&self, platform: Platform) -> Result<Option<Vec<Friend>>, AccountError> {
         let connector = self.connector(platform).ok_or(Code::AdapterUnavailable)?;
         connector.friends(&self.handle(platform, None))
+    }
+
+    /// Reads one platform's wishlist live. `Ok(None)`: the connector has no permitted wishlist endpoint.
+    pub fn read_wishlist(
+        &self,
+        platform: Platform,
+    ) -> Result<Option<Vec<WishlistEntry>>, AccountError> {
+        let connector = self.connector(platform).ok_or(Code::AdapterUnavailable)?;
+        connector.wishlist(&self.handle(platform, None))
     }
 
     pub fn achievements(&self, store: &Store, game_id: &str) -> Result<Vec<Achievement>, Code> {

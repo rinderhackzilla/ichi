@@ -38,6 +38,7 @@ commands.allow = [
     "steam_store_featured",
     "steam_store_details",
     "steam_store_open",
+    "steam_wishlist",
     "market_info",
     "market_deal_open",
     "free_games_list",

@@ -46,7 +46,9 @@ it('shares artwork, launch and persistent favorite actions between the library a
   renderLibrary(<App api={api} />);
   fireEvent.click(await screen.findByRole('button', { name: /Eigenes Spiel/ }));
   const detail = within(screen.getByRole('region', { name: 'Eigenes Spiel' }));
-  const images = screen.getByRole('region', { name: 'Eigenes Spiel' }).querySelectorAll('img');
+  const images = screen.getByRole('region', { name: 'Eigenes Spiel' }).querySelectorAll('img:not(.cover-glow img)');
+  // The page's colour wash is made from the small cover.
+  expect(document.querySelector('.cover-glow img')?.getAttribute('src')).toBe('http://ichi-img.localhost/cover-local/w300');
   expect(Array.from(images, img => img.getAttribute('src'))).toEqual([
     'http://ichi-img.localhost/hero-local/original', 'http://ichi-img.localhost/cover-local/w300',
   ]);

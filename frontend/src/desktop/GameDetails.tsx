@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatDuration, useI18n } from '../shared/i18n';
 import type { GameDto } from '../shared/ipc/api';
 import { useLanguage, useTranslation } from '../shared/locale';
-import { CoverArt, GameTitle, HeroArt } from './CoverArt';
+import { CoverArt, CoverGlow, GameTitle, glowSource, HeroArt } from './CoverArt';
 import { Icon } from './Icons';
 import { canOpenInstallPage, launcherOf, type useGameActions } from './useGameActions';
 import { PlatformLogo } from './PlatformLogo';
@@ -124,6 +124,7 @@ export function GameDetails({ game, actions, onBack, onFavorite, onHidden, other
 
   return (
     <section className="details" data-game-id={game.gameId} aria-label={game.displayTitle}>
+      <CoverGlow src={glowSource(game)} />
       <div className="game-stage detail-stage">
         <HeroArt heroId={game.heroId} coverId={game.coverId} />
         {onBack && (

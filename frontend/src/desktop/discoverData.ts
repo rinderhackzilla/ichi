@@ -57,8 +57,8 @@ export interface DetailRequest { key: string; target: StoreTarget }
 
 /** Store details per request key and language, for the whole session; the backend caches them too (6 h). */
 const detailCache = new Map<string, StoreDetails | null>();
-/** Requests at once; the backend spaces Steam calls anyway (300 ms). */
-const PARALLEL = 2;
+/** Requests at once; the backend spaces Steam calls anyway (300 ms) and answers known pages from its disk cache. */
+const PARALLEL = 4;
 
 /**
  * Store details of many apps and library games. `get` is `undefined` while a request is open, `null` when Steam has no

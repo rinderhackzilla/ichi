@@ -82,6 +82,11 @@ export const commands = {
 	/**  Opens the app's page in the Steam client (`steam://store/<appid>`, ADR-0011 scheme list). */
 	steamStoreOpen: (appId: number, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("steam_store_open", { appId }, options)),
 	/**
+	 *  The wishlist of the connected Steam account (Web API, with the user's key; 2026-12-16). `None`: no Steam
+	 *  account is connected (or the library is read-only). A private wishlist reads as empty; Steam does not tell them apart.
+	 */
+	steamWishlist: (options?: InvokeOptions) => typedError<WishlistEntryDto_Serialize[] | null, IpcError_Serialize>(__TAURI_INVOKE("steam_wishlist", undefined, options)),
+	/**
 	 *  Market data of a library game (its Steam listing, otherwise an exact Steam title match for the player count)
 	 *  or of a Steam store app.
 	 */
@@ -1107,6 +1112,24 @@ export type UserPreferences_Serialize = {
 
 export type WindowModeChanged = {
 	fullscreen: boolean,
+};
+
+export type WishlistEntryDto = WishlistEntryDto_Serialize | WishlistEntryDto_Deserialize;
+
+export type WishlistEntryDto_Deserialize = {
+	appId: number,
+	/**  The user's own order on Steam; 0 is the top. */
+	priority: number,
+	/**  ISO-8601 UTC. */
+	addedAt?: string | null,
+};
+
+export type WishlistEntryDto_Serialize = {
+	appId: number,
+	/**  The user's own order on Steam; 0 is the top. */
+	priority: number,
+	/**  ISO-8601 UTC. */
+	addedAt: string | null,
 };
 
 /* Tauri Specta runtime */

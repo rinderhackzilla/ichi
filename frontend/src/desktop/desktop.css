@@ -194,8 +194,9 @@ main { min-width: 0; overflow: auto; padding: var(--page-top) var(--page-gutter)
 .empty button { margin-top: 16px; }
 
 /* ---------- Library ---------- */
-.library { --tile-width: 176px; min-width: 0; }
-.shell .library.compact-covers { --tile-width: 124px; }
+/* Round 3 (Joe, 2026-12-16: "die icons sind zu groß"): smaller covers, more per row. */
+.library { --tile-width: 140px; min-width: 0; }
+.shell .library.compact-covers { --tile-width: 108px; }
 /* Concept A: heading and one control row share the page edge; a hairline closes the row. */
 .library-heading { align-items: flex-end; margin: 8px 0 0; }
 .library-title { display: flex; align-items: baseline; gap: 12px; }
@@ -225,7 +226,7 @@ main { min-width: 0; overflow: auto; padding: var(--page-top) var(--page-gutter)
 .game-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile-width)), 1fr));
-  gap: 24px 18px;
+  gap: 20px 14px;
   padding: 4px;
   margin: 0 -4px;
   list-style: none;
@@ -665,10 +666,11 @@ main:not(:has(> .banner)) .start-hero { margin-top: calc(-1 * (var(--nav-height)
   .card-media, .card-play, :where(button), :where(input[type=checkbox][role=switch]), :where(input[type=checkbox][role=switch])::before { transition: none; }
 }
 @media (min-width: 1800px) {
-  .library { --tile-width: 200px; }
+  .library { --tile-width: 156px; }
+  .shell .library.compact-covers { --tile-width: 120px; }
 }
 @media (max-width: 1199px) {
-  .library, .fullscreen-shell .library { --tile-width: 146px; }
+  .library, .fullscreen-shell .library { --tile-width: 128px; }
 }
 @media (max-width: 960px) {
   .library-filters .library-sort { margin-left: 0; }
@@ -685,7 +687,7 @@ main:not(:has(> .banner)) .start-hero { margin-top: calc(-1 * (var(--nav-height)
   .brand .signet { width: 12px; }
   .nav-item { padding: 0 8px; }
   main { padding-bottom: 32px; }
-  .library, .fullscreen-shell .library { --tile-width: 118px; }
+  .library, .fullscreen-shell .library { --tile-width: 104px; }
   .page-heading { flex-wrap: wrap; }
   .game-grid { gap: 18px 12px; }
   .game-stage { min-height: 320px; }

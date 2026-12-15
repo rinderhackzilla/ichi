@@ -226,7 +226,7 @@ export function planPersonal(featured: StoreFeatured, detailsOf: (appId: number)
   // A fit shares a genre the user plays, or comes from the studio of one of their games.
   const fits = pool.filter(rec => hasTaste && rec.score > 0.12 && (rec.shared.length > 0 || !!rec.anchor?.developer)).sort(byScore);
 
-  const top = fits.filter(rec => rec.anchor && !soon.has(rec.item.appId) && (rec.details.screenshots.length || rec.details.background)).slice(0, 4).filter(take);
+  const top = fits.filter(rec => rec.anchor && !soon.has(rec.item.appId)).slice(0, 6).filter(take);
 
   const groups = new Map<string, Recommendation[]>();
   for (const rec of fits) {
@@ -239,16 +239,16 @@ export function planPersonal(featured: StoreFeatured, detailsOf: (appId: number)
     .filter(items => items.length >= 2)
     .sort((a, b) => b[0].anchor!.seed.weight - a[0].anchor!.seed.weight)
     .slice(0, 3)
-    .map(items => ({ seed: items[0].anchor!.seed, items: items.slice(0, 3).filter(take) }));
+    .map(items => ({ seed: items[0].anchor!.seed, items: items.slice(0, 8).filter(take) }));
 
-  const genre = fits.filter(rec => !used.has(rec.item.appId) && !soon.has(rec.item.appId)).slice(0, 8).filter(take);
+  const genre = fits.filter(rec => !used.has(rec.item.appId) && !soon.has(rec.item.appId)).slice(0, 12).filter(take);
 
   const topGenres = new Set(profile.genres.filter(entry => entry.share >= 0.06).map(entry => entry.name));
   const outside = !hasTaste ? [] : pool
     .filter(rec => !used.has(rec.item.appId) && rec.details.genres.length > 0 && !rec.details.genres.some(name => topGenres.has(name)) && isQuality(rec.details)
       && !rec.details.genres.some(name => feedback.less.includes(name)))
     .sort((a, b) => (b.details.recommendations ?? 0) - (a.details.recommendations ?? 0))
-    .slice(0, 4).filter(take);
+    .slice(0, 8).filter(take);
 
   // A chart place that is not recommended stays in the chart only; the chart is Steam's, not a second offer.
   const charted = inList(featured.topSellers.slice(0, 10));

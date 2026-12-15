@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { visibleSections, type SectionId } from '../shared/layout';
 import { useI18n } from '../shared/i18n';
-import type { Api, Collection, GameDto, StoreItem, UserPreferences } from '../shared/ipc/api';
+import type { Api, Collection, GameDto, UserPreferences } from '../shared/ipc/api';
 import { homeHighlights, selectVisibleGames } from '../shared/library/select';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { GameShelf } from './GameGrid';
@@ -56,7 +56,10 @@ export function Start({ api, games, preferences, collections = [], actions, onSe
   );
 }
 
-/** "Entdecken": each Steam app appears once, in the first category that lists it; free games follow. */
+/**
+ * "Entdecken" on Start is a teaser, not a second Discover page (Joe, 2026-12-16: "schau, was wirklich drauf muss"):
+ * one rail of Steam deals, the free games, and the other lists as quiet links into Discover.
+ */
 function Discover({ api, store, freeGames, onOpen, onAll }: {
   api: Api;
   store: boolean;
@@ -67,25 +70,27 @@ function Discover({ api, store, freeGames, onOpen, onAll }: {
   const t = useTranslation();
   const featured = useFeatured(api, store);
   if (!store && !freeGames) return null;
-  const seen = new Set<number>();
-  const fresh = (items: StoreItem[]) => items.filter(item => !seen.has(item.appId) && !!seen.add(item.appId)).slice(0, 12);
-  const rails = featured ? ([
+  const links = featured ? ([
     ['newReleases', t('Neuerscheinungen', 'New releases')],
     ['topSellers', t('Topseller', 'Top sellers')],
-    ['specials', t('Angebote', 'Specials')],
-  ] as const).map(([id, title]) => ({ id, title, items: fresh(featured[id]) })) : [];
+    ['comingSoon', t('Demnächst', 'Coming soon')],
+  ] as const).filter(([id]) => featured[id].length > 0) : [];
 
   return (
     <section className="discover" aria-label={t('Entdecken', 'Discover')}>
       <div className="discover-head">
         <h2>{t('Entdecken', 'Discover')}</h2>
-        {store && <span className="discover-source">{t('Aus dem Steam Store', 'From the Steam Store')}</span>}
+        {links.length > 0 && (
+          <nav className="discover-links" aria-label={t('Mehr im Steam Store', 'More in the Steam Store')}>
+            {links.map(([id, title]) => <button key={id} type="button" className="shelf-link" onClick={() => onAll(id)}>{title}</button>)}
+          </nav>
+        )}
       </div>
       {store && (featured === undefined
         ? <p className="store-note">{t('Steam Store wird geladen …', 'Loading Steam Store…')}</p>
         : featured === null
           ? <p className="store-note">{t('Der Steam Store ist gerade nicht erreichbar. Deine Bibliothek ist davon nicht betroffen.', 'The Steam Store is not reachable right now. Your library is not affected.')}</p>
-          : rails.map(rail => <StoreShelf key={rail.id} title={rail.title} items={rail.items} onOpen={onOpen} onAll={() => onAll(rail.id)} />))}
+          : featured.specials.length > 0 && <StoreShelf title={t('Angebote', 'Specials')} items={featured.specials.slice(0, 12)} onOpen={onOpen} onAll={() => onAll('specials')} />)}
       {freeGames && <FreeGames api={api} enabled />}
     </section>
   );

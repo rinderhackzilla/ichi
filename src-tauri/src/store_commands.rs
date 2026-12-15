@@ -2,6 +2,7 @@
 use crate::ipc::IpcError;
 use crate::settings::Language;
 use crate::state::AppState;
+use ichi_core::accounts::Accounts;
 use ichi_core::domain::{CoreErrorCode, Platform};
 use ichi_core::launch::LaunchSpec;
 use ichi_core::steam_store::{Featured, SteamStore, StoreDetails, StoreItem};
@@ -187,6 +188,49 @@ pub async fn steam_store_open(app: AppHandle, app_id: u32) -> Result<(), IpcErro
         LaunchSpec::Uri(format!("steam://store/{app_id}"))
             .open(&*app.state::<AppState>().launcher)
             .map_err(IpcError::from)
+    })
+    .await
+    .map_err(|_| IpcError::internal())?
+}
+
+#[derive(Serialize, Type, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WishlistEntryDto {
+    pub app_id: u32,
+    /// The user's own order on Steam; 0 is the top.
+    pub priority: u32,
+    /// ISO-8601 UTC.
+    pub added_at: Option<String>,
+}
+
+/// The wishlist of the connected Steam account (Web API, with the user's key; 2026-12-16). `None`: no Steam
+/// account is connected (or the library is read-only). A private wishlist reads as empty; Steam does not tell them apart.
+#[tauri::command]
+#[specta::specta]
+pub async fn steam_wishlist(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    accounts: State<'_, Accounts>,
+) -> Result<Option<Vec<WishlistEntryDto>>, IpcError> {
+    let connected = {
+        let store = state.store.lock().map_err(|_| IpcError::internal())?;
+        accounts.friend_platforms(&store).contains(&Platform::Steam)
+    };
+    if !connected {
+        return Ok(None);
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let list = app.state::<Accounts>().read_wishlist(Platform::Steam)?;
+        Ok(list.map(|entries| {
+            entries
+                .into_iter()
+                .map(|e| WishlistEntryDto {
+                    app_id: e.app_id,
+                    priority: e.priority,
+                    added_at: e.added_at,
+                })
+                .collect()
+        }))
     })
     .await
     .map_err(|_| IpcError::internal())?

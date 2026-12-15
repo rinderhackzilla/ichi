@@ -35,10 +35,12 @@ describe('pickRandomGame', () => {
     mockGame({ gameId: 'recent', lastPlayedAt: daysAgo(0) }),
     mockGame({ gameId: 'old', lastPlayedAt: daysAgo(365) }),
     mockGame({ gameId: 'running', status: 'running' }),
-    mockGame({ gameId: 'missing', installState: 'notInstalled', status: 'notInstalled' }),
+    mockGame({ gameId: 'owned', installState: 'notInstalled', status: 'notInstalled' }),
+    mockGame({ gameId: 'hidden', hidden: true }),
+    mockGame({ gameId: 'broken', installState: 'missing', status: 'missing' }),
   ];
-  it('picks only installed, ready games', () => {
-    for (const roll of [0, 0.3, 0.6, 0.99]) expect(['recent', 'old']).toContain(pickRandomGame(games, () => roll, NOW)?.gameId);
+  it('picks from the whole library, installed or not, but never a running, hidden or broken game', () => {
+    for (const roll of [0, 0.3, 0.6, 0.99]) expect(['recent', 'old', 'owned']).toContain(pickRandomGame(games, () => roll, NOW)?.gameId);
   });
   it('weighs games not played for a while higher', () => {
     // weights: recent 1, old 1 + 365/30 ≈ 13.2; most rolls land on "old"
@@ -46,8 +48,8 @@ describe('pickRandomGame', () => {
     expect(pickRandomGame(games, () => 0.01, NOW)?.gameId).toBe('recent');
   });
   it('can exclude the current game and returns null without candidates', () => {
-    expect(pickRandomGame(games, () => 0.5, NOW, 'old')?.gameId).toBe('recent');
-    expect(pickRandomGame([games[2], games[3]], () => 0.5, NOW)).toBeNull();
+    expect(pickRandomGame(games, () => 0.01, NOW, 'old')?.gameId).toBe('recent');
+    expect(pickRandomGame([games[2], games[4], games[5]], () => 0.5, NOW)).toBeNull();
   });
   it('narrows the pick by suggestion mode and falls back to mixed', () => {
     const pool = [
