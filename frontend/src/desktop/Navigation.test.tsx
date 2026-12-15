@@ -20,7 +20,9 @@ const mouseBack = () => fireEvent.mouseUp(document.body, { button: 3 });
 
 it('the mouse back button returns from a store page opened on Start to Start, not to Discover', async () => {
   render(<App api={createMockApi({ featured, storeDetails: details, games: [played] })} />);
-  fireEvent.click(await screen.findByRole('button', { name: /Deal B/ }));
+  const deal = await screen.findByRole('button', { name: /Deal B/ });
+  deal.focus(); // a real click focuses the button; fireEvent.click does not
+  fireEvent.click(deal);
   await screen.findByRole('region', { name: 'Store Game' });
   mouseBack();
   expect(await screen.findByRole('region', { name: 'Weiterspielen' })).toBeTruthy();
@@ -64,6 +66,7 @@ it('opens the launcher page of a game that is not installed; ICHI installs nothi
   const open = vi.spyOn(api, 'gameOpenInstallPage');
   const launch = vi.spyOn(api, 'gameLaunch');
   render(<App api={api} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bibliothek' }));
   fireEvent.click(await screen.findByRole('button', { name: /Owned/ }));
   const page = within(await screen.findByRole('region', { name: 'Owned' }));
   fireEvent.click(page.getByRole('button', { name: 'In GOG Galaxy installieren' }));
@@ -78,6 +81,7 @@ it('names the launcher when it is missing and keeps the hint for platforms witho
   ] });
   vi.spyOn(api, 'gameOpenInstallPage').mockRejectedValue({ code: 'LAUNCHER_NOT_FOUND' });
   render(<App api={api} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Bibliothek' }));
   fireEvent.click(await screen.findByRole('button', { name: /Steam Owned/ }));
   fireEvent.click(within(await screen.findByRole('region', { name: 'Steam Owned' })).getByRole('button', { name: 'In Steam installieren' }));
   expect(await screen.findByText('Steam wurde nicht gefunden. Ist er installiert?')).toBeTruthy();

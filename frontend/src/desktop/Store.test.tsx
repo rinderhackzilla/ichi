@@ -67,7 +67,8 @@ it('opens a store app page and hands the purchase to the Steam client', async ()
   fireEvent.click(page.getAllByRole('button', { name: 'Im Steam Store öffnen' })[0]);
   expect(open).toHaveBeenCalledWith(2);
   fireEvent.click(page.getByRole('button', { name: 'Zurück' }));
-  expect(await screen.findByRole('heading', { name: 'Entdecken', level: 1 })).toBeTruthy();
+  // Opened on Start, so the way back leads to Start (shared history, M1).
+  expect(await screen.findByRole('region', { name: 'Weiterspielen' })).toBeTruthy();
 });
 
 it('adds Steam store facts to a library game page', async () => {

@@ -899,7 +899,7 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
    A stage with one featured game (its first screenshot across the window), a quiet jump row, then rails, the top
    seller chart, "Überrasch mich" from the library, offers and coming soon. Store tiles share the capsule of Start's
    "Entdecken" shelves; the library pick is a glass band with ICHI's signet, so it never reads as a store item. */
-.discover-page { display: grid; }
+.discover-page { display: grid; grid-template-columns: minmax(0, 1fr); }
 .discover-page[hidden] { display: none; }
 .discover-stage { min-height: clamp(540px, 80dvh, 900px); grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 24px; padding-bottom: clamp(36px, 5dvh, 60px); margin-bottom: 8px; }
 .discover-stage > .hero-art { mask-image: linear-gradient(to bottom, var(--color-focus) 70%, transparent); }

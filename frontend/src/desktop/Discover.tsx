@@ -131,7 +131,7 @@ export function DiscoverPage({ api, games, preferences, actions, fullscreen, sec
   ] as const satisfies readonly { id: StoreCategory; title: string; shown: boolean }[];
   const shown = sections.filter(entry => entry.shown);
   const anchor = (id: StoreCategory) => `discover-${id}`;
-  const jump = (id: StoreCategory) => document.getElementById(anchor(id))?.scrollIntoView({ block: 'start' });
+  const jump = (id: StoreCategory) => document.getElementById(anchor(id))?.scrollIntoView?.({ block: 'start' });
 
   // Start's "Alle anzeigen" names a section: bring it into view as soon as it exists.
   const jumped = useRef<StoreCategory | null>(null);
@@ -140,7 +140,7 @@ export function DiscoverPage({ api, games, preferences, actions, fullscreen, sec
     const target = document.getElementById(anchor(section));
     if (!target) return;
     jumped.current = section;
-    target.scrollIntoView({ block: 'start' });
+    target.scrollIntoView?.({ block: 'start' });
   }, [section, plan, giveaways.length, hidden]);
 
   const sourceLine = preferences.showStore
@@ -214,7 +214,8 @@ export function DiscoverPage({ api, games, preferences, actions, fullscreen, sec
 
       {plan && plan.comingSoon.length > 0 && (
         <DiscoverSection id={anchor('comingSoon')} title={t('Demnächst', 'Coming soon')} note={t('Bald bei Steam', 'Soon on Steam')}>
-          <ul className="discover-rail">{plan.comingSoon.map(item => <li key={item.appId}><StoreTile item={item} owned={ownedOf(item)} onOpen={onOpenApp} /></li>)}</ul>
+          {/* Steam sends price 0 for unreleased games without a price, which is not "free". */}
+          <ul className="discover-rail">{plan.comingSoon.map(item => <li key={item.appId}><StoreTile item={item.finalPrice === 0 ? { ...item, finalPrice: null } : item} owned={ownedOf(item)} onOpen={onOpenApp} /></li>)}</ul>
         </DiscoverSection>
       )}
 
