@@ -150,7 +150,7 @@ function Library({ preferences: p, onChange }: SectionProps) {
   return (
     <>
       <Group title={t('Ansicht', 'View')}>
-        <Choice label={t('Standardansicht', 'Default view')} value={p.libraryView} options={[[ 'grid', t('Raster', 'Grid')], ['list', t('Liste', 'List')]]} onChange={libraryView => onChange({ libraryView })} />
+        <Choice label={t('Standardansicht am Monitor', 'Default view on a monitor')} value={p.libraryView} options={[[ 'grid', t('Raster', 'Grid')], ['list', t('Liste', 'List')]]} onChange={libraryView => onChange({ libraryView })} />
         <Choice label={t('Bevorzugte Sortierung', 'Default sort order')} value={p.librarySort} options={[[ 'name', t('Name', 'Name')], ['lastPlayed', t('Zuletzt gespielt', 'Last played')]]} onChange={librarySort => onChange({ librarySort })} />
       </Group>
       <Group title={t('Filter beim Öffnen', 'Filters when opening')} note={t('Die Bibliothek startet mit diesen Filtern; ändern kannst du sie dort jederzeit.', 'The library opens with these filters; you can change them there at any time.')}>

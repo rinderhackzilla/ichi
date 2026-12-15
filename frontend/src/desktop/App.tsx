@@ -22,7 +22,7 @@ import { GameMedia, GameStoreInfo, StoreAppPage, type StoreCategory } from './St
 import { DiscoverPage, ownedByTitle } from './Discover';
 import { titleKey } from '../shared/library/select';
 import { GameAchievements } from './Achievements';
-import { LibraryControls } from './LibraryControls';
+import { LibraryControls, TvLibraryControls } from './LibraryControls';
 import { isBuiltinPack, playUiSound, useMenuMusic, useUiSounds } from '../shared/sounds';
 import { visibleSections, type SectionId } from '../shared/layout';
 import { SoundSettings, useSoundPacks } from './SoundSettings';
@@ -551,6 +551,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} />
         ) : (
           <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
+            onSearch={openPalette} onSurprise={onboardingDone === true ? surprise : undefined}
             addManual={<>{onboardingDone === true && <button className="surprise" type="button" onClick={surprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}{addManual}</>} />
         ) : (
           <>
@@ -583,7 +584,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   );
 }
 
-function Library({ games, adapters, sources, collections, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, addManual }: LibraryData & {
+function Library({ games, adapters, sources, collections, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, onSearch, onSurprise, addManual }: LibraryData & {
   collections: Collection[];
   preferences: UserPreferences;
   actions: Actions;
@@ -596,6 +597,9 @@ function Library({ games, adapters, sources, collections, preferences, actions, 
   onExit: () => void;
   query: LibraryQuery;
   onQueryChange: (query: LibraryQuery) => void;
+  /** TV only: search and "Überrasch mich" as pills (the monitor has the search field and the heading actions). */
+  onSearch?: () => void;
+  onSurprise?: () => void;
   addManual: ReactNode;
 }) {
   const t = useTranslation();
@@ -636,20 +640,24 @@ function Library({ games, adapters, sources, collections, preferences, actions, 
           ))}
         </>
       )}
-      <div className="page-heading library-heading">
+      <div className="page-heading library-heading" data-layout={fullscreen ? 'tv' : 'monitor'}>
         <div className="library-title">
           <h1>{t('Bibliothek', 'Library')}</h1>
           {visible.length > 0 && <span className="count">{filtered ? t(`${visible.length} von ${allVisible.length}`, `${visible.length} of ${allVisible.length}`)
             : visible.length === 1 ? t('1 Spiel', '1 game') : t(`${visible.length} Spiele`, `${visible.length} games`)}</span>}
         </div>
-        <div className="heading-actions">{addManual}</div>
+        {!fullscreen && <div className="heading-actions">{addManual}</div>}
       </div>
       {manualOnly && <button className="library-scope" type="button" aria-pressed="true" onClick={onClearManual}>{sourceText.groupManual} ×</button>}
-      {allVisible.length > 0 && <LibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} />}
+      {allVisible.length > 0 && (fullscreen
+        ? <TvLibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} onSearch={onSearch} onSurprise={onSurprise} />
+        : <LibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} />)}
       {visible.length > 0 ? (
-        <div className={`library ${preferences.coverSize === 'compact' ? 'compact-covers' : ''}`}>
+        // Two layouts (Joe, 2026-12-15): the monitor keeps the chosen grid or list and the cover size; the TV always
+        // shows large covers in a grid, the one layout the controller walks well.
+        <div className={`library ${!fullscreen && preferences.coverSize === 'compact' ? 'compact-covers' : ''} ${fullscreen ? 'tv-library' : ''}`}>
           {scanningText && <Loading text={scanningText} />}
-          <GameGrid games={visible} label={ui.allGames} layout={preferences.libraryView} incremental={JSON.stringify(deferredQuery)} {...gridProps} />
+          <GameGrid games={visible} label={ui.allGames} layout={fullscreen ? 'grid' : preferences.libraryView} incremental={JSON.stringify(deferredQuery)} {...gridProps} />
         </div>
       ) : allVisible.length > 0 ? (
         <section className="empty" aria-live="polite">

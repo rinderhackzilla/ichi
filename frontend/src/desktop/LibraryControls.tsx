@@ -109,3 +109,74 @@ export function LibraryControls({ games, collections = [], query, onChange }: { 
     </div>
   );
 }
+
+/**
+ * Library controls on the TV (Joe, 2026-12-15: monitor and TV may differ). No text field, no drop-down, no pop-up:
+ * every choice is a large pill that the controller reaches with the D-pad and sets with A. Views first, then the
+ * platforms as a single choice, then "installed", the sort order (each press takes the next one), search and
+ * "Überrasch mich". A search typed on the monitor stays visible as a chip that clears it.
+ */
+export function TvLibraryControls({ games, collections = [], query, onChange, onSearch, onSurprise }: {
+  games: GameDto[];
+  collections?: Collection[];
+  query: LibraryQuery;
+  onChange: (query: LibraryQuery) => void;
+  onSearch?: () => void;
+  onSurprise?: () => void;
+}) {
+  const { sourceName, status, ui } = useI18n();
+  const t = useTranslation();
+  const platforms = (['steam', 'epic', 'gog', 'ubisoft', 'ea', 'battlenet', 'local'] as const).filter(platform => games.some(game => game.platform === platform));
+  const sorts: [LibrarySortMode, string][] = [
+    ['name', ui.sortName],
+    ['lastPlayed', ui.lastPlayed],
+    ['playtime', t('Meistgespielt', 'Most played')],
+    ['added', t('Zuletzt hinzugefügt', 'Recently added')],
+  ];
+  const sortIndex = Math.max(0, sorts.findIndex(([id]) => id === query.sort));
+  const nextSort = sorts[(sortIndex + 1) % sorts.length][0];
+  const view = (favoritesOnly: boolean, collection: string | null) => onChange({ ...query, favoritesOnly, collection });
+  const onlyPlatform = query.platforms.length === 1 ? query.platforms[0] : null;
+  const search = query.search?.trim();
+
+  return (
+    <div className="tv-library-controls">
+      <div className="tv-pills" role="group" aria-label={t('Ansicht', 'View')}>
+        <button type="button" aria-pressed={!query.favoritesOnly && !query.collection} onClick={() => view(false, null)}>{ui.allGames}</button>
+        <button type="button" aria-pressed={query.favoritesOnly} onClick={() => view(!query.favoritesOnly, null)}>
+          <span className="view-star" aria-hidden="true">★</span>{ui.favorites}
+        </button>
+        {collections.map(collection => (
+          <button key={collection.id} type="button" aria-pressed={query.collection === collection.id}
+            onClick={() => view(false, query.collection === collection.id ? null : collection.id)}>{collection.name}</button>
+        ))}
+      </div>
+      <div className="tv-library-row">
+        {platforms.length > 1 && (
+          <div className="tv-pills" role="group" aria-label={ui.platforms}>
+            <button type="button" aria-pressed={query.platforms.length === 0} onClick={() => onChange({ ...query, platforms: [] })}>{t('Alle Plattformen', 'All platforms')}</button>
+            {platforms.map(platform => (
+              <button key={platform} type="button" aria-pressed={onlyPlatform === platform} aria-label={sourceName[platform]} title={sourceName[platform]}
+                onClick={() => onChange({ ...query, platforms: onlyPlatform === platform ? [] : [platform] })}>
+                <PlatformLogo platform={platform} size={22} /><span className="tv-pill-text">{sourceName[platform]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="tv-pills tv-library-actions" role="group" aria-label={t('Anzeigen und sortieren', 'Show and sort')}>
+          <button type="button" aria-pressed={query.installedOnly} onClick={() => onChange({ ...query, installedOnly: !query.installedOnly })}>{status.installed}</button>
+          <button type="button" className="tv-sort" onClick={() => onChange({ ...query, sort: nextSort })}
+            aria-label={t(`Sortiert nach ${sorts[sortIndex][1]}. Drücken für ${sorts.find(([id]) => id === nextSort)![1]}.`, `Sorted by ${sorts[sortIndex][1]}. Press for ${sorts.find(([id]) => id === nextSort)![1]}.`)}>
+            <span className="tv-sort-label">{ui.sortBy}</span><b>{sorts[sortIndex][1]}</b>
+          </button>
+          {onSearch && <button type="button" onClick={onSearch}><Icon name="search" />{t('Suchen', 'Search')}</button>}
+          {onSurprise && <button type="button" onClick={onSurprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}
+          {search && (
+            <button type="button" className="tv-search-chip" onClick={() => onChange({ ...query, search: '' })}
+              aria-label={t(`Suche „${search}“ aufheben`, `Clear search “${search}”`)}>„{search}“ ×</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

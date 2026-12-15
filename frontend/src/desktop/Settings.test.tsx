@@ -28,7 +28,7 @@ it('saves the language via IPC, applies it immediately, and reloads it on mount'
   expect(await screen.findByRole('list', { name: 'All games' })).toBeTruthy();
 });
 
-it('shares the persisted library view, sort, display and filters in desktop and fullscreen', async () => {
+it('shares sort and filters between monitor and TV, while the TV keeps its own large cover grid', async () => {
   const favoriteAlpha = mockGame({ gameId: 'old', favorite: true, displayTitle: 'Alpha', lastPlayedAt: '2026-11-02T12:00:00Z' });
   const favoriteBeta = mockGame({ gameId: 'new', favorite: true, displayTitle: 'Beta', hidden: true, lastPlayedAt: '2026-12-01T12:00:00Z' });
   const api = createMockApi({
@@ -46,7 +46,13 @@ it('shares the persisted library view, sort, display and filters in desktop and 
   fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
   await screen.findByRole('heading', { name: 'Home' });
   fireEvent.click(navigation().getByRole('button', { name: 'Bibliothek' }));
-  await assertList();
+  // Joe, 2026-12-15: monitor and TV may differ. Same games in the same order, but always the large grid on the TV.
+  const grid = await screen.findByRole('list', { name: 'Alle Spiele' });
+  expect(grid.classList.contains('game-list')).toBe(false);
+  expect(grid.closest('.compact-covers')).toBeNull();
+  expect(within(grid).getAllByRole('listitem').map(item => item.querySelector('.title, strong')?.textContent)).toEqual(['Beta', 'Alpha']);
+  expect(within(screen.getByRole('group', { name: 'Ansicht' })).getByRole('button', { name: /Favoriten/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByRole('searchbox')).toBeNull();
 });
 
 it('applies the Weiterspielen limit on both surfaces and lets users hide the shelf', async () => {
