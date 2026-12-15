@@ -1,7 +1,7 @@
 // Built-in modules (ADR-0021): free games, collections and their shelves.
 // Each module is switched in Settings → Module; nothing here loads third-party code.
 import { useEffect, useState, type FormEvent } from 'react';
-import type { Api, Collection, CollectionSave, GameDto } from '../shared/ipc/api';
+import type { Api, Collection, CollectionSave, GameDto, Giveaway } from '../shared/ipc/api';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { GameShelf } from './GameGrid';
 import { Icon } from './Icons';
@@ -38,30 +38,38 @@ export function useCollectionProblem() {
  */
 export function FreeGames({ api, enabled }: { api: Api; enabled: boolean }) {
   const t = useTranslation();
-  const language = useLanguage();
   const result = useStoreValue(() => enabled ? api.modules.freeGames() : Promise.resolve(null), `free-games:${enabled}`);
   if (!enabled || !result?.enabled || result.items.length === 0) return null;
-  const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
   return (
     <section className="free-games" aria-label={t('Gerade gratis', 'Free right now')}>
       <div className="shelf-head"><h3>{t('Gerade gratis', 'Free right now')}</h3></div>
-      <ul>
-        {result.items.map(item => (
-          <li key={item.id}>
-            <button type="button" className="free-game" onClick={() => void api.modules.openFreeGame(item.id)}>
-              <strong>{item.title}</strong>
-              <span className="free-game-meta">
-                {item.stores.length > 0 && <span>{item.stores.join(', ')}</span>}
-                {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
-                <span className="free-game-price">{t('Gratis', 'Free')}</span>
-              </span>
-              <span className="free-game-end">{item.endsAt ? t(`bis ${date.format(new Date(item.endsAt))}`, `until ${date.format(new Date(item.endsAt))}`) : t('ohne Enddatum', 'no end date')}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <FreeGameList items={result.items} onOpen={id => void api.modules.openFreeGame(id).catch(console.error)} />
       <p className="free-games-credit">{t('Daten von GamerPower.com · Öffnet die Seite der Aktion im Browser.', 'Data from GamerPower.com · Opens the offer page in your browser.')}</p>
     </section>
+  );
+}
+
+/** The giveaway cards of "Gerade gratis" (Start and Discover share them). */
+export function FreeGameList({ items, onOpen }: { items: Giveaway[]; onOpen: (id: number) => void }) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
+  return (
+    <ul>
+      {items.map(item => (
+        <li key={item.id}>
+          <button type="button" className="free-game" onClick={() => onOpen(item.id)}>
+            <strong>{item.title}</strong>
+            <span className="free-game-meta">
+              {item.stores.length > 0 && <span>{item.stores.join(', ')}</span>}
+              {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
+              <span className="free-game-price">{t('Gratis', 'Free')}</span>
+            </span>
+            <span className="free-game-end">{item.endsAt ? t(`bis ${date.format(new Date(item.endsAt))}`, `until ${date.format(new Date(item.endsAt))}`) : t('ohne Enddatum', 'no end date')}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

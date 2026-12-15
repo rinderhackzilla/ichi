@@ -18,7 +18,9 @@ import type { Friend } from '../shared/ipc/api';
 import { sendKey, useGamepad, useSpatialNavigation, type PadAction } from './spatial';
 import { GameGrid } from './GameGrid';
 import { Start } from './Start';
-import { GameMedia, GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
+import { GameMedia, GameStoreInfo, StoreAppPage, type StoreCategory } from './Store';
+import { DiscoverPage, ownedByTitle } from './Discover';
+import { titleKey } from '../shared/library/select';
 import { GameAchievements } from './Achievements';
 import { LibraryControls } from './LibraryControls';
 import { isBuiltinPack, playUiSound, useMenuMusic, useUiSounds } from '../shared/sounds';
@@ -57,8 +59,12 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const { preferences } = settings;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<View>('library');
-  const [storeCategory, setStoreCategory] = useState<StoreCategory>('topSellers');
+  // "store" is Discover ("Entdecken"); `storeSection` is the part Start's "Alle anzeigen" asked for.
+  const [storeSection, setStoreSection] = useState<StoreCategory | null>(null);
   const [storeApp, setStoreApp] = useState<number | null>(null);
+  const [discoverPick, setDiscoverPick] = useState<string | null>(null);
+  const storeReturn = useRef<{ appId: number; top: number } | null>(null);
+  const detailReturn = useRef<View | null>(null);
   const [libraryLanding, setLibraryLanding] = useState(true);
   const [category, setCategory] = useState<SettingsCategory>('general');
   const [fullscreen, setFullscreen] = useState(false);
@@ -90,9 +96,15 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       };
     }
     setSelectedId(id);
+    // A game opened from Discover returns there when its page closes.
+    if (view === 'store' && !selectedId) detailReturn.current = 'store';
     if (view === 'settings' || view === 'friends' || view === 'stats' || view === 'store') setView('library');
   };
-  const closeGame = () => setSelectedId(null);
+  const closeGame = () => {
+    setSelectedId(null);
+    if (detailReturn.current) setView(detailReturn.current);
+    detailReturn.current = null;
+  };
   const navigate = (next: View) => {
     returnPosition.current = null;
     closeGame();
@@ -172,14 +184,25 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     if (manual) setQueryOverride({ ...defaultLibraryQuery, sort: query.sort });
     navigate('library');
   };
-  const openStore = (category: StoreCategory) => {
-    setStoreCategory(category);
+  const discoverEnabled = preferences.showStore || preferences.freeGames;
+  const openStore = (section: StoreCategory | null = null) => {
     navigate('store');
+    setStoreSection(section);
   };
   const openStoreApp = (appId: number) => {
+    // From Discover itself: remember the tile and the scroll position for the way back.
+    storeReturn.current = view === 'store' && storeApp === null && !selectedId && main.current ? { appId, top: main.current.scrollTop } : null;
     navigate('store');
     setStoreApp(appId);
   };
+  const closeStoreApp = () => setStoreApp(null);
+  useLayoutEffect(() => {
+    const back = storeReturn.current;
+    if (storeApp !== null || view !== 'store' || !back || !main.current) return;
+    storeReturn.current = null;
+    main.current.scrollTop = back.top;
+    main.current.querySelector<HTMLElement>(`.discover-page [data-app-id="${back.appId}"]`)?.focus({ preventScroll: true });
+  }, [storeApp, view]);
   const visitGame = (gameId: string) => {
     setManualOpen(false);
     if (!data?.games.some(game => game.gameId === gameId)) {
@@ -268,13 +291,15 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     if (game) openGame(game.gameId);
     else actions.toast(t('Kein installiertes Spiel zum Auslosen.', 'No installed game to pick from.'));
   };
+  // Store apps already in the library, by title (Discover and the store app page share the rule).
+  const storeOwned = useMemo(() => ownedByTitle(data ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language) : []), [data, preferences, fullscreen, language]);
   const paletteGames = useMemo(() => data ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language) : [], [data, preferences, fullscreen, language]);
   const paletteCommands: PaletteCommand[] = [
     ...(fullscreen ? [{ id: 'home', label: ui.home, run: () => navigate('home') }] : [{ id: 'start', label: 'Start', run: openStart }]),
     { id: 'library', label: t('Bibliothek', 'Library'), keywords: 'alle spiele all games', run: () => openLibrary() },
     { id: 'friends', label: t('Freunde', 'Friends'), keywords: 'online', run: openFriends },
     { id: 'stats', label: t('Statistik', 'Statistics'), keywords: 'spielzeit playtime', run: openStats },
-    ...(preferences.showStore ? [{ id: 'store', label: 'Store', keywords: 'angebote deals', run: () => openStore(storeCategory) }] : []),
+    ...(discoverEnabled ? [{ id: 'store', label: t('Entdecken', 'Discover'), keywords: 'store steam angebote deals neuerscheinungen topseller gratis free', run: () => openStore() }] : []),
     { id: 'surprise', label: t('Überrasch mich (Zufallsspiel)', 'Surprise me (random game)'), keywords: 'zufall random', run: surprise },
     { id: 'settings', label: t('Einstellungen', 'Settings'), run: () => openSettings('general') },
     { id: 'appearance', label: t('Darstellung', 'Appearance'), keywords: 'theme design farbe', run: () => openSettings('appearance') },
@@ -292,10 +317,10 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       // B never leaves the fullscreen mode; it steps back to the home page.
       if (document.querySelector('dialog[open], [role=dialog], [role=menu]')) sendKey('Escape');
       else if (detailId) closeGame();
-      else if (storeApp !== null) setStoreApp(null);
+      else if (storeApp !== null) closeStoreApp();
       else if (view !== 'home') navigate('home');
     } else if (action === 'previousTab' || action === 'nextTab') {
-      const tabs = FULLSCREEN_TABS.filter(tab => tab !== 'store' || preferences.showStore);
+      const tabs = FULLSCREEN_TABS.filter(tab => tab !== 'store' || discoverEnabled);
       const index = Math.max(0, tabs.indexOf(view));
       const next = tabs[(index + (action === 'nextTab' ? 1 : tabs.length - 1)) % tabs.length];
       if (next === 'settings') openSettings('general');
@@ -322,10 +347,10 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     else if (settings.settings.preferences.startView === 'library') setLibraryLanding(false);
   }, [settings.settings]);
 
-  // The Store can be switched off in the settings; an open Store page then falls back to the library.
+  // Discover lives on the Store and free games modules; with both off an open Discover page falls back to the library.
   useEffect(() => {
-    if (!preferences.showStore && view === 'store') setView('library');
-  }, [preferences.showStore, view]);
+    if (!discoverEnabled && view === 'store') setView('library');
+  }, [discoverEnabled, view]);
 
   // `?` opens the keyboard and controller overview (not while typing or with a dialog open).
   useEffect(() => {
@@ -347,7 +372,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof Element && event.target.closest('select, dialog, [role="dialog"], [role="menu"]'))) {
         if (detailId) closeGame();
-        else if (storeApp !== null) setStoreApp(null);
+        else if (storeApp !== null) closeStoreApp();
         else if (fullscreen) exitFullscreen();
       }
     };
@@ -411,9 +436,9 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             <Icon name="library" />
             <span className="label">{t('Bibliothek', 'Library')}</span>
           </button>
-          {onboardingDone === true && preferences.showStore && (
-            <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title="Store" onClick={() => openStore(storeCategory)}>
-              <Icon name="store" /><span className="label">Store</span>
+          {onboardingDone === true && discoverEnabled && (
+            <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title={t('Entdecken', 'Discover')} onClick={() => openStore()}>
+              <Icon name="store" /><span className="label">{t('Entdecken', 'Discover')}</span>
             </button>
           )}
           {onboardingDone === true && (
@@ -503,9 +528,18 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         ) : view === 'friends' ? (
           <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={openSources} />
         ) : view === 'store' ? (
-          storeApp !== null
-            ? <StoreAppPage key={storeApp} api={api} appId={storeApp} onBack={() => setStoreApp(null)} />
-            : <StorePage api={api} category={storeCategory} onCategory={setStoreCategory} onOpen={openStoreApp} />
+          <>
+            {data && (
+              <DiscoverPage api={api} games={data.games} preferences={preferences} actions={actions} fullscreen={fullscreen}
+                section={storeSection} hidden={storeApp !== null} pickId={discoverPick} onPick={setDiscoverPick}
+                onOpenApp={openStoreApp} onOpenGame={openGame} onError={text => actions.toast(text)} />
+            )}
+            {storeApp !== null && (
+              <StoreAppPage key={storeApp} api={api} appId={storeApp} onBack={closeStoreApp} onError={text => actions.toast(text)}
+                findOwned={name => storeOwned.get(titleKey(name))} onOpenGame={openGame} />
+            )}
+            {!data && storeApp === null && !failed && <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />}
+          </>
         ) : selected ? renderDetails(selected) : data ? view === 'home' ? (
           <Home api={api} games={data.games} preferences={preferences} collections={collections} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
         ) : !fullscreen && onboardingSources && !selectedId ? (

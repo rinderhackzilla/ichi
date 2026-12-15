@@ -221,8 +221,8 @@ function Modules({ preferences: p, onChange, sounds }: SectionProps & { sounds?:
           value={p.friendAlerts} onChange={friendAlerts => onChange({ friendAlerts })} />
       </Group>
       <Group title="Store">
-        <Toggle label={t('Store in der Navigation und auf Start anzeigen', 'Show Store in the navigation and on Start')}
-          hint={t('Steam-Angebote, Neuheiten und Bestseller als eigene Seite.', 'Steam deals, new releases and top sellers as a page of its own.')}
+        <Toggle label={t('Steam Store in Entdecken und auf Start anzeigen', 'Show the Steam Store in Discover and on Start')}
+          hint={t('Neuerscheinungen, Topseller und Angebote aus dem Steam Store. Gekauft wird im Steam-Client.', 'New releases, top sellers and deals from the Steam Store. Purchases happen in the Steam client.')}
           value={p.showStore} onChange={showStore => onChange({ showStore })} />
       </Group>
     </>

@@ -284,12 +284,8 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 .market-source { margin-top: 10px; color: var(--color-text-tertiary); font-size: 12px; }
 
 /* ---------- Store ---------- */
-.store-tabs { padding: 0; gap: 4px; }
-.store-tabs button { min-height: 34px; padding: 0 2px; border-radius: 0; font: 600 14px/1 var(--font); }
-.store-tabs button[aria-selected=true] { background: none; color: var(--color-text-primary); box-shadow: inset 0 -2px var(--color-text-primary); }
 .store-note { padding: 0; }
 .store-list { gap: 14px; padding: 6px 4px 18px; }
-.store-grid { gap: 22px 14px; }
 .store-card { border-radius: var(--radius-lg); }
 .store-capsule { border-radius: var(--radius-lg); box-shadow: var(--shadow-cover); transition: transform 260ms var(--ease), box-shadow 260ms var(--ease); }
 .store-card:hover .store-capsule, .store-card:focus-visible .store-capsule { transform: scale(1.03); box-shadow: var(--lift-shadow); }
@@ -888,4 +884,117 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .stats-columns { gap: 32px 40px; }
 @media (max-width: 1099px) {
   .stats-top-layout, .stats-achievement-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Discover (2026-12-15): the Steam Store in ICHI's language ----------
+   A stage with one featured game (its first screenshot across the window), a quiet jump row, then rails, the top
+   seller chart, "Überrasch mich" from the library, offers and coming soon. Store tiles share the capsule of Start's
+   "Entdecken" shelves; the library pick is a glass band with ICHI's signet, so it never reads as a store item. */
+.discover-page { display: grid; }
+.discover-page[hidden] { display: none; }
+.discover-stage { min-height: clamp(540px, 80dvh, 900px); grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: 24px; padding-bottom: clamp(36px, 5dvh, 60px); margin-bottom: 8px; }
+.discover-stage > .hero-art { mask-image: linear-gradient(to bottom, var(--color-focus) 70%, transparent); }
+.discover-stage > .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.discover-capsule-art { filter: blur(28px) saturate(1.2); transform: scale(1.15); opacity: 0.7; }
+.discover-shot { opacity: 0; transition: opacity 480ms var(--ease); }
+.discover-shot[data-loaded] { opacity: 1; }
+.discover-stage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; align-self: start; }
+.discover-stage-head h1 { margin: 0; color: var(--color-text-primary); font: 700 clamp(22px, 1.9vw, 28px)/1.15 var(--font-display); letter-spacing: -0.02em; }
+.discover-stage .discover-source { color: var(--color-stage-text); }
+.discover-stage-note { display: grid; justify-items: start; gap: 14px; align-self: end; max-width: 56ch; margin: 0; color: var(--color-stage-text); font-size: 15px; }
+.discover-stage-note p { margin: 0; }
+.discover-feature { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; align-self: end; gap: 32px; }
+.discover-copy { display: grid; justify-items: start; gap: 12px; max-width: min(660px, 56vw); }
+.discover-copy .stage-title { max-width: 18ch; font: 780 clamp(36px, 4.6vw, 76px)/0.97 var(--font-display); letter-spacing: -0.032em; }
+.discover-copy .stage-meta { margin: 0; }
+.discover-copy .start-hero-quote { max-width: 56ch; margin: 0; -webkit-line-clamp: 2; color: var(--color-text-secondary); font-size: 15px; font-style: normal; }
+.discover-buy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.discover-buy .store-price { font-size: 17px; font-weight: 650; }
+.discover-buy .store-price s { font-size: 14px; font-weight: 450; }
+.discover-buy-source { color: var(--color-stage-text); font-size: 13px; }
+.discover-copy .stage-actions { margin-top: 6px; gap: 12px; }
+.discover-copy .stage-actions button { min-height: 48px; padding: 0 26px; font-size: 15px; }
+.discover-picker { display: flex; gap: 10px; }
+.discover-picker button {
+  display: block; width: clamp(96px, 8vw, 136px); aspect-ratio: 616 / 353; min-height: 0; padding: 0; overflow: hidden;
+  border: 0; border-radius: var(--radius-md); background: var(--color-bg-raised); box-shadow: var(--shadow-e1);
+  opacity: 0.5; transition: opacity 160ms var(--ease), transform 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.discover-picker button img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.discover-picker button[aria-pressed=true], .discover-picker button:hover:not(:disabled), .discover-picker button:focus-visible { opacity: 1; background: var(--color-bg-raised); box-shadow: 0 0 0 2px var(--color-text-primary); }
+.discover-picker button:hover:not(:disabled), .discover-picker button:focus-visible { transform: translateY(-2px); }
+
+/* Jump row: underlined text tabs like the library views; it only scrolls, it never filters. */
+.discover-jump { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 36px; border-bottom: 1px solid var(--color-line-subtle); }
+.discover-jump button { min-height: 42px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-text-secondary); font: 600 14px/1 var(--font); }
+.discover-jump button:hover:not(:disabled), .discover-jump button:focus-visible { background: none; color: var(--color-text-primary); box-shadow: inset 0 -2px var(--color-text-primary); }
+
+.discover-section { margin-bottom: 48px; scroll-margin-top: calc(var(--nav-height) + 16px); }
+.discover-heading { margin-bottom: 28px; }
+.discover-rail { display: flex; gap: 14px; margin: 0 -4px; padding: 6px 4px 18px; overflow-x: auto; list-style: none; scrollbar-color: transparent transparent; }
+.discover-rail:hover { scrollbar-color: var(--color-line-strong) transparent; }
+.discover-rail li { flex: 0 0 clamp(240px, 21vw, 340px); }
+.discover-deals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 24px 16px; margin: 0; padding: 0; list-style: none; }
+
+.discover-tile { display: grid; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-lg); background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
+.discover-tile:hover:not(:disabled) { background: none; }
+.discover-tile:focus-visible { outline: none; }
+.discover-tile .store-capsule { position: relative; }
+.discover-tile:hover .store-capsule, .discover-tile:focus-visible .store-capsule { transform: scale(1.03); box-shadow: var(--lift-shadow); }
+.discover-tile:focus-visible .store-capsule { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.discover-tile-meta { display: grid; justify-items: start; gap: 4px; min-width: 0; padding: 12px 2px 0; }
+.discover-tile-meta strong { max-width: 100%; overflow: hidden; font: 600 14px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.capsule-name { display: flex; align-items: flex-end; height: 100%; padding: 14px 16px; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); color: var(--color-fallback-text); font: 700 18px/1.1 var(--font-heading); text-wrap: balance; }
+.deal-flag { position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 12.5px/1.2 var(--font); font-variant-numeric: tabular-nums; box-shadow: var(--shadow-e1); }
+/* "In deiner Bibliothek": ICHI's signet, never a store badge. */
+.owned-mark { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 12.5px; font-weight: 600; }
+.owned-mark .signet { width: 14px; height: 4px; }
+
+/* Top seller chart: ranks run down the first column, then the second. */
+.discover-chart { columns: 2 340px; column-gap: 32px; margin: 0; padding: 0; list-style: none; }
+.discover-chart li { break-inside: avoid; border-bottom: 1px solid var(--color-line-subtle); }
+.chart-row { display: grid; grid-template-columns: 40px clamp(96px, 8vw, 124px) minmax(0, 1fr); align-items: center; gap: 16px; width: 100%; min-height: 0; padding: 10px 8px; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
+.chart-row:hover:not(:disabled), .chart-row:focus-visible { background: var(--color-state-hover); }
+.chart-rank { color: var(--color-text-tertiary); font: 700 26px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+.chart-row .store-capsule { border-radius: var(--radius-sm); box-shadow: var(--shadow-e1); }
+.chart-copy { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.chart-copy strong { max-width: 100%; overflow: hidden; font: 600 15px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+
+/* "Überrasch mich": the one part of Discover that is the user's own. */
+.discover-pick {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 3vw, 48px);
+  margin: 0 0 48px; padding: clamp(18px, 2.2vw, 30px);
+  border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); box-shadow: inset 0 1px 0 var(--glass-rim);
+}
+.pick-art { display: block; width: 100%; aspect-ratio: 16 / 9; min-height: 0; padding: 0; overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); box-shadow: var(--shadow-cover); transition: transform 220ms var(--ease), box-shadow 220ms var(--ease); }
+.pick-art:hover:not(:disabled), .pick-art:focus-visible { background: var(--color-bg-raised); transform: scale(1.015); box-shadow: var(--lift-shadow); }
+.pick-art > .hero-art { height: 100%; aspect-ratio: auto; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
+.pick-art > .hero-art img { object-position: center 30%; }
+.pick-art > .hero-from-cover img { filter: blur(18px) saturate(1.2); transform: scale(1.2); opacity: 0.8; }
+.pick-copy { display: grid; justify-items: start; gap: 10px; min-width: 0; }
+.pick-label { display: inline-flex; align-items: center; gap: 10px; margin: 0; color: var(--color-text-secondary); font: 650 13px/1.3 var(--font); }
+.pick-label .signet { width: 18px; }
+.pick-copy h2 { margin: 0; font: 720 clamp(26px, 2.6vw, 40px)/1.05 var(--font-display); letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
+.pick-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 14px; }
+.pick-why { margin: 0; color: var(--color-text-tertiary); font-size: 13.5px; }
+.pick-copy .stage-actions { margin-top: 6px; gap: 10px; }
+
+.discover-free { margin: 0 0 28px; }
+.discover-free + .discover-deals { margin-top: 4px; }
+.discover-skeleton { margin: 0 0 48px; }
+.skeleton-head { display: block; width: 180px; height: 18px; margin-bottom: 16px; border-radius: var(--radius-pill); background: var(--color-state-hover); }
+.discover-skeleton > div { display: flex; gap: 14px; overflow: hidden; }
+.discover-skeleton .store-capsule { flex: 0 0 clamp(240px, 21vw, 340px); box-shadow: none; animation: discover-pulse 1.4s ease-in-out infinite alternate; }
+@keyframes discover-pulse { from { opacity: 0.4; } to { opacity: 0.85; } }
+.discover-credit { margin: 0; color: var(--color-text-tertiary); font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .discover-feature { grid-template-columns: minmax(0, 1fr); }
+  .discover-copy { max-width: 100%; }
+  .discover-pick { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-shot, .discover-picker button, .pick-art { transition: none; }
+  .discover-picker button:hover:not(:disabled), .discover-picker button:focus-visible, .pick-art:hover:not(:disabled), .pick-art:focus-visible { transform: none; }
+  .discover-skeleton .store-capsule { animation: none; }
 }

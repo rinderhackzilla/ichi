@@ -183,3 +183,51 @@
 .fullscreen-shell .stats-covers button, .fullscreen-shell .stats-feature { min-height: 0; padding: 0; }
 .fullscreen-shell .stats-feature { min-height: 340px; padding: 28px; }
 .fullscreen-shell .stats-days button:focus-visible, .fullscreen-shell .stats-game-progress button:focus-visible { background: var(--color-state-selected); }
+/* Discover on the TV (Joe, 2026-12-15: monitor and TV may differ): the same stage and library band as on the
+   monitor, but everything below is a rail to walk sideways with the controller. No jump row (LB/RB switch pages),
+   the top sellers as numbered tiles instead of the two-column chart, deals and free games as rails instead of grids.
+   Tiles keep the shared edge, so the couch control padding is undone. */
+.fullscreen-shell .discover-stage { min-height: clamp(580px, 82dvh, 980px); }
+.fullscreen-shell .discover-stage-head h1 { font-size: clamp(26px, 2.2vw, 36px); }
+.fullscreen-shell .discover-copy { max-width: min(820px, 56vw); gap: 16px; }
+.fullscreen-shell .discover-copy .stage-title { font-size: clamp(46px, 5vw, 92px); }
+.fullscreen-shell .discover-copy .stage-meta, .fullscreen-shell .discover-buy .store-price, .fullscreen-shell .discover-stage-note { font-size: 18px; }
+.fullscreen-shell .discover-copy .start-hero-quote { font-size: 17px; }
+.fullscreen-shell .discover-buy-source, .fullscreen-shell .owned-mark { font-size: 15px; }
+.fullscreen-shell .discover-picker { gap: 14px; }
+.fullscreen-shell .discover-picker button { width: clamp(132px, 9.5vw, 180px); min-height: 0; padding: 0; }
+.fullscreen-shell .discover-picker button:focus-visible { outline: none; transform: scale(1.1); box-shadow: 0 0 0 4px var(--color-focus), var(--lift-shadow); }
+.fullscreen-shell .discover-section { margin-bottom: 56px; }
+.fullscreen-shell .discover-rail { gap: 26px; margin: -18px calc(-1 * var(--page-gutter)) 0; padding: 22px var(--page-gutter) 30px; scroll-padding-inline: var(--page-gutter); scroll-snap-type: x proximity; }
+.fullscreen-shell .discover-rail li { flex-basis: clamp(320px, 27vw, 460px); scroll-snap-align: start; }
+.fullscreen-shell .discover-deals.discover-rail { display: flex; }
+.fullscreen-shell .discover-section .section-head h2 { font: 700 clamp(22px, 1.9vw, 30px)/1.2 var(--font-display); }
+.fullscreen-shell .discover-section .section-note { font-size: 15px; }
+/* Top sellers: the rank stands beside the capsule as a large outlined numeral, the capsule overlaps it a little. */
+.fullscreen-shell .discover-top-rail li { flex-basis: clamp(400px, 33vw, 560px); }
+.discover-tile[data-rank] { grid-template-columns: clamp(64px, 5vw, 96px) minmax(0, 1fr); }
+.discover-tile[data-rank] .store-capsule, .discover-tile[data-rank] .discover-tile-meta { grid-column: 2; }
+.tile-rank {
+  grid-row: 1; grid-column: 1; align-self: end; justify-self: end; margin: 0 -0.12em -0.06em 0;
+  color: transparent; font: 800 clamp(96px, 7.6vw, 150px)/0.8 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.06em;
+  -webkit-text-stroke: 3px var(--color-line-strong); transition: -webkit-text-stroke-color 160ms var(--ease);
+}
+.discover-tile[data-rank]:focus-visible .tile-rank, .discover-tile[data-rank]:hover .tile-rank { -webkit-text-stroke-color: var(--color-text-primary); }
+.fullscreen-shell .discover-free ul { display: flex; gap: 26px; margin: -18px calc(-1 * var(--page-gutter)) 0; padding: 22px var(--page-gutter) 30px; overflow-x: auto; scroll-padding-inline: var(--page-gutter); scroll-snap-type: x proximity; scrollbar-color: transparent transparent; }
+.fullscreen-shell .discover-free li { flex: 0 0 clamp(320px, 26vw, 440px); scroll-snap-align: start; }
+.fullscreen-shell .discover-rail:focus-within li:not(:focus-within) .store-capsule { opacity: 0.72; }
+.fullscreen-shell .discover-tile, .fullscreen-shell .pick-art { min-height: 0; padding: 0; }
+.fullscreen-shell .discover-tile:focus-visible { outline: none; box-shadow: none; }
+.fullscreen-shell .discover-tile:focus-visible .store-capsule { transform: scale(1.06); outline: 4px solid var(--color-focus); outline-offset: 4px; }
+.fullscreen-shell .discover-tile-meta strong { font-size: 17px; }
+.fullscreen-shell .discover-tile-meta .store-price { font-size: 15px; }
+.fullscreen-shell .discover-pick { gap: 40px; padding: 32px; }
+.fullscreen-shell .pick-art:focus-visible { outline: 4px solid var(--color-focus); outline-offset: 4px; transform: scale(1.03); }
+.fullscreen-shell .pick-copy h2 { font-size: clamp(34px, 3.2vw, 56px); }
+.fullscreen-shell .pick-label, .fullscreen-shell .pick-meta, .fullscreen-shell .pick-why { font-size: 16px; }
+.fullscreen-shell .discover-free .free-game { min-height: 124px; padding: 18px 20px; }
+.fullscreen-shell .discover-free .free-game:focus-visible { transform: scale(1.04); box-shadow: var(--lift-shadow); }
+.fullscreen-shell .discover-credit { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-shell .discover-picker button:focus-visible, .fullscreen-shell .discover-tile:focus-visible .store-capsule, .fullscreen-shell .pick-art:focus-visible, .fullscreen-shell .discover-free .free-game:focus-visible { transform: none; }
+}

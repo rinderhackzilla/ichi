@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { Api, StoreDetails, StoreFeatured, StoreItem, StoreTarget } from '../shared/ipc/api';
+import type { Api, GameDto, StoreDetails, StoreFeatured, StoreItem, StoreTarget } from '../shared/ipc/api';
+import { useI18n } from '../shared/i18n';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { Icon } from './Icons';
 import { MarketPanel } from './Market';
@@ -21,9 +22,10 @@ export function useStoreValue<T>(load: () => Promise<T | null>, key: string): T 
   return state?.key === key ? state.value : undefined;
 }
 
-export const useFeatured = (api: Api, enabled = true) => {
+/** `attempt` asks again after a failure ("Erneut versuchen"). */
+export const useFeatured = (api: Api, enabled = true, attempt = 0) => {
   const language = useLanguage();
-  return useStoreValue(() => enabled ? api.store.featured(language) : Promise.resolve(null), `featured:${language}:${enabled}`);
+  return useStoreValue(() => enabled ? api.store.featured(language) : Promise.resolve(null), `featured:${language}:${enabled}:${attempt}`);
 };
 
 /** `null` as target asks nothing (Store module off) and stays `null`. */
@@ -32,17 +34,8 @@ export const useStoreDetails = (api: Api, target: StoreTarget | null) => {
   return useStoreValue(() => target ? api.store.details(target, language) : Promise.resolve(null), `${JSON.stringify(target)}:${language}`);
 };
 
-function useCategories() {
-  const t = useTranslation();
-  return [
-    ['topSellers', t('Topseller', 'Top sellers')],
-    ['newReleases', t('Neuerscheinungen', 'New releases')],
-    ['comingSoon', t('Demnächst', 'Coming soon')],
-    ['specials', t('Angebote', 'Specials')],
-  ] as const satisfies readonly (readonly [StoreCategory, string])[];
-}
-
-function Price({ item }: { item: Pick<StoreItem, 'discountPercent' | 'originalPrice' | 'finalPrice' | 'currency'> }) {
+/** Steam's price: discount, crossed-out original and the final price, in Steam's currency. */
+export function StorePrice({ item }: { item: Pick<StoreItem, 'discountPercent' | 'originalPrice' | 'finalPrice' | 'currency'> }) {
   const t = useTranslation();
   const language = useLanguage();
   if (item.finalPrice == null || !item.currency) return null;
@@ -63,7 +56,7 @@ function StoreCard({ item, onOpen }: { item: StoreItem; onOpen: (appId: number) 
         <span className="store-capsule">{item.image && <img src={item.image} alt="" loading="lazy" decoding="async" draggable={false} />}</span>
         <span className="store-card-meta">
           <strong>{item.name}</strong>
-          <Price item={item} />
+          <StorePrice item={item} />
         </span>
       </button>
     </li>
@@ -81,25 +74,6 @@ export function StoreShelf({ title, items, onOpen, onAll }: { title: string; ite
         <button type="button" className="shelf-link" onClick={onAll}>{t('Alle anzeigen', 'View all')}</button>
       </div>
       <ul className="store-list">{items.map(item => <StoreCard key={item.appId} item={item} onOpen={onOpen} />)}</ul>
-    </section>
-  );
-}
-
-export function StorePage({ api, category, onCategory, onOpen }: { api: Api; category: StoreCategory; onCategory: (category: StoreCategory) => void; onOpen: (appId: number) => void }) {
-  const t = useTranslation();
-  const featured = useFeatured(api);
-  const categories = useCategories();
-  return (
-    <section className="store-page" aria-label="Steam Store">
-      <div className="page-heading"><h1>Steam Store</h1></div>
-      <div className="store-tabs" role="tablist" aria-label={t('Store-Kategorien', 'Store categories')}>
-        {categories.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={category === id} onClick={() => onCategory(id)}>{label}</button>
-        ))}
-      </div>
-      {featured === undefined ? <p className="store-note">{t('Steam Store wird geladen …', 'Loading Steam Store…')}</p>
-        : featured === null ? <p className="store-note">{t('Der Steam Store ist gerade nicht erreichbar.', 'The Steam Store is not reachable right now.')}</p>
-          : <ul className="store-grid" role="tabpanel">{featured[category].map(item => <StoreCard key={item.appId} item={item} onOpen={onOpen} />)}</ul>}
     </section>
   );
 }
@@ -142,7 +116,7 @@ export function GameMedia({ api, gameId }: { api: Api; gameId: string }) {
 }
 
 /** Store facts and description; store app pages also show the screenshots here, game pages in "Screenshots". */
-export function StoreInfo({ details, api, gallery = true }: { details: StoreDetails; api: Api; gallery?: boolean }) {
+export function StoreInfo({ details, api, gallery = true, onError }: { details: StoreDetails; api: Api; gallery?: boolean; onError?: (text: string) => void }) {
   const t = useTranslation();
   const language = useLanguage();
   const facts: [string, string | null][] = [
@@ -173,7 +147,10 @@ export function StoreInfo({ details, api, gallery = true }: { details: StoreDeta
           {facts.filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
         </dl>
         {details.features.length > 0 && <ul className="store-features" aria-label={t('Funktionen', 'Features')}>{details.features.slice(0, 10).map(f => <li key={f}>{f}</li>)}</ul>}
-        <button type="button" className="stage-button" onClick={() => void api.store.open(details.appId).catch(console.error)}>
+        <button type="button" className="stage-button" onClick={() => void api.store.open(details.appId).catch(error => {
+          console.error(error);
+          onError?.(t('Steam konnte nicht geöffnet werden.', 'Steam could not be opened.'));
+        })}>
           <Icon name="external" />{t('Im Steam Store öffnen', 'Open in Steam Store')}
         </button>
       </aside>
@@ -181,30 +158,55 @@ export function StoreInfo({ details, api, gallery = true }: { details: StoreDeta
   );
 }
 
-/** A store app outside the library. */
-export function StoreAppPage({ api, appId, onBack }: { api: Api; appId: number; onBack: () => void }) {
+/**
+ * A store app's page (from Discover or Start): the stage in the game page's language, then market data and Steam's
+ * facts. When the same game is already in the library, the page says so and leads to ICHI's own game page first.
+ */
+export function StoreAppPage({ api, appId, findOwned, onBack, onOpenGame, onError }: {
+  api: Api;
+  appId: number;
+  /** The library game with the store app's title, if any. */
+  findOwned?: (name: string) => GameDto | undefined;
+  onBack: () => void;
+  onOpenGame?: (gameId: string) => void;
+  onError?: (text: string) => void;
+}) {
   const t = useTranslation();
+  const { sourceName } = useI18n();
   const details = useStoreDetails(api, { appId });
+  const owned = details ? findOwned?.(details.name) : undefined;
+  const openSteam = () => void api.store.open(appId).catch(error => {
+    console.error(error);
+    onError?.(t('Steam konnte nicht geöffnet werden.', 'Steam could not be opened.'));
+  });
+  const art = details?.screenshots[0] ?? details?.background;
   return (
     <section className="details store-app" aria-label={details?.name ?? 'Steam Store'}>
       <div className="game-stage detail-stage">
-        <span className="hero-art" aria-hidden="true">{details?.background && <img src={details.background} alt="" decoding="async" />}</span>
+        <span className="hero-art" aria-hidden="true">{art && <img src={art} alt="" decoding="async" />}</span>
         <button type="button" className="stage-button detail-back" onClick={onBack}><Icon name="back" />{t('Zurück', 'Back')}</button>
         <div className="stage-content">
           <div className="detail-heading">
             {details?.headerImage && <img className="store-header" src={details.headerImage} alt="" decoding="async" />}
             <div>
+              <p className="hero-context">{t('Aus dem Steam Store', 'From the Steam Store')}</p>
               <h1 className="stage-title">{details?.name ?? (details === null ? t('Nicht verfügbar', 'Not available') : t('Wird geladen …', 'Loading…'))}</h1>
-              <p className="stage-meta">Steam Store{details?.price && ` · ${details.price}`}{details?.isFree && ` · ${t('Kostenlos', 'Free')}`}</p>
+              <p className="stage-meta">
+                {details?.isFree ? t('Kostenlos', 'Free') : details?.price && (details.discountPercent ? `${details.price} (−${details.discountPercent} %)` : details.price)}
+                {owned && <span className="owned-mark"><span className="signet" aria-hidden="true" />{t(`In deiner Bibliothek (${sourceName[owned.platform]})`, `In your library (${sourceName[owned.platform]})`)}</span>}
+              </p>
             </div>
           </div>
           <div className="detail-actions">
-            <button type="button" className="primary" onClick={() => void api.store.open(appId).catch(console.error)}>{t('Im Steam Store öffnen', 'Open in Steam Store')}</button>
+            {owned && onOpenGame && <button type="button" className="primary" onClick={() => onOpenGame(owned.gameId)}>{t('Zur Spielseite', 'Go to game page')}</button>}
+            <button type="button" className={owned && onOpenGame ? 'stage-button' : 'primary'} onClick={openSteam}>
+              {owned && onOpenGame && <Icon name="external" />}{t('Im Steam Store öffnen', 'Open in Steam Store')}
+            </button>
           </div>
         </div>
       </div>
       <MarketPanel api={api} target={{ appId }} />
-      {details && <StoreInfo details={details} api={api} />}
+      {details && <StoreInfo details={details} api={api} onError={onError} />}
       {details === null && <p className="store-note">{t('Zu diesem Titel liefert Steam gerade keine Details.', 'Steam returns no details for this title right now.')}</p>}
     </section>
   );

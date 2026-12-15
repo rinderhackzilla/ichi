@@ -93,18 +93,18 @@ it('keeps the previous setting and shows a storage error if saving fails', async
 
 const openCategory = (name: RegExp) => fireEvent.click(within(screen.getByRole('navigation', { name: /Einstellungskategorien|Settings categories/ })).getByRole('button', { name }));
 
-it('groups the settings and hides the Store when it is switched off', async () => {
+it('groups the settings and hides Discover when the Store is switched off', async () => {
   const api = createMockApi();
   renderLibrary(<App api={api} />);
   await screen.findByText('Beispielspiel', { selector: 'strong' });
-  expect(navigation().getByRole('button', { name: 'Store' })).toBeTruthy();
+  expect(navigation().getByRole('button', { name: 'Entdecken' })).toBeTruthy();
   openSettings();
   expect(screen.getByRole('region', { name: 'Start und Fenster' })).toBeTruthy();
   openCategory(/^Module$/);
-  const store = screen.getByRole('switch', { name: /Store in der Navigation/ });
+  const store = screen.getByRole('switch', { name: /Steam Store in Entdecken/ });
   await waitFor(() => expect(store.matches(':disabled')).toBe(false));
   fireEvent.click(store);
-  await waitFor(() => expect(navigation().queryByRole('button', { name: 'Store' })).toBeNull());
+  await waitFor(() => expect(navigation().queryByRole('button', { name: 'Entdecken' })).toBeNull());
   expect(api.calls.at(-1)).toEqual(['settingsSet', { ...defaultPreferences, showStore: false }]);
 });
 
