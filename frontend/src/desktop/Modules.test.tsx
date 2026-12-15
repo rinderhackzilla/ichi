@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMockApi, mockGame } from '../shared/ipc/mock';
 import { defaultPreferences } from '../shared/settings';
-import { playUiSound, setAudioContextForTests, soundForKey } from '../shared/sounds';
+import { playWith, setAudioContextForTests, soundForKey } from '../shared/sounds';
 import { App } from './App';
 import { renderLibrary } from './testUtils';
 
@@ -108,14 +108,14 @@ it('synthesises short interface sounds and stays silent without audio', () => {
   expect(soundForKey('Escape')).toBe('back');
   expect(soundForKey('a')).toBeNull();
   setAudioContextForTests(null);
-  expect(() => playUiSound('move')).not.toThrow();
+  expect(() => playWith('builtin:ichi', 'move', 60)).not.toThrow();
 
   const param = () => ({ setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() });
   const oscillator = { type: '', frequency: param(), connect: vi.fn((node: unknown) => node), start: vi.fn(), stop: vi.fn() };
   const gain = { gain: param(), connect: vi.fn() };
   const audio = { currentTime: 1, destination: {}, state: 'running', resume: vi.fn(), createOscillator: () => oscillator, createGain: () => gain };
   setAudioContextForTests(audio as never);
-  playUiSound('select');
+  playWith('builtin:ichi', 'select', 60);
   expect(oscillator.frequency.setValueAtTime).toHaveBeenCalledWith(660, 1);
   expect(oscillator.frequency.linearRampToValueAtTime).toHaveBeenCalledWith(990, expect.closeTo(1.09, 5));
   expect(gain.connect).toHaveBeenCalledWith(audio.destination);

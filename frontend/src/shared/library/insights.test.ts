@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Friend } from '../ipc/api';
 import { mockGame } from '../ipc/mock';
-import { friendChanges, libraryStats, pickRandomGame } from './insights';
+import { backlogEstimate, friendChanges, libraryStats, pickRandomGame } from './insights';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const daysAgo = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
@@ -74,5 +74,25 @@ describe('friendChanges', () => {
     const before = [friend('a', 'offline'), friend('b', 'online'), friend('c', 'inGame', 'X'), friend('d', 'online')];
     const after = [friend('a', 'online'), friend('b', 'inGame', 'Y'), friend('c', 'inGame', 'X'), friend('d', 'offline'), friend('new', 'online')];
     expect(friendChanges(before, after).map(c => [c.friend.id, c.kind])).toEqual([['a', 'online'], ['b', 'startedGame']]);
+  });
+});
+
+describe('HowLongToBeat times (ADR-0022)', () => {
+  const games = [
+    mockGame({ gameId: 'short', playtimeMinutes: 60 }),
+    mockGame({ gameId: 'long', playtimeMinutes: 0 }),
+    mockGame({ gameId: 'done', playtimeMinutes: 500 }),
+    mockGame({ gameId: 'none' }),
+  ];
+  const lengths = new Map([['short', 300], ['long', 3000], ['done', 480]]);
+
+  it('picks only short, unfinished games in the short mode and falls back without times', () => {
+    for (const roll of [0, 0.5, 0.99]) expect(pickRandomGame(games, () => roll, NOW, undefined, 'short', lengths)?.gameId).toBe('short');
+    expect(pickRandomGame(games, () => 0, NOW, 'short', 'short', lengths)).not.toBeNull();
+  });
+
+  it('adds up what is left of the noted main stories', () => {
+    expect(backlogEstimate(games, lengths)).toEqual({ games: 2, minutes: 240 + 3000 });
+    expect(backlogEstimate(games, new Map())).toEqual({ games: 0, minutes: 0 });
   });
 });

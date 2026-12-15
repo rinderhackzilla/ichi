@@ -29,8 +29,8 @@ export const commands = {
 	playHistory: (gameId: string | null, days: number, options?: InvokeOptions) => typedError<PlaySessionDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("play_history", { gameId, days }, options)),
 	/**  "Zum Spiel wechseln" (ADR-0007): one attempt; `FOCUS_WINDOW_FAILED` also when the game is not running. */
 	gameFocusWindow: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_focus_window", { gameId }, options)),
-	settingsGet: (options?: InvokeOptions) => typedError<SettingsDto, IpcError_Serialize>(__TAURI_INVOKE("settings_get", undefined, options)),
-	settingsSet: (preferences: UserPreferences, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("settings_set", { preferences }, options)),
+	settingsGet: (options?: InvokeOptions) => typedError<SettingsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("settings_get", undefined, options)),
+	settingsSet: (preferences: UserPreferences_Deserialize, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("settings_set", { preferences }, options)),
 	windowSetFullscreen: (fullscreen: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("window_set_fullscreen", { fullscreen }, options)),
 	appQuit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_quit", undefined, options),
 	sourceList: (options?: InvokeOptions) => typedError<SourceDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("source_list", undefined, options)),
@@ -92,6 +92,14 @@ export const commands = {
 	collectionRename: (id: string, name: string, options?: InvokeOptions) => typedError<CollectionSaveDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("collection_rename", { id, name }, options)),
 	collectionDelete: (id: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("collection_delete", { id }, options)),
 	collectionSetGame: (collectionId: string, gameId: string, member: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("collection_set_game", { collectionId, gameId, member }, options)),
+	gameLengthsList: (options?: InvokeOptions) => typedError<GameLengthDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("game_lengths_list", undefined, options)),
+	/**  Saves the user's times for a game; all empty removes them. `hltb` is a pasted link or number, empty for none. */
+	gameLengthSet: (gameId: string, mainMinutes: number | null, extraMinutes: number | null, completeMinutes: number | null, hltb: string | null, options?: InvokeOptions) => typedError<GameLengthProblem | null, IpcError_Serialize>(__TAURI_INVOKE("game_length_set", { gameId, mainMinutes, extraMinutes, completeMinutes, hltb }, options)),
+	/**  Opens HowLongToBeat in the browser: the game's page when its number is known, otherwise a search for the title. */
+	hltbOpen: (hltbId: number | null, title: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("hltb_open", { hltbId, title }, options)),
+	soundPacksList: (options?: InvokeOptions) => typedError<SoundPacksDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("sound_packs_list", undefined, options)),
+	/**  Shows the sound folder in Explorer. */
+	soundFolderOpen: (options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("sound_folder_open", undefined, options)),
 	friendsList: (options?: InvokeOptions) => typedError<FriendsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("friends_list", undefined, options)),
 };
 
@@ -521,6 +529,33 @@ export type GameDto_Serialize = {
 	manualOverlaps: ManualOverlapDto[],
 };
 
+export type GameLengthDto = GameLengthDto_Serialize | GameLengthDto_Deserialize;
+
+export type GameLengthDto_Deserialize = {
+	gameId: string,
+	mainMinutes?: number | null,
+	extraMinutes?: number | null,
+	completeMinutes?: number | null,
+	/**  HowLongToBeat's game number, when the user pasted a link. */
+	hltbId?: number | null,
+};
+
+export type GameLengthDto_Serialize = {
+	gameId: string,
+	mainMinutes: number | null,
+	extraMinutes: number | null,
+	completeMinutes: number | null,
+	/**  HowLongToBeat's game number, when the user pasted a link. */
+	hltbId: number | null,
+};
+
+/**  Why times were refused; the UI shows it next to the form. */
+export type GameLengthProblem = 
+/**  The pasted text is neither a HowLongToBeat game link nor its number. */
+"invalidLink" | 
+/**  A time is outside 1 minute to 1000 hours. */
+"invalidValue";
+
 /**  Status of one game changed (ADR-0007); same values as in `library_list`. */
 export type GameStatusChanged = GameStatusChanged_Serialize | GameStatusChanged_Deserialize;
 
@@ -637,6 +672,38 @@ export type MarketInfoDto_Serialize = {
 
 export type MinimizeBehavior = "keepMode" | "windowed";
 
+/**
+ *  ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+ *  knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+ */
+export type PageLayouts = PageLayouts_Serialize | PageLayouts_Deserialize;
+
+/**
+ *  ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+ *  knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+ */
+export type PageLayouts_Deserialize = {
+	start?: PageSection[],
+	home?: PageSection[],
+	game?: PageSection[],
+};
+
+/**
+ *  ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+ *  knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+ */
+export type PageLayouts_Serialize = {
+	start: PageSection[],
+	home: PageSection[],
+	game: PageSection[],
+};
+
+/**  ADR-0022: one section of a page and whether it shows. */
+export type PageSection = {
+	id: string,
+	visible: boolean,
+};
+
 export type PickedExe = {
 	pickRef: string,
 	displayPath: string,
@@ -722,14 +789,56 @@ export type SessionEnded = {
 /**  Session origin, set only while `running` (CD RQ-LS1). */
 export type SessionOriginDto = "ichi_launch" | "detected";
 
-export type SettingsDto = {
-	preferences: UserPreferences,
+export type SettingsDto = SettingsDto_Serialize | SettingsDto_Deserialize;
+
+export type SettingsDto_Deserialize = {
+	preferences: UserPreferences_Deserialize,
+	version: string,
+	fullscreen: boolean,
+};
+
+export type SettingsDto_Serialize = {
+	preferences: UserPreferences_Serialize,
 	version: string,
 	fullscreen: boolean,
 };
 
 export type SgdbError = {
 	code: string,
+};
+
+export type SoundPackDto = SoundPackDto_Serialize | SoundPackDto_Deserialize;
+
+export type SoundPackDto_Deserialize = {
+	id: string,
+	name: string,
+	author?: string | null,
+	description?: string | null,
+	/**  `move`, `select`, `back`, `open`, `launch`, `toast`, `music`. */
+	events: string[],
+};
+
+export type SoundPackDto_Serialize = {
+	id: string,
+	name: string,
+	author: string | null,
+	description: string | null,
+	/**  `move`, `select`, `back`, `open`, `launch`, `toast`, `music`. */
+	events: string[],
+};
+
+export type SoundPacksDto = SoundPacksDto_Serialize | SoundPacksDto_Deserialize;
+
+export type SoundPacksDto_Deserialize = {
+	/**  The folder the user puts packs into. */
+	folder: string,
+	packs: SoundPackDto_Deserialize[],
+};
+
+export type SoundPacksDto_Serialize = {
+	/**  The folder the user puts packs into. */
+	folder: string,
+	packs: SoundPackDto_Serialize[],
 };
 
 export type SourceChanged = {
@@ -892,8 +1001,10 @@ export type SuggestMode =
 "mixed" | 
 /**  Installed games never or barely played. */
 "backlog" | 
-/**  Installed games not played for 90 days or more. */
+/**  Installed games not played for 30 days or more. */
 "forgotten" | 
+/**  ADR-0022: installed, unfinished games whose noted main story takes 10 hours or less. */
+"short" | 
 /**  Any installed game, all equally likely. */
 "random";
 
@@ -917,7 +1028,9 @@ export type Theme =
 /**  ADR-0021: the Rosé Pine palette (MIT). */
 "rosePine";
 
-export type UserPreferences = {
+export type UserPreferences = UserPreferences_Serialize | UserPreferences_Deserialize;
+
+export type UserPreferences_Deserialize = {
 	language: Language,
 	startupMode: StartupMode,
 	minimizeBehavior: MinimizeBehavior,
@@ -955,6 +1068,66 @@ export type UserPreferences = {
 	corners: Corners,
 	/**  ADR-0021 style patch: focused covers glow in the accent colour. */
 	coverGlow: boolean,
+	/**  ADR-0022 module: own HowLongToBeat times on game pages, in Stats and for suggestions. */
+	howLongToBeat: boolean,
+	/**  ADR-0022: the sound pack for the fullscreen sounds, a built-in one or a folder in `<data>\sounds`. */
+	soundPack: string,
+	/**  Volume of the navigation sounds, 0–100. */
+	uiVolume: number,
+	/**  ADR-0022: the pack's menu music in the fullscreen mode, paused while a game runs. */
+	menuMusic: boolean,
+	musicVolume: number,
+	pageLayouts: PageLayouts_Deserialize,
+};
+
+export type UserPreferences_Serialize = {
+	language: Language,
+	startupMode: StartupMode,
+	minimizeBehavior: MinimizeBehavior,
+	libraryView: LibraryView,
+	librarySort: LibrarySort,
+	defaultPlatforms: PlatformDto[],
+	installedOnly: boolean,
+	favoritesOnly: boolean,
+	showTechnicalComponents: boolean,
+	showHidden: boolean,
+	continuePlaying: boolean,
+	continuePlayingLimit: number,
+	coverSize: CoverSize,
+	/**  ADR-0019: current players and best prices on game pages (public APIs, no account data). */
+	marketData: boolean,
+	theme: Theme,
+	accent: Accent,
+	/**  Opaque surfaces instead of glass (also for slow GPUs). */
+	reduceTransparency: boolean,
+	/**  No animations, also when Windows does not ask for it. */
+	reduceMotion: boolean,
+	textScale: TextScale,
+	startView: StartView,
+	/**  ADR-0020: a short notice when a friend comes online or starts a game. */
+	friendAlerts: boolean,
+	/**  The Store page in the navigation (ADR-0017); off hides it everywhere. */
+	showStore: boolean,
+	/**  ADR-0021 module: currently free games from GamerPower on the Start pages. */
+	freeGames: boolean,
+	/**  ADR-0021 module: short synthesized sounds for navigation in the fullscreen mode. */
+	uiSounds: boolean,
+	suggestMode: SuggestMode,
+	/**  ADR-0021 module: a shelf per collection on the Start pages. */
+	collectionShelves: boolean,
+	corners: Corners,
+	/**  ADR-0021 style patch: focused covers glow in the accent colour. */
+	coverGlow: boolean,
+	/**  ADR-0022 module: own HowLongToBeat times on game pages, in Stats and for suggestions. */
+	howLongToBeat: boolean,
+	/**  ADR-0022: the sound pack for the fullscreen sounds, a built-in one or a folder in `<data>\sounds`. */
+	soundPack: string,
+	/**  Volume of the navigation sounds, 0–100. */
+	uiVolume: number,
+	/**  ADR-0022: the pack's menu music in the fullscreen mode, paused while a game runs. */
+	menuMusic: boolean,
+	musicVolume: number,
+	pageLayouts: PageLayouts_Serialize,
 };
 
 export type WindowModeChanged = {

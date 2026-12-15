@@ -10,6 +10,7 @@ mod logging;
 mod manual_commands;
 mod market_commands;
 mod module_commands;
+mod sound;
 mod settings;
 mod sgdb;
 mod source_commands;
@@ -90,6 +91,11 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             module_commands::collection_rename,
             module_commands::collection_delete,
             module_commands::collection_set_game,
+            module_commands::game_lengths_list,
+            module_commands::game_length_set,
+            module_commands::hltb_open,
+            module_commands::sound_packs_list,
+            module_commands::sound_folder_open,
             friends_commands::friends_list
         ])
         .events(collect_events![
@@ -211,6 +217,7 @@ fn main() {
         .invoke_handler(builder.invoke_handler())
         .on_window_event(settings::handle_window_event)
         .register_asynchronous_uri_scheme_protocol("ichi-img", cover::handle)
+        .register_asynchronous_uri_scheme_protocol("ichi-sound", sound::handle)
         .setup(move |app| {
             builder.mount_events(app);
             // Start step 2 (ADR-0001). Logs are diagnostics only: a failure must not stop ICHI.

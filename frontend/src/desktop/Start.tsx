@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { visibleSections, type SectionId } from '../shared/layout';
 import { formatDuration, useI18n } from '../shared/i18n';
 import type { Api, Collection, GameDto, UserPreferences } from '../shared/ipc/api';
 import { recentGames, selectVisibleGames } from '../shared/library/select';
@@ -13,8 +14,8 @@ import { primaryAction, type useGameActions } from './useGameActions';
 type Actions = ReturnType<typeof useGameActions>;
 
 /**
- * Desktop start: the last played games, collection shelves, free games, then Steam deals and store categories.
- * The full library has its own page.
+ * Desktop start: by default the hero, the last played games, collection shelves, free games, then Steam deals and
+ * store categories; Settings → Seiten changes order and visibility (ADR-0022). The full library has its own page.
  */
 export function Start({ api, games, preferences, collections = [], actions, onSelect, onStoreApp, onStore, onLibrary }: {
   api: Api;
@@ -30,33 +31,41 @@ export function Start({ api, games, preferences, collections = [], actions, onSe
   const t = useTranslation();
   const language = useLanguage();
   const { ui } = useI18n();
-  const featured = useFeatured(api, preferences.showStore);
+  const order0 = visibleSections('start', preferences);
+  const featured = useFeatured(api, order0.includes('deals') || order0.includes('store'));
   const visible = selectVisibleGames(games, preferences, 'desktop', language);
   const recent = recentGames(visible, preferences.continuePlaying ? preferences.continuePlayingLimit : 3, language);
   const spotlight = recent.length ? recent.slice(0, 3) : visible.filter(game => game.heroId).slice(0, 3);
 
+  const shelfClass = preferences.coverSize === 'compact' ? 'library compact-covers' : 'library';
+  // ADR-0022: the sections in the order and visibility from Settings → Seiten.
+  const sections: Record<SectionId<'start'>, () => ReactNode> = {
+    hero: () => spotlight.length > 0 && <StartHero api={api} games={spotlight} actions={actions} onSelect={onSelect} />,
+    continue: () => recent.length > 0 && (
+      <div className={shelfClass}>
+        <GameShelf title={ui.continuePlaying} games={recent} onSelect={onSelect} actions={actions} recent />
+      </div>
+    ),
+    libraryButton: () => visible.length > 0 && (
+      <button type="button" className="start-library" onClick={onLibrary}>
+        <Icon name="library" />{t(`Ganze Bibliothek · ${visible.length} Spiele`, `Full library · ${visible.length} games`)}
+      </button>
+    ),
+    collections: () => collections.length > 0 && (
+      <div className={shelfClass}>
+        <CollectionShelves collections={collections} games={visible} onSelect={onSelect} actions={actions} />
+      </div>
+    ),
+    freeGames: () => <FreeGames api={api} enabled />,
+    deals: () => featured && <DealTiles featured={featured} onOpen={onStoreApp} />,
+    store: () => <StoreRail featured={featured} onOpen={onStoreApp} onAll={onStore} />,
+  };
+  const order = order0 as SectionId<'start'>[];
+
   return (
     <div className="start">
       <h1 className="sr-only">Start</h1>
-      {spotlight.length > 0 && <StartHero api={api} games={spotlight} actions={actions} onSelect={onSelect} />}
-      {preferences.continuePlaying && recent.length > 0 && (
-        <div className={preferences.coverSize === 'compact' ? 'library compact-covers' : 'library'}>
-          <GameShelf title={ui.continuePlaying} games={recent} onSelect={onSelect} actions={actions} recent />
-        </div>
-      )}
-      {visible.length > 0 && (
-        <button type="button" className="start-library" onClick={onLibrary}>
-          <Icon name="library" />{t(`Ganze Bibliothek · ${visible.length} Spiele`, `Full library · ${visible.length} games`)}
-        </button>
-      )}
-      {preferences.collectionShelves && collections.length > 0 && (
-        <div className={preferences.coverSize === 'compact' ? 'library compact-covers' : 'library'}>
-          <CollectionShelves collections={collections} games={visible} onSelect={onSelect} actions={actions} />
-        </div>
-      )}
-      <FreeGames api={api} enabled={preferences.freeGames} />
-      {preferences.showStore && featured && <DealTiles featured={featured} onOpen={onStoreApp} />}
-      {preferences.showStore && <StoreRail featured={featured} onOpen={onStoreApp} onAll={onStore} />}
+      {order.map(id => <Fragment key={id}>{sections[id]()}</Fragment>)}
     </div>
   );
 }

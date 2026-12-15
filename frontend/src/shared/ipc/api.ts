@@ -1,5 +1,5 @@
 import { commands, events } from './generated/bindings';
-import type { AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, GameLengthDto, GameLengthProblem, PageLayouts_Serialize, SoundPacksDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
@@ -13,6 +13,11 @@ export type FreeGames = FreeGamesDto_Serialize;
 export type Giveaway = FreeGames['items'][number];
 export type Collection = CollectionDto;
 export type CollectionSave = CollectionSaveDto_Serialize;
+export type GameLength = GameLengthDto;
+export type { GameLengthProblem };
+export type SoundPacks = SoundPacksDto_Serialize;
+export type SoundPack = SoundPacks['packs'][number];
+export type PageLayouts = PageLayouts_Serialize;
 export type Friend = Friends['friends'][number];
 export type FriendSource = Friends['sources'][number];
 /** Exactly one of both: a library game or a Steam store app. */
@@ -127,6 +132,16 @@ export const modulesApi = {
   renameCollection: (id: string, name: string): Promise<CollectionSave> => unwrap(commands.collectionRename(id, name)),
   deleteCollection: (id: string) => complete(commands.collectionDelete(id)),
   setCollectionGame: (collectionId: string, gameId: string, member: boolean) => complete(commands.collectionSetGame(collectionId, gameId, member)),
+  /** ADR-0022: the user's own HowLongToBeat times. */
+  gameLengths: (): Promise<GameLength[]> => unwrap(commands.gameLengthsList()),
+  /** All times empty removes them; `hltb` is a pasted link or number. Resolves to a problem or null. */
+  setGameLength: (gameId: string, main: number | null, extra: number | null, complete: number | null, hltb: string | null): Promise<GameLengthProblem | null> =>
+    unwrap(commands.gameLengthSet(gameId, main, extra, complete, hltb)),
+  /** Opens HowLongToBeat in the browser: the game's page, or a search for the title. */
+  openHltb: (hltbId: number | null, title: string) => complete(commands.hltbOpen(hltbId, title)),
+  /** ADR-0022: sound packs in the sound folder. */
+  soundPacks: (): Promise<SoundPacks> => unwrap(commands.soundPacksList()),
+  openSoundFolder: () => complete(commands.soundFolderOpen()),
 };
 
 export const api: Api = {

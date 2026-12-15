@@ -555,3 +555,39 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
 .collection-picker form input { flex: 1; }
 .collection-manager form.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; }
 .collection-manager fieldset { margin: 0; }
+
+/* ---------- ADR-0022: game length (HowLongToBeat), sound packs, page sections ---------- */
+.game-length { margin: 8px 0 32px; }
+.game-length > h2 { margin: 0 0 10px; color: var(--color-text-secondary); font: 650 12px/1.4 var(--font); letter-spacing: 0.08em; text-transform: uppercase; }
+.length-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; max-width: 720px; margin: 0 0 14px; }
+.length-values > div { display: grid; gap: 2px; padding: 14px 18px; border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg); }
+.length-values > div:first-child { background: linear-gradient(130deg, var(--color-accent-soft), var(--glass-bg) 70%); border-color: var(--color-accent-line); }
+.length-values dt { color: var(--color-text-secondary); font-size: 12.5px; }
+.length-values dd { margin: 0; font: 720 24px/1.15 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.length-progress { display: grid; gap: 8px; max-width: 720px; margin: 0 0 14px; }
+.length-progress p { margin: 0; color: var(--color-text-secondary); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.length-bar { display: block; height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--glass-line); }
+.length-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width 240ms var(--ease); }
+.length-empty { margin: 0 0 12px; color: var(--color-text-secondary); font-size: 14px; }
+.length-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.length-actions button { display: inline-flex; gap: 8px; align-items: center; }
+.length-form fieldset {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 720px; margin: 14px 0 0; padding: 16px 18px;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg);
+}
+.length-form label { display: grid; gap: 4px; color: var(--color-text-secondary); font-size: 12.5px; }
+.length-form input { width: 100%; }
+.length-form .length-link, .length-problem, .length-form-actions { grid-column: 1 / -1; }
+.length-problem { margin: 0; color: var(--color-status-danger); font-size: 13px; }
+.length-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.length-note { margin: 10px 0 0; color: var(--color-text-tertiary); font-size: 12px; }
+.sound-settings .settings-row input[type=range] { flex: 0 0 auto; width: min(240px, 40%); accent-color: var(--color-accent); }
+.settings-row > .sound-preview-buttons, .settings-row > .sound-folder-buttons { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.sound-preview-buttons button { padding: 6px 12px; font-size: 13px; }
+.page-sections { margin: 0; list-style: none; }
+.page-section { gap: 14px; }
+.page-section[data-hidden] > span:first-child { color: var(--color-text-tertiary); }
+.settings-row > .page-section-move { display: flex; flex: 0 0 auto; gap: 4px; }
+.page-section-move button { min-width: 36px; padding: 6px 10px; }
+.link-button { padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.fullscreen-shell .length-values dd { font-size: 28px; }

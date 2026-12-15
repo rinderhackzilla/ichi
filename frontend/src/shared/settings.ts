@@ -8,6 +8,8 @@ export const defaultPreferences: UserPreferences = {
   marketData: true, theme: 'graphite', accent: 'blue', reduceTransparency: false,
   reduceMotion: false, textScale: 'normal', startView: 'home', friendAlerts: true, showStore: true,
   freeGames: true, uiSounds: false, suggestMode: 'mixed', collectionShelves: true, corners: 'standard', coverGlow: false,
+  howLongToBeat: true, soundPack: 'builtin:ichi', uiVolume: 60, menuMusic: false, musicVolume: 40,
+  pageLayouts: { start: [], home: [], game: [] },
 };
 
 export function useSettings(api: Api) {

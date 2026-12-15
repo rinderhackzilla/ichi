@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import type { GameDto } from '../shared/ipc/api';
 import { formatDuration, useI18n } from '../shared/i18n';
-import { libraryStats } from '../shared/library/insights';
+import { backlogEstimate, libraryStats } from '../shared/library/insights';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { CoverArt } from './CoverArt';
 
@@ -12,11 +12,12 @@ export function formatHours(minutes: number, language = 'de'): string {
   return `${Math.round(minutes / 60).toLocaleString(language)} h`;
 }
 
-export function StatsPage({ games, history, onOpenGame, onRandom }: { games: GameDto[]; history?: ReactNode; onOpenGame: (gameId: string) => void; onRandom: () => void }) {
+export function StatsPage({ games, history, mainStory, onOpenGame, onRandom }: { games: GameDto[]; history?: ReactNode; mainStory?: ReadonlyMap<string, number>; onOpenGame: (gameId: string) => void; onRandom: () => void }) {
   const t = useTranslation();
   const language = useLanguage();
   const { sourceName, formatAgo } = useI18n();
   const stats = libraryStats(games);
+  const backlog = mainStory && mainStory.size > 0 ? backlogEstimate(games, mainStory) : null;
   const topMinutes = stats.platforms[0]?.minutes || 1;
   const topGame = stats.mostPlayed[0]?.playtimeMinutes || 1;
   const share = (value: number, whole: number) => `${Math.max(2, Math.round((value / whole) * 100))}%`;
@@ -32,6 +33,10 @@ export function StatsPage({ games, history, onOpenGame, onRandom }: { games: Gam
         <div className="stats-tile"><span>{t('Spiele', 'Games')}</span><strong>{stats.games}</strong><small>{t(`${stats.installed} installiert`, `${stats.installed} installed`)}</small></div>
         <div className="stats-tile"><span>{t('Nie gespielt', 'Never played')}</span><strong>{stats.neverPlayed}</strong><small>{stats.games ? t(`${Math.round((stats.neverPlayed / stats.games) * 100)} % der Bibliothek`, `${Math.round((stats.neverPlayed / stats.games) * 100)} % of the library`) : ''}</small></div>
         <div className="stats-tile"><span>{t('Favoriten', 'Favorites')}</span><strong>{stats.favorites}</strong></div>
+        {backlog && (
+          <div className="stats-tile"><span>{t('Noch zu spielen', 'Left to play')}</span><strong>{formatHours(backlog.minutes, language)}</strong>
+            <small>{t(`Hauptgeschichten von ${backlog.games} ${backlog.games === 1 ? 'Spiel' : 'Spielen'}, laut deinen HowLongToBeat-Zeiten`, `Main stories of ${backlog.games} ${backlog.games === 1 ? 'game' : 'games'}, from your HowLongToBeat times`)}</small></div>
+        )}
       </div>
 
       {history}

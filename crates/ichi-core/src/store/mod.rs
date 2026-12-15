@@ -18,6 +18,7 @@ pub const MIGRATIONS: &[&str] = &[
     include_str!("0007_onboarding.sql"),
     include_str!("0008_platforms.sql"),
     include_str!("0009_collections.sql"),
+    include_str!("0010_game_length.sql"),
 ];
 const LEGACY_EPIC_MIGRATION: &str =
     "-- 0005: upgrade the legacy Epic test-build schema when present.";

@@ -390,6 +390,70 @@ pub fn set_collection_game(
     Ok(())
 }
 
+/// How long a game takes (ADR-0022), as the user noted it; every value is optional.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GameLength {
+    pub game_id: String,
+    pub main_minutes: Option<u32>,
+    pub extra_minutes: Option<u32>,
+    pub complete_minutes: Option<u32>,
+    pub hltb_id: Option<u32>,
+}
+
+pub const MAX_LENGTH_MINUTES: u32 = 60_000;
+
+impl GameLength {
+    /// Every value in range; an entry without any value is a deletion.
+    pub fn is_valid(&self) -> bool {
+        let minutes = |v: Option<u32>| v.is_none_or(|m| (1..=MAX_LENGTH_MINUTES).contains(&m));
+        minutes(self.main_minutes)
+            && minutes(self.extra_minutes)
+            && minutes(self.complete_minutes)
+            && self.hltb_id.is_none_or(|id| (1..=99_999_999).contains(&id))
+    }
+
+    fn is_empty(&self) -> bool {
+        self.main_minutes.is_none() && self.extra_minutes.is_none() && self.complete_minutes.is_none() && self.hltb_id.is_none()
+    }
+}
+
+/// All noted game lengths.
+pub fn game_lengths(conn: &Connection) -> rusqlite::Result<Vec<GameLength>> {
+    let mut statement = conn.prepare(
+        "SELECT game_id, main_minutes, extra_minutes, complete_minutes, hltb_id FROM game_length ORDER BY game_id",
+    )?;
+    let rows = statement.query_map([], |r| {
+        Ok(GameLength {
+            game_id: r.get(0)?,
+            main_minutes: r.get(1)?,
+            extra_minutes: r.get(2)?,
+            complete_minutes: r.get(3)?,
+            hltb_id: r.get(4)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// Saves (or, without any value, removes) a game's length. `Ok(false)`: no such game or a value out of range.
+pub fn set_game_length(conn: &Connection, length: &GameLength, now: &str) -> rusqlite::Result<bool> {
+    let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM game WHERE id = ?1)", [&length.game_id], |r| r.get(0))?;
+    if !exists || !length.is_valid() {
+        return Ok(false);
+    }
+    if length.is_empty() {
+        conn.execute("DELETE FROM game_length WHERE game_id = ?1", [&length.game_id])?;
+    } else {
+        conn.execute(
+            "INSERT INTO game_length (game_id, main_minutes, extra_minutes, complete_minutes, hltb_id, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(game_id) DO UPDATE SET main_minutes = ?2, extra_minutes = ?3, complete_minutes = ?4,
+                 hltb_id = ?5, updated_at = ?6",
+            params![length.game_id, length.main_minutes, length.extra_minutes, length.complete_minutes, length.hltb_id, now],
+        )?;
+    }
+    Ok(true)
+}
+
 /// Hides a game from the library (it stays in the database with its playtime); `false` shows it again.
 pub fn set_game_hidden(conn: &Connection, game_id: &str, hidden: bool) -> rusqlite::Result<bool> {
     conn.execute(

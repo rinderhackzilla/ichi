@@ -1,4 +1,4 @@
-import type { Api, Collection, CollectionSave, FreeGames, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
+import type { Api, Collection, CollectionSave, FreeGames, GameLength, SoundPacks, Friends, MarketInfo, SettingsDto, StoreDetails, StoreFeatured } from './api';
 import { defaultPreferences } from '../settings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
@@ -73,6 +73,8 @@ export interface MockData {
   sessions: PlaySession[];
   freeGames: FreeGames;
   collections: Collection[];
+  gameLengths: GameLength[];
+  soundPacks: SoundPacks;
 }
 
 /** Test double only; the app uses the generated bindings. */
@@ -96,6 +98,8 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     sessions: [],
     freeGames: { enabled: true, items: [] },
     collections: [],
+    gameLengths: [],
+    soundPacks: { folder: 'C:\\Users\\Joe\\AppData\\Roaming\\ichi\\sounds', packs: [] },
     ...initial,
   };
   const library = new Set<() => void>();
@@ -166,6 +170,24 @@ export function createMockApi(initial: Partial<MockData> = {}) {
           : { ...c, gameIds: member ? (c.gameIds.includes(gameId) ? c.gameIds : [...c.gameIds, gameId]) : c.gameIds.filter(id => id !== gameId) });
         collectionsChanged();
       },
+      gameLengths: async () => data.gameLengths.map(l => ({ ...l })),
+      setGameLength: async (gameId: string, main: number | null, extra: number | null, complete: number | null, hltb: string | null) => {
+        calls.push(['setGameLength', gameId, main, extra, complete, hltb]);
+        const link = hltb?.trim() ?? '';
+        const match = /^(?:https?:\/\/(?:www\.)?howlongtobeat\.com\/game\/)?(\d{1,8})(?:\D.*)?$/.exec(link);
+        if (link && !match) return 'invalidLink' as const;
+        const values = [main, extra, complete];
+        if (values.some(v => v !== null && (v < 1 || v > 60000))) return 'invalidValue' as const;
+        const hltbId = match ? Number(match[1]) : null;
+        data.gameLengths = data.gameLengths.filter(l => l.gameId !== gameId);
+        if (values.some(v => v !== null) || hltbId !== null)
+          data.gameLengths = [...data.gameLengths, { gameId, mainMinutes: main, extraMinutes: extra, completeMinutes: complete, hltbId }];
+        collectionsChanged();
+        return null;
+      },
+      openHltb: async (hltbId: number | null, title: string) => void calls.push(['openHltb', hltbId, title]),
+      soundPacks: async () => (calls.push(['soundPacks']), data.soundPacks),
+      openSoundFolder: async () => void calls.push(['openSoundFolder']),
     },
     friendsList: async () => data.friends,
     store: {

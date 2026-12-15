@@ -3,13 +3,14 @@ import { useI18n } from '../shared/i18n';
 import type { GameDto, UserPreferences } from '../shared/ipc/api';
 import { languages, useTranslation } from '../shared/locale';
 import type { useSettings } from '../shared/settings';
+import { PageLayoutSettings } from './PageLayoutSettings';
 
-export type SettingsCategory = 'general' | 'appearance' | 'library' | 'modules' | 'sources' | 'artwork' | 'controls';
+export type SettingsCategory = 'general' | 'appearance' | 'library' | 'pages' | 'modules' | 'sources' | 'artwork' | 'controls';
 
 /** Categories whose rows are user preferences (one save path, one disabled state). */
-const PREFERENCE_CATEGORIES: SettingsCategory[] = ['general', 'appearance', 'library', 'modules'];
+const PREFERENCE_CATEGORIES: SettingsCategory[] = ['general', 'appearance', 'library', 'pages', 'modules'];
 
-export function Settings({ category, onCategory, model, writable, sources, artwork, collections, onQuit }: {
+export function Settings({ category, onCategory, model, writable, sources, artwork, collections, sounds, onQuit }: {
   category: SettingsCategory;
   onCategory: (category: SettingsCategory) => void;
   model: ReturnType<typeof useSettings>;
@@ -18,11 +19,13 @@ export function Settings({ category, onCategory, model, writable, sources, artwo
   artwork: ReactNode;
   /** Collection manager, shown under the module switches. */
   collections?: ReactNode;
+  /** Sound pack settings (ADR-0022), shown in place of the module's sound switch. */
+  sounds?: ReactNode;
   onQuit: () => void;
 }) {
   const t = useTranslation();
   const labels: Record<SettingsCategory, string> = {
-    general: t('Allgemein', 'General'), appearance: t('Darstellung', 'Appearance'), library: t('Bibliothek', 'Library'),
+    general: t('Allgemein', 'General'), appearance: t('Darstellung', 'Appearance'), library: t('Bibliothek', 'Library'), pages: t('Seiten', 'Pages'),
     modules: t('Module', 'Modules'), sources: t('Plattformen & Accounts', 'Platforms & accounts'),
     artwork: t('Artwork', 'Artwork'), controls: t('Steuerung', 'Controls'),
   };
@@ -44,7 +47,8 @@ export function Settings({ category, onCategory, model, writable, sources, artwo
               {category === 'general' ? <General {...preferenceProps} />
                 : category === 'appearance' ? <Appearance {...preferenceProps} />
                   : category === 'library' ? <Library {...preferenceProps} />
-                    : <Modules {...preferenceProps} />}
+                    : category === 'pages' ? <PageLayoutSettings {...preferenceProps} />
+                      : <Modules {...preferenceProps} sounds={sounds} />}
             </fieldset>
           </>
         )}
@@ -176,7 +180,7 @@ function Library({ preferences: p, onChange }: SectionProps) {
 }
 
 /** Built-in modules (ADR-0021). Each card says what it does, what it talks to and which plugin inspired it. */
-function Modules({ preferences: p, onChange }: SectionProps) {
+function Modules({ preferences: p, onChange, sounds }: SectionProps & { sounds?: ReactNode }) {
   const t = useTranslation();
   return (
     <>
@@ -184,6 +188,11 @@ function Modules({ preferences: p, onChange }: SectionProps) {
         <Toggle label={t('Marktdaten laden (Spielerzahl, beste Preise)', 'Load market data (player count, best prices)')}
           hint={t('Fragt Steam und CheapShark ohne Konto ab; dabei erfahren beide, welches Spiel du ansiehst.', 'Asks Steam and CheapShark without an account; both learn which game you are viewing.')}
           value={p.marketData} onChange={marketData => onChange({ marketData })} />
+      </Group>
+      <Group title="HowLongToBeat" note={t('Idee aus dem Decky-Plugin HLTB for Deck (MIT). HowLongToBeat hat keine offizielle Schnittstelle; ICHI fragt die Seite deshalb nicht selbst ab. Du öffnest sie von der Spielseite aus und trägst die Zeiten ein, sie bleiben lokal.', 'Idea from the HLTB for Deck plugin (MIT). HowLongToBeat has no official interface, so ICHI does not query the site itself. You open it from the game page and enter the times; they stay local.')}>
+        <Toggle label={t('Spieldauer auf Spielseiten, in der Statistik und für Vorschläge', 'Game length on game pages, in stats and for suggestions')}
+          hint={t('Hauptgeschichte, mit Extras und komplett; Fortschritt aus deiner Spielzeit.', 'Main story, with extras and completionist; progress from your playtime.')}
+          value={p.howLongToBeat} onChange={howLongToBeat => onChange({ howLongToBeat })} />
       </Group>
       <Group title={t('Gratis-Spiele', 'Free games')} note={t('Idee aus dem Decky-Plugin Free Loader (BSD-3). Daten von GamerPower.com, höchstens einmal pro Stunde abgefragt.', 'Idea from the Free Loader Decky plugin (BSD-3). Data from GamerPower.com, requested at most once an hour.')}>
         <Toggle label={t('Aktuelle Gratis-Spiele auf der Startseite', 'Current free games on the start page')}
@@ -194,18 +203,21 @@ function Modules({ preferences: p, onChange }: SectionProps) {
         <Toggle label={t('Sammlungen als Regale auf Start und im Vollbild', 'Collections as shelves on Start and in fullscreen')}
           value={p.collectionShelves} onChange={collectionShelves => onChange({ collectionShelves })} />
       </Group>
-      <Group title={t('Spielvorschläge', 'Game suggestions')} note={t('Idee aus dem Decky-Plugin SuggestMe (BSD-3). Gilt für „Überrasch mich“. Backlog: nie oder kaum gespielt. Vergessen: 30 Tage und länger nicht gespielt. Gemischt: länger nicht gespielte Spiele kommen öfter.', 'Idea from the SuggestMe Decky plugin (BSD-3). Applies to “Surprise me”. Backlog: never or barely played. Forgotten: not played for 30 days or more. Mixed: games not played for a while come up more often.')}>
+      <Group title={t('Spielvorschläge', 'Game suggestions')} note={t('Idee aus dem Decky-Plugin SuggestMe (BSD-3). Gilt für „Überrasch mich“. Backlog: nie oder kaum gespielt. Vergessen: 30 Tage und länger nicht gespielt. Kurz: Hauptgeschichte laut HowLongToBeat bis 10 Stunden und noch nicht durch. Gemischt: länger nicht gespielte Spiele kommen öfter.', 'Idea from the SuggestMe Decky plugin (BSD-3). Applies to “Surprise me”. Backlog: never or barely played. Forgotten: not played for 30 days or more. Short: main story up to 10 hours by HowLongToBeat and not finished yet. Mixed: games not played for a while come up more often.')}>
         <Choice label={t('Vorschlagsart', 'Suggestion mode')} value={p.suggestMode} options={[
           ['mixed', t('Gemischt', 'Mixed')],
           ['backlog', 'Backlog'],
           ['forgotten', t('Vergessen', 'Forgotten')],
           ['random', t('Reiner Zufall', 'Pure chance')],
+          ...(p.howLongToBeat || p.suggestMode === 'short' ? [['short', t('Kurz', 'Short')] as ['short', string]] : []),
         ]} onChange={suggestMode => onChange({ suggestMode })} />
       </Group>
-      <Group title={t('Klänge im Vollbild', 'Sounds in fullscreen')} note={t('Idee aus dem Decky-Plugin Audio Loader (MIT). Die Töne erzeugt ICHI selbst, es werden keine Klangpakete geladen.', 'Idea from the Audio Loader Decky plugin (MIT). ICHI makes the tones itself; no sound packs are loaded.')}>
-        <Toggle label={t('Leise Klänge beim Bewegen, Auswählen und Zurück', 'Quiet sounds when moving, selecting and going back')}
-          value={p.uiSounds} onChange={uiSounds => onChange({ uiSounds })} />
-      </Group>
+      {sounds ?? (
+        <Group title={t('Klänge im Vollbild', 'Sounds in fullscreen')}>
+          <Toggle label={t('Klänge beim Bewegen, Auswählen, Zurück und Starten', 'Sounds when moving, selecting, going back and launching')}
+            value={p.uiSounds} onChange={uiSounds => onChange({ uiSounds })} />
+        </Group>
+      )}
       <Group title={t('Freunde', 'Friends')}>
         <Toggle label={t('Hinweis, wenn Freunde online kommen oder ein Spiel starten', 'Notice when friends come online or start a game')}
           hint={t('Höchstens drei Hinweise auf einmal.', 'At most three notices at a time.')}

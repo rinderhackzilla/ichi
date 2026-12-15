@@ -1,5 +1,5 @@
 import { Icon } from './Icons';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { Api, Collection, GameDto, UserPreferences } from '../shared/ipc/api';
 import { countInvisible, defaultLibraryQuery, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
@@ -20,7 +20,10 @@ import { GameGrid } from './GameGrid';
 import { Start } from './Start';
 import { GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
 import { LibraryControls } from './LibraryControls';
-import { useUiSounds } from '../shared/sounds';
+import { isBuiltinPack, playUiSound, useMenuMusic, useUiSounds } from '../shared/sounds';
+import { visibleSections, type SectionId } from '../shared/layout';
+import { GameLengthPanel, mainStory, useGameLengths } from './GameLength';
+import { SoundSettings, useSoundPacks } from './SoundSettings';
 import { CollectionManager, CollectionPicker, useCollections } from './Modules';
 import { GameDetails } from './GameDetails';
 import { ManualGameActions, ManualGameDialog } from './ManualGame';
@@ -52,6 +55,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const { data, failed, appStatus, onboardingDone, setOnboardingDone, reload } = useLibrary(api);
   const collections = useCollections(api, data);
   const { preferences } = settings;
+  const lengths = useGameLengths(api, data, preferences.howLongToBeat);
+  const mainStoryMinutes = useMemo(() => mainStory(lengths), [lengths]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<View>('library');
   const [storeCategory, setStoreCategory] = useState<StoreCategory>('topSellers');
@@ -142,7 +147,16 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   }, [friends.data]);
   useAppearance(preferences, fullscreen);
   useSpatialNavigation(shell, fullscreen);
-  useUiSounds(fullscreen && preferences.uiSounds);
+  // ADR-0022: sound packs and menu music in the fullscreen mode.
+  const folderPack = !isBuiltinPack(preferences.soundPack);
+  const { packs: soundPacks } = useSoundPacks(api, fullscreen && folderPack && (preferences.uiSounds || preferences.menuMusic));
+  const soundMoments = soundPacks?.packs.find(pack => pack.id === preferences.soundPack)?.events ?? [];
+  useUiSounds({ enabled: fullscreen && preferences.uiSounds, pack: preferences.soundPack, volume: preferences.uiVolume, available: soundMoments });
+  const gameRunning = !!data?.games.some(game => game.status === 'running' || game.status === 'launching');
+  useMenuMusic({ playing: fullscreen && preferences.menuMusic && !gameRunning, pack: preferences.soundPack, volume: preferences.musicVolume, hasMusic: soundMoments.includes('music') });
+  useEffect(() => {
+    if (selectedId) playUiSound('open');
+  }, [selectedId]);
   const gamepad = useGamepadConnected();
   const openSettings = (next: SettingsCategory) => {
     setCategory(next);
@@ -179,6 +193,26 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     setView('library');
     setSelectedId(gameId);
   };
+  // ADR-0022: the game page's sections in the order and visibility from Settings → Seiten.
+  const gameSections = visibleSections('game', preferences) as SectionId<'game'>[];
+  const renderSection = (game: GameDto, id: SectionId<'game'>): ReactNode => {
+    if (id === 'tools') {
+      return (!game.isTechnical || game.platform === 'local') && (
+        <div className="game-tools">
+          {!game.isTechnical && <SteamGridDbArtwork sgdb={api.sgdb} game={game} canEdit={canEditSources} />}
+          {game.platform === 'local' && <ManualGameActions game={game} manual={api.manual} canEdit={canEditSources} onChange={reload} onVisit={visitGame} />}
+        </div>
+      );
+    }
+    if (game.isTechnical) return null;
+    switch (id) {
+      case 'collections': return <CollectionPicker api={api} game={game} collections={collections} canEdit={canEditSources} onError={text => actions.toast(text)} />;
+      case 'length': return <GameLengthPanel api={api} game={game} length={lengths.get(game.gameId)} canEdit={canEditSources} />;
+      case 'history': return <GameHistoryPanel api={api} game={game} />;
+      case 'market': return <MarketPanel api={api} target={{ gameId: game.gameId }} />;
+      case 'storeInfo': return <GameStoreInfo api={api} gameId={game.gameId} />;
+    }
+  };
   const renderDetails = (game: GameDto) => (
     <div key={game.gameId} className="game-page">
       <GameDetails game={game} actions={actions} onBack={closeGame} onFavorite={canEditSources ? async favorite => {
@@ -205,16 +239,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           actions.toast(t('Die Sichtbarkeit konnte nicht gespeichert werden.', 'The visibility could not be saved.'));
         }
       } : undefined} />
-      {!game.isTechnical && <CollectionPicker api={api} game={game} collections={collections} canEdit={canEditSources} onError={text => actions.toast(text)} />}
-      {!game.isTechnical && <GameHistoryPanel api={api} game={game} />}
-      {!game.isTechnical && <MarketPanel api={api} target={{ gameId: game.gameId }} />}
-      {!game.isTechnical && <GameStoreInfo api={api} gameId={game.gameId} />}
-      {(!game.isTechnical || game.platform === 'local') && (
-        <div className="game-tools">
-          {!game.isTechnical && <SteamGridDbArtwork sgdb={api.sgdb} game={game} canEdit={canEditSources} />}
-          {game.platform === 'local' && <ManualGameActions game={game} manual={api.manual} canEdit={canEditSources} onChange={reload} onVisit={visitGame} />}
-        </div>
-      )}
+      {gameSections.map(id => <Fragment key={id}>{renderSection(game, id)}</Fragment>)}
     </div>
   );
   const changeMode = async (target: boolean) => {
@@ -240,7 +265,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   usePaletteShortcut(openPalette, onboardingDone === true && !!data && !manualOpen);
   const surprise = () => {
-    const game = data ? pickRandomGame(data.games, Math.random, Date.now(), detailId, preferences.suggestMode) : null;
+    const game = data ? pickRandomGame(data.games, Math.random, Date.now(), detailId, preferences.suggestMode, mainStoryMinutes) : null;
     if (game) openGame(game.gameId);
     else actions.toast(t('Kein installiertes Spiel zum Auslosen.', 'No installed game to pick from.'));
   };
@@ -461,10 +486,11 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             sources={data ? <SourcesPage api={api} sources={data.sources} games={data.games} actions={sourceActions} onRetry={() => void reload()} onShowManual={() => openLibrary(true)} /> : <Loading text={t('Quellen werden geladen …', 'Loading sources…')} />}
             artwork={<SteamGridDbSettings sgdb={api.sgdb} canEdit={canEditSources} />}
             collections={<CollectionManager api={api} collections={collections} writable={canEditSources} />}
+            sounds={<SoundSettings api={api} preferences={preferences} onChange={settings.update} />}
             onQuit={() => void api.appQuit().catch(() => actions.toast(t('ICHI konnte nicht beendet werden.', 'ICHI could not quit.')))}
           />
         ) : view === 'stats' ? (
-          data ? <StatsPage games={data.games} history={<RecentActivity api={api} games={data.games} />} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
+          data ? <StatsPage games={data.games} mainStory={preferences.howLongToBeat ? mainStoryMinutes : undefined} history={<RecentActivity api={api} games={data.games} />} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
         ) : view === 'friends' ? (
           <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={openSources} />
         ) : view === 'store' ? (

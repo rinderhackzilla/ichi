@@ -5,6 +5,8 @@ pub mod adapters;
 pub mod artwork;
 pub mod domain;
 pub mod free_games;
+pub mod hltb;
+pub mod sound_packs;
 pub mod epic_account;
 pub mod gog_account;
 pub mod launch;

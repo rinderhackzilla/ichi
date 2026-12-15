@@ -1,0 +1,43 @@
+import { expect, it } from 'vitest';
+import { defaultPreferences } from './settings';
+import { moveSection, PAGE_SECTIONS, resolveLayout, setSectionVisible, visibleSections } from './layout';
+
+it('keeps the built-in order when nothing is saved', () => {
+  expect(resolveLayout('game').map(s => s.id)).toEqual([...PAGE_SECTIONS.game]);
+  expect(resolveLayout('game').every(s => s.visible)).toBe(true);
+});
+
+it('follows the saved order, skips unknown sections and puts missing ones after their predecessor', () => {
+  const layout = resolveLayout('home', [
+    { id: 'allGames', visible: true },
+    { id: 'gone', visible: true },
+    { id: 'hero', visible: false },
+    { id: 'allGames', visible: false },
+  ]);
+  expect(layout).toEqual([
+    { id: 'allGames', visible: true },
+    { id: 'hero', visible: false },
+    { id: 'continue', visible: true },
+    { id: 'favorites', visible: true },
+    { id: 'collections', visible: true },
+  ]);
+});
+
+it('moves and switches sections without leaving the list', () => {
+  const layout = resolveLayout('game');
+  expect(moveSection(layout, 'collections', -1)).toBe(layout);
+  expect(moveSection(layout, 'length', -1).map(s => s.id).slice(0, 2)).toEqual(['length', 'collections']);
+  expect(moveSection(layout, 'tools', 1)).toBe(layout);
+  expect(setSectionVisible(layout, 'market', false).find(s => s.id === 'market')?.visible).toBe(false);
+});
+
+it('shows a section only when its module or library switch is on too', () => {
+  expect(visibleSections('start', defaultPreferences)).toEqual([...PAGE_SECTIONS.start]);
+  const off = { ...defaultPreferences, freeGames: false, showStore: false, continuePlaying: false };
+  expect(visibleSections('start', off)).toEqual(['hero', 'libraryButton', 'collections']);
+  expect(visibleSections('game', { ...defaultPreferences, howLongToBeat: false, marketData: false })).toEqual(['collections', 'history', 'storeInfo', 'tools']);
+  // Collections on the game page are the picker, not the shelves.
+  expect(visibleSections('game', { ...defaultPreferences, collectionShelves: false })).toContain('collections');
+  const hidden = { ...defaultPreferences, pageLayouts: { start: [], home: [{ id: 'hero', visible: false }], game: [] } };
+  expect(visibleSections('home', hidden)).toEqual(['continue', 'favorites', 'collections', 'allGames']);
+});

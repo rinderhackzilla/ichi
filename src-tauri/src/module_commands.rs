@@ -225,3 +225,165 @@ fn store_error_unit(result: Result<(), CollectionError>) -> Result<(), IpcError>
         Err(_) => Err(IpcError::internal()),
     }
 }
+
+// --- HowLongToBeat (ADR-0022): own times per game, links to the site; nothing is fetched. ---
+
+#[derive(Serialize, Type, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameLengthDto {
+    pub game_id: String,
+    pub main_minutes: Option<u32>,
+    pub extra_minutes: Option<u32>,
+    pub complete_minutes: Option<u32>,
+    /// HowLongToBeat's game number, when the user pasted a link.
+    pub hltb_id: Option<u32>,
+}
+
+/// Why times were refused; the UI shows it next to the form.
+#[derive(Serialize, Type, Debug, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub enum GameLengthProblem {
+    /// The pasted text is neither a HowLongToBeat game link nor its number.
+    InvalidLink,
+    /// A time is outside 1 minute to 1000 hours.
+    InvalidValue,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn game_lengths_list(state: State<'_, AppState>) -> Result<Vec<GameLengthDto>, IpcError> {
+    let store = state.store.lock().map_err(|_| IpcError::internal())?;
+    Ok(repo::game_lengths(store.conn())
+        .map_err(|_| IpcError::internal())?
+        .into_iter()
+        .map(|l| GameLengthDto {
+            game_id: l.game_id,
+            main_minutes: l.main_minutes,
+            extra_minutes: l.extra_minutes,
+            complete_minutes: l.complete_minutes,
+            hltb_id: l.hltb_id,
+        })
+        .collect())
+}
+
+/// Saves the user's times for a game; all empty removes them. `hltb` is a pasted link or number, empty for none.
+#[tauri::command]
+#[specta::specta]
+pub fn game_length_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+    main_minutes: Option<u32>,
+    extra_minutes: Option<u32>,
+    complete_minutes: Option<u32>,
+    hltb: Option<String>,
+) -> Result<Option<GameLengthProblem>, IpcError> {
+    let hltb_id = match hltb.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        None => None,
+        Some(text) => match ichi_core::hltb::parse_id(text) {
+            Some(id) => Some(id),
+            None => return Ok(Some(GameLengthProblem::InvalidLink)),
+        },
+    };
+    let length = repo::GameLength {
+        game_id,
+        main_minutes,
+        extra_minutes,
+        complete_minutes,
+        hltb_id,
+    };
+    if !length.is_valid() {
+        return Ok(Some(GameLengthProblem::InvalidValue));
+    }
+    let saved = repo::set_game_length(writable(&state)?.conn(), &length, &now_iso()).map_err(|_| IpcError::internal())?;
+    if !saved {
+        return Err(CoreErrorCode::NotFound.into());
+    }
+    changed(&app);
+    Ok(None)
+}
+
+/// Opens HowLongToBeat in the browser: the game's page when its number is known, otherwise a search for the title.
+#[tauri::command]
+#[specta::specta]
+pub async fn hltb_open(app: AppHandle, hltb_id: Option<u32>, title: String) -> Result<(), IpcError> {
+    if hltb_id.is_none() && title.trim().is_empty() {
+        return Err(CoreErrorCode::InvalidInput.into());
+    }
+    let title: String = title.chars().take(200).collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        LaunchSpec::Uri(ichi_core::hltb::page_url(hltb_id, &title))
+            .open(&*app.state::<AppState>().launcher)
+            .map_err(IpcError::from)
+    })
+    .await
+    .map_err(|_| IpcError::internal())?
+}
+
+// --- Sound packs (ADR-0022): folders under `<data>\sounds`, served by `ichi-sound:`. ---
+
+#[derive(Serialize, Type, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundPackDto {
+    pub id: String,
+    pub name: String,
+    pub author: Option<String>,
+    pub description: Option<String>,
+    /// `move`, `select`, `back`, `open`, `launch`, `toast`, `music`.
+    pub events: Vec<String>,
+}
+
+#[derive(Serialize, Type, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundPacksDto {
+    /// The folder the user puts packs into.
+    pub folder: String,
+    pub packs: Vec<SoundPackDto>,
+}
+
+pub fn sounds_dir(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_data_dir().ok().map(|dir| dir.join("sounds"))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn sound_packs_list(app: AppHandle) -> Result<SoundPacksDto, IpcError> {
+    let dir = sounds_dir(&app).ok_or_else(IpcError::internal)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = std::fs::create_dir_all(&dir);
+        let packs = ichi_core::sound_packs::scan(&dir)
+            .into_iter()
+            .map(|p| SoundPackDto {
+                id: p.id,
+                name: p.name,
+                author: p.author,
+                description: p.description,
+                events: p.events.iter().map(|e| e.key().to_owned()).collect(),
+            })
+            .collect();
+        SoundPacksDto {
+            folder: dir.display().to_string(),
+            packs,
+        }
+    })
+    .await
+    .map_err(|_| IpcError::internal())
+}
+
+/// Shows the sound folder in Explorer.
+#[tauri::command]
+#[specta::specta]
+pub async fn sound_folder_open(app: AppHandle) -> Result<(), IpcError> {
+    let dir = sounds_dir(&app).ok_or_else(IpcError::internal)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::create_dir_all(&dir).map_err(|_| IpcError::internal())?;
+        let root = std::env::var_os("SystemRoot").ok_or(CoreErrorCode::LauncherNotFound)?;
+        let explorer = std::path::Path::new(&root).join("explorer.exe");
+        app.state::<AppState>()
+            .launcher
+            .open_program(&explorer, &[dir.display().to_string()])
+            .map_err(IpcError::from)
+    })
+    .await
+    .map_err(|_| IpcError::internal())?
+}

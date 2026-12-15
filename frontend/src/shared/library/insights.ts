@@ -55,7 +55,33 @@ export function libraryStats(all: GameDto[], now = Date.now(), forgottenDays = 9
 }
 
 /** How "Überrasch mich" picks (inspired by the SuggestMe Decky plugin, BSD-3; idea only, no code). */
-export type SuggestMode = 'mixed' | 'backlog' | 'forgotten' | 'random';
+export type SuggestMode = 'mixed' | 'backlog' | 'forgotten' | 'random' | 'short';
+
+/** ADR-0022: the main-story time the user noted from HowLongToBeat, by game ID. */
+export type MainStoryMinutes = ReadonlyMap<string, number>;
+
+/** Main-story games are "short" up to this many minutes. */
+export const SHORT_GAME_MINUTES = 600;
+
+/** A noted main story the game has not been played through yet: the minutes left, otherwise null. */
+export function minutesLeft(game: GameDto, main: number | undefined): number | null {
+  if (!main) return null;
+  const left = main - (game.playtimeMinutes ?? 0);
+  return left > 0 ? left : null;
+}
+
+/** ADR-0022: how long the unfinished games with noted times would take (main story minus playtime). */
+export function backlogEstimate(all: GameDto[], lengths: MainStoryMinutes): { games: number; minutes: number } {
+  let games = 0;
+  let minutes = 0;
+  for (const game of real(all)) {
+    const left = minutesLeft(game, lengths.get(game.gameId));
+    if (left === null) continue;
+    games += 1;
+    minutes += left;
+  }
+  return { games, minutes };
+}
 
 /**
  * "Überrasch mich": one installed game that is not running. `random` returns [0, 1).
@@ -63,17 +89,22 @@ export type SuggestMode = 'mixed' | 'backlog' | 'forgotten' | 'random';
  * - backlog: games never started or played for under an hour
  * - forgotten: games not played for 30 days or more
  * - random: every candidate with the same chance
+ * - short: unfinished games whose noted main story takes 10 hours or less (ADR-0022)
  * When a mode finds nothing it falls back to mixed, so the button never comes back empty while games exist.
  */
-export function pickRandomGame(all: GameDto[], random: () => number = Math.random, now = Date.now(), exclude?: string, mode: SuggestMode = 'mixed'): GameDto | null {
+export function pickRandomGame(all: GameDto[], random: () => number = Math.random, now = Date.now(), exclude?: string, mode: SuggestMode = 'mixed', lengths: MainStoryMinutes = new Map()): GameDto | null {
   const candidates = real(all).filter(game => game.installState === 'installed' && game.status === 'ready' && game.gameId !== exclude);
   if (candidates.length === 0) return null;
   const days = (game: GameDto) => game.lastPlayedAt ? (now - playedAt(game)) / DAY_MS : 365;
   const narrowed = mode === 'backlog' ? candidates.filter(game => !game.lastPlayedAt && (game.playtimeMinutes ?? 0) < 60)
     : mode === 'forgotten' ? candidates.filter(game => game.lastPlayedAt && days(game) >= FORGOTTEN_DAYS)
-      : candidates;
+      : mode === 'short' ? candidates.filter(game => {
+        const main = lengths.get(game.gameId);
+        return main !== undefined && main <= SHORT_GAME_MINUTES && minutesLeft(game, main) !== null;
+      })
+        : candidates;
   const pool = narrowed.length > 0 ? narrowed : candidates;
-  const uniform = mode === 'random' || (mode === 'backlog' && narrowed.length > 0);
+  const uniform = mode === 'random' || ((mode === 'backlog' || mode === 'short') && narrowed.length > 0);
   const weights = pool.map(game => uniform ? 1 : 1 + Math.min(Math.max(days(game), 0), 365) / 30);
   let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
   for (let i = 0; i < pool.length; i += 1) {

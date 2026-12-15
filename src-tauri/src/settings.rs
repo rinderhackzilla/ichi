@@ -120,10 +120,48 @@ pub enum SuggestMode {
     Mixed,
     /// Installed games never or barely played.
     Backlog,
-    /// Installed games not played for 90 days or more.
+    /// Installed games not played for 30 days or more.
     Forgotten,
+    /// ADR-0022: installed, unfinished games whose noted main story takes 10 hours or less.
+    Short,
     /// Any installed game, all equally likely.
     Random,
+}
+
+/// ADR-0022: one section of a page and whether it shows.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSection {
+    pub id: String,
+    pub visible: bool,
+}
+
+/// ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+/// knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PageLayouts {
+    pub start: Vec<PageSection>,
+    pub home: Vec<PageSection>,
+    pub game: Vec<PageSection>,
+}
+
+const MAX_SECTIONS: usize = 32;
+/// Built-in sound packs synthesised by the UI; folder packs use their folder name.
+const BUILTIN_SOUND_PACKS: [&str; 2] = ["builtin:ichi", "builtin:retro"];
+
+impl PageLayouts {
+    fn is_valid(&self) -> bool {
+        [&self.start, &self.home, &self.game].into_iter().all(|sections| {
+            sections.len() <= MAX_SECTIONS
+                && sections.iter().enumerate().all(|(i, section)| {
+                    !section.id.is_empty()
+                        && section.id.len() <= 40
+                        && section.id.bytes().all(|b| b.is_ascii_alphanumeric())
+                        && !sections[..i].iter().any(|other| other.id == section.id)
+                })
+        })
+    }
 }
 
 /// Which page the desktop mode opens on (the fullscreen mode always opens on Home).
@@ -176,6 +214,16 @@ pub struct UserPreferences {
     pub corners: Corners,
     /// ADR-0021 style patch: focused covers glow in the accent colour.
     pub cover_glow: bool,
+    /// ADR-0022 module: own HowLongToBeat times on game pages, in Stats and for suggestions.
+    pub how_long_to_beat: bool,
+    /// ADR-0022: the sound pack for the fullscreen sounds, a built-in one or a folder in `<data>\sounds`.
+    pub sound_pack: String,
+    /// Volume of the navigation sounds, 0–100.
+    pub ui_volume: u8,
+    /// ADR-0022: the pack's menu music in the fullscreen mode, paused while a game runs.
+    pub menu_music: bool,
+    pub music_volume: u8,
+    pub page_layouts: PageLayouts,
 }
 
 impl Default for UserPreferences {
@@ -209,6 +257,12 @@ impl Default for UserPreferences {
             collection_shelves: true,
             corners: Corners::default(),
             cover_glow: false,
+            how_long_to_beat: true,
+            sound_pack: BUILTIN_SOUND_PACKS[0].to_owned(),
+            ui_volume: 60,
+            menu_music: false,
+            music_volume: 40,
+            page_layouts: PageLayouts::default(),
         }
     }
 }
@@ -244,6 +298,11 @@ impl UserPreferences {
                 .iter()
                 .enumerate()
                 .any(|(i, platform)| self.default_platforms[..i].contains(platform))
+            || self.ui_volume > 100
+            || self.music_volume > 100
+            || !(BUILTIN_SOUND_PACKS.contains(&self.sound_pack.as_str())
+                || ichi_core::sound_packs::safe_id(&self.sound_pack))
+            || !self.page_layouts.is_valid()
         {
             return Err(CoreErrorCode::InvalidInput);
         }
@@ -413,6 +472,19 @@ mod tests {
             collection_shelves: false,
             corners: Corners::Round,
             cover_glow: true,
+            how_long_to_beat: false,
+            sound_pack: "Deck Classic".into(),
+            ui_volume: 20,
+            menu_music: true,
+            music_volume: 75,
+            page_layouts: PageLayouts {
+                start: vec![PageSection { id: "freeGames".into(), visible: false }],
+                home: Vec::new(),
+                game: vec![
+                    PageSection { id: "length".into(), visible: true },
+                    PageSection { id: "market".into(), visible: false },
+                ],
+            },
         };
         assert!(!preferences.starts_fullscreen(&store));
         ichi_core::sources::complete_onboarding(store.conn(), "now").unwrap();
@@ -450,6 +522,30 @@ mod tests {
             ..expected.clone()
         };
         assert!(invalid.save(&store).is_err());
+        for invalid in [
+            UserPreferences { ui_volume: 101, ..expected.clone() },
+            UserPreferences { sound_pack: "../x".into(), ..expected.clone() },
+            UserPreferences { sound_pack: String::new(), ..expected.clone() },
+            UserPreferences {
+                page_layouts: PageLayouts {
+                    home: vec![
+                        PageSection { id: "hero".into(), visible: true },
+                        PageSection { id: "hero".into(), visible: false },
+                    ],
+                    ..PageLayouts::default()
+                },
+                ..expected.clone()
+            },
+            UserPreferences {
+                page_layouts: PageLayouts {
+                    game: vec![PageSection { id: "a b".into(), visible: true }],
+                    ..PageLayouts::default()
+                },
+                ..expected.clone()
+            },
+        ] {
+            assert!(invalid.save(&store).is_err());
+        }
         assert_eq!(UserPreferences::load(&store).unwrap(), expected);
     }
 

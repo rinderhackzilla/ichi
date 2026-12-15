@@ -1141,3 +1141,24 @@ fn collections_crud_and_membership() {
     assert_eq!(games, 1);
     assert_eq!(collections(conn).unwrap().len(), 1);
 }
+
+#[test]
+fn game_lengths_are_saved_validated_and_removed() {
+    use ichi_core::store::repo::{game_lengths, set_game_length, GameLength};
+    let store = Store::open_in_memory().unwrap();
+    let conn = store.conn();
+    conn.execute_batch(V1_ROWS).unwrap();
+    let now = "2026-12-15T08:00:00Z";
+    let length = GameLength { game_id: "g1".into(), main_minutes: Some(1800), extra_minutes: None, complete_minutes: Some(6000), hltb_id: Some(68151) };
+    assert!(set_game_length(conn, &length, now).unwrap());
+    assert_eq!(game_lengths(conn).unwrap(), vec![length.clone()]);
+    let changed = GameLength { main_minutes: Some(1500), ..length.clone() };
+    assert!(set_game_length(conn, &changed, now).unwrap());
+    assert_eq!(game_lengths(conn).unwrap(), vec![changed]);
+    assert!(!set_game_length(conn, &GameLength { game_id: "nope".into(), ..length.clone() }, now).unwrap());
+    assert!(!set_game_length(conn, &GameLength { main_minutes: Some(0), ..length.clone() }, now).unwrap());
+    assert!(!set_game_length(conn, &GameLength { extra_minutes: Some(60_001), ..length.clone() }, now).unwrap());
+    // No value left: the entry goes away.
+    assert!(set_game_length(conn, &GameLength { game_id: "g1".into(), ..GameLength::default() }, now).unwrap());
+    assert!(game_lengths(conn).unwrap().is_empty());
+}
