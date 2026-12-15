@@ -10,6 +10,7 @@ export type {
   GameStatusDto as GameStatus,
   PickedFolder,
   PlatformDto as Platform,
+  PlaySessionDto_Serialize as PlaySession,
   SessionEnded,
   SourceDto_Serialize as SourceDto,
   SourceMode,

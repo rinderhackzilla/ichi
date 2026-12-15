@@ -176,6 +176,34 @@ impl SecretHandle {
     }
 }
 
+/// Online state of a friend (ADR-0020), normalized across platforms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Presence {
+    InGame,
+    Online,
+    Away,
+    Busy,
+    Offline,
+}
+
+/// One friend of the connected account (ADR-0020). Read live, never stored.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Friend {
+    pub platform: Platform,
+    /// The platform's own ID (Steam: SteamID64).
+    pub id: String,
+    pub name: String,
+    /// An HTTPS avatar on the platform's image CDN, or `None`.
+    pub avatar: Option<String>,
+    pub presence: Presence,
+    /// The game being played, as the platform names it.
+    pub game: Option<String>,
+    /// The platform's game ID (Steam: app ID), to link a game of the library.
+    pub game_id: Option<String>,
+    /// ISO-8601 UTC of the last time the friend was online.
+    pub last_online_at: Option<String>,
+}
+
 pub trait AccountConnector: Send + Sync {
     fn platform(&self) -> Platform;
     fn auth_kind(&self) -> AuthKind;
@@ -193,6 +221,16 @@ pub trait AccountConnector: Send + Sync {
     ) -> Result<AccountSnapshot, AccountError>;
     fn revoke(&self, _secrets: &SecretHandle) -> Result<(), AccountError> {
         Ok(())
+    }
+    /// ADR-0020: the account's friends with their online state. `None` = this connector cannot read friends
+    /// with the access the user granted (no permitted endpoint).
+    /// The connector has a permitted friends endpoint (ADR-0020).
+    fn has_friends(&self) -> bool {
+        false
+    }
+
+    fn friends(&self, _secrets: &SecretHandle) -> Result<Option<Vec<Friend>>, AccountError> {
+        Ok(None)
     }
 }
 
@@ -651,6 +689,26 @@ impl Accounts {
             }
         }
         applied
+    }
+
+    /// ADR-0020: platforms whose friends can be read now (account connected, enabled, not expired).
+    /// Call with the store locked, then `read_friends` without it (network).
+    pub fn friend_platforms(&self, store: &Store) -> Vec<Platform> {
+        PLATFORMS
+            .iter()
+            .copied()
+            .filter(|&p| self.connector(p).is_some() && can_sync(store, p).is_ok())
+            .collect()
+    }
+
+    pub fn friends_supported(&self, platform: Platform) -> bool {
+        self.connector(platform).is_some_and(|c| c.has_friends())
+    }
+
+    /// Reads one platform's friends live. `Ok(None)`: the connector has no permitted friends endpoint.
+    pub fn read_friends(&self, platform: Platform) -> Result<Option<Vec<Friend>>, AccountError> {
+        let connector = self.connector(platform).ok_or(Code::AdapterUnavailable)?;
+        connector.friends(&self.handle(platform, None))
     }
 
     pub fn achievements(&self, store: &Store, game_id: &str) -> Result<Vec<Achievement>, Code> {

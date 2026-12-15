@@ -1,15 +1,30 @@
 import { Icon } from './Icons';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../shared/i18n';
-import type { Api, GameDto, UserPreferences } from '../shared/ipc/api';
-import { countInvisible, defaultLibraryQuery, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
+import type { Api, Collection, GameDto, UserPreferences } from '../shared/ipc/api';
+import { countInvisible, defaultLibraryQuery, isFiltered, otherVersions, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
 import { useLibrary, type LibraryData } from '../shared/library/useLibrary';
 import { LanguageProvider, useLanguage, useTranslation } from '../shared/locale';
 import { useSettings } from '../shared/settings';
+import { useAppearance } from '../shared/appearance';
+import { Ambient, Clock, HintBar, useGamepadConnected } from './BigPicture';
+import { FriendsPage, isOnline, useFriends } from './Friends';
+import { MarketPanel } from './Market';
+import { GameHistoryPanel } from './History';
+import { CommandPalette, usePaletteShortcut, type PaletteCommand } from './Palette';
+import { StatsPage } from './Stats';
+import { friendChanges, pickRandomGame } from '../shared/library/insights';
+import type { Friend } from '../shared/ipc/api';
+import { sendKey, useGamepad, useSpatialNavigation, type PadAction } from './spatial';
 import { GameGrid } from './GameGrid';
 import { Start } from './Start';
-import { GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
+import { GameMedia, GameStoreInfo, StoreAppPage, StorePage, type StoreCategory } from './Store';
+import { GameAchievements } from './Achievements';
 import { LibraryControls } from './LibraryControls';
+import { isBuiltinPack, playUiSound, useMenuMusic, useUiSounds } from '../shared/sounds';
+import { visibleSections, type SectionId } from '../shared/layout';
+import { SoundSettings, useSoundPacks } from './SoundSettings';
+import { CollectionManager, CollectionPicker, useCollections } from './Modules';
 import { GameDetails } from './GameDetails';
 import { ManualGameActions, ManualGameDialog } from './ManualGame';
 import { SteamGridDbArtwork, SteamGridDbSettings } from './SteamGridDb';
@@ -21,6 +36,12 @@ import { useGameActions } from './useGameActions';
 import { useSourceActions, type SourceActions } from './useSourceActions';
 
 type Actions = ReturnType<typeof useGameActions>;
+type View = 'library' | 'settings' | 'home' | 'store' | 'friends' | 'stats';
+/** Fullscreen sections in shoulder-button order (LB/RB). */
+const FULLSCREEN_TABS: View[] = ['home', 'library', 'friends', 'stats', 'store', 'settings'];
+
+/** Keys typed into a field never trigger app shortcuts. */
+const typingTarget = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
 
 export function App({ api }: { api: Api }) {
   const settings = useSettings(api);
@@ -32,9 +53,10 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const language = useLanguage();
   const { onboarding: onboardingText, readOnlyText, readOnlyTitle, sources: sourceText, ui } = useI18n();
   const { data, failed, appStatus, onboardingDone, setOnboardingDone, reload } = useLibrary(api);
+  const collections = useCollections(api, data);
   const { preferences } = settings;
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [view, setView] = useState<'library' | 'settings' | 'home' | 'store'>('library');
+  const [view, setView] = useState<View>('library');
   const [storeCategory, setStoreCategory] = useState<StoreCategory>('topSellers');
   const [storeApp, setStoreApp] = useState<number | null>(null);
   const [libraryLanding, setLibraryLanding] = useState(true);
@@ -50,6 +72,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const modeKnown = useRef(false);
   const changingMode = useRef(false);
   const main = useRef<HTMLElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const [ambientId, setAmbientId] = useState<string | null>(null);
   const returnPosition = useRef<{ top: number; railLeft: number; id: string; index: number } | null>(null);
   const selected = view !== 'settings' && selectedId && data
     ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language).find(game => game.gameId === selectedId)
@@ -66,10 +90,10 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       };
     }
     setSelectedId(id);
-    if (view === 'settings') setView('library');
+    if (view === 'settings' || view === 'friends' || view === 'stats' || view === 'store') setView('library');
   };
   const closeGame = () => setSelectedId(null);
-  const navigate = (next: typeof view) => {
+  const navigate = (next: View) => {
     returnPosition.current = null;
     closeGame();
     setStoreApp(null);
@@ -103,6 +127,35 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const sourceProblem = data?.adapters.some((a) => a.state !== 'ok') ?? false; // ES-4: only added platforms have a status
   // ES-1: the core decides; never in read-only mode, because nothing could be saved.
   const onboardingSources = onboardingDone === false && canEditSources ? data?.sources : null;
+  const friends = useFriends(api, onboardingDone === true);
+  const onlineFriends = friends.data?.friends.filter(isOnline).length ?? 0;
+  const friendsKnown = friends.data?.sources.some(source => source.state === 'ok') ?? false;
+  const knownFriends = useRef<Friend[] | null>(null);
+  useEffect(() => {
+    const list = friends.data?.friends;
+    if (!list) return;
+    const before = knownFriends.current;
+    knownFriends.current = list;
+    if (!before || !preferences.friendAlerts) return;
+    friendChanges(before, list).slice(0, 3).forEach(({ friend, kind }) => {
+      const game = friend.game ?? '';
+      actions.toast(kind === 'startedGame' ? t(`${friend.name} spielt jetzt ${game}.`, `${friend.name} is now playing ${game}.`) : t(`${friend.name} ist online.`, `${friend.name} is online.`), 'info', undefined,
+        friend.libraryGameId ? { label: t('Zum Spiel', 'Go to game'), run: () => openGame(friend.libraryGameId!) } : undefined);
+    });
+  }, [friends.data]);
+  useAppearance(preferences, fullscreen);
+  useSpatialNavigation(shell, fullscreen);
+  // ADR-0022: sound packs and menu music in the fullscreen mode.
+  const folderPack = !isBuiltinPack(preferences.soundPack);
+  const { packs: soundPacks } = useSoundPacks(api, fullscreen && folderPack && (preferences.uiSounds || preferences.menuMusic));
+  const soundMoments = soundPacks?.packs.find(pack => pack.id === preferences.soundPack)?.events ?? [];
+  useUiSounds({ enabled: fullscreen && preferences.uiSounds, pack: preferences.soundPack, volume: preferences.uiVolume, available: soundMoments });
+  const gameRunning = !!data?.games.some(game => game.status === 'running' || game.status === 'launching');
+  useMenuMusic({ playing: fullscreen && preferences.menuMusic && !gameRunning, pack: preferences.soundPack, volume: preferences.musicVolume, hasMusic: soundMoments.includes('music') });
+  useEffect(() => {
+    if (selectedId) playUiSound('open');
+  }, [selectedId]);
+  const gamepad = useGamepadConnected();
   const openSettings = (next: SettingsCategory) => {
     setCategory(next);
     navigate('settings');
@@ -138,6 +191,27 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     setView('library');
     setSelectedId(gameId);
   };
+  // ADR-0022: the game page's sections in the order and visibility from Settings → Seiten.
+  const gameSections = visibleSections('game', preferences) as SectionId<'game'>[];
+  const renderSection = (game: GameDto, id: SectionId<'game'>): ReactNode => {
+    if (id === 'tools') {
+      return (!game.isTechnical || game.platform === 'local') && (
+        <div className="game-tools">
+          {!game.isTechnical && <SteamGridDbArtwork sgdb={api.sgdb} game={game} canEdit={canEditSources} />}
+          {game.platform === 'local' && <ManualGameActions game={game} manual={api.manual} canEdit={canEditSources} onChange={reload} onVisit={visitGame} />}
+        </div>
+      );
+    }
+    if (game.isTechnical) return null;
+    switch (id) {
+      case 'collections': return <CollectionPicker api={api} game={game} collections={collections} canEdit={canEditSources} onError={text => actions.toast(text)} />;
+      case 'history': return <GameHistoryPanel api={api} game={game} />;
+      case 'achievements': return <GameAchievements api={api} game={game} />;
+      case 'media': return <GameMedia api={api} gameId={game.gameId} />;
+      case 'market': return <MarketPanel api={api} target={{ gameId: game.gameId }} />;
+      case 'storeInfo': return <GameStoreInfo api={api} gameId={game.gameId} />;
+    }
+  };
   const renderDetails = (game: GameDto) => (
     <div key={game.gameId} className="game-page">
       <GameDetails game={game} actions={actions} onBack={closeGame} onFavorite={canEditSources ? async favorite => {
@@ -148,14 +222,23 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           console.error(error);
           actions.toast(ui.favoriteSaveFailed);
         }
-      } : undefined} />
-      {!game.isTechnical && <GameStoreInfo api={api} gameId={game.gameId} />}
-      {(!game.isTechnical || game.platform === 'local') && (
-        <div className="game-tools">
-          {!game.isTechnical && <SteamGridDbArtwork sgdb={api.sgdb} game={game} canEdit={canEditSources} />}
-          {game.platform === 'local' && <ManualGameActions game={game} manual={api.manual} canEdit={canEditSources} onChange={reload} onVisit={visitGame} />}
-        </div>
-      )}
+      } : undefined} onHidden={canEditSources ? async hidden => {
+        try {
+          await api.gameSetHidden(game.gameId, hidden);
+          await reload();
+          if (hidden) {
+            closeGame();
+            actions.toast(t(`${game.displayTitle} ist ausgeblendet.`, `${game.displayTitle} is hidden.`), 'info', undefined, {
+              label: t('Rückgängig', 'Undo'),
+              run: () => { void api.gameSetHidden(game.gameId, false).then(reload, () => actions.toast(t('Das Spiel konnte nicht wieder eingeblendet werden.', 'The game could not be shown again.'))); },
+            });
+          }
+        } catch (error) {
+          console.error(error);
+          actions.toast(t('Die Sichtbarkeit konnte nicht gespeichert werden.', 'The visibility could not be saved.'));
+        }
+      } : undefined} otherVersions={data ? otherVersions(game, data.games) : []} onOpenVersion={openGame} />
+      {gameSections.map(id => <Fragment key={id}>{renderSection(game, id)}</Fragment>)}
     </div>
   );
   const changeMode = async (target: boolean) => {
@@ -175,6 +258,52 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   };
   const exitFullscreen = () => void changeMode(false);
   const openHome = () => void changeMode(true);
+  const openFriends = () => navigate('friends');
+  const openStats = () => navigate('stats');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  usePaletteShortcut(openPalette, onboardingDone === true && !!data && !manualOpen);
+  const surprise = () => {
+    const game = data ? pickRandomGame(data.games, Math.random, Date.now(), detailId, preferences.suggestMode) : null;
+    if (game) openGame(game.gameId);
+    else actions.toast(t('Kein installiertes Spiel zum Auslosen.', 'No installed game to pick from.'));
+  };
+  const paletteGames = useMemo(() => data ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language) : [], [data, preferences, fullscreen, language]);
+  const paletteCommands: PaletteCommand[] = [
+    ...(fullscreen ? [{ id: 'home', label: ui.home, run: () => navigate('home') }] : [{ id: 'start', label: 'Start', run: openStart }]),
+    { id: 'library', label: t('Bibliothek', 'Library'), keywords: 'alle spiele all games', run: () => openLibrary() },
+    { id: 'friends', label: t('Freunde', 'Friends'), keywords: 'online', run: openFriends },
+    { id: 'stats', label: t('Statistik', 'Statistics'), keywords: 'spielzeit playtime', run: openStats },
+    ...(preferences.showStore ? [{ id: 'store', label: 'Store', keywords: 'angebote deals', run: () => openStore(storeCategory) }] : []),
+    { id: 'surprise', label: t('Überrasch mich (Zufallsspiel)', 'Surprise me (random game)'), keywords: 'zufall random', run: surprise },
+    { id: 'settings', label: t('Einstellungen', 'Settings'), run: () => openSettings('general') },
+    { id: 'appearance', label: t('Darstellung', 'Appearance'), keywords: 'theme design farbe', run: () => openSettings('appearance') },
+    { id: 'shortcuts', label: t('Tastenkürzel und Controller', 'Shortcuts and controller'), keywords: 'tastatur keyboard hilfe help steuerung', run: () => openSettings('controls') },
+    { id: 'sources', label: sourceText.title, keywords: 'plattformen konten accounts', run: openSources },
+    ...(!fullscreen && canEditSources ? [{ id: 'manual', label: t('Manuelles Spiel hinzufügen', 'Add a game manually'), keywords: 'exe', run: () => setManualOpen(true) }] : []),
+    fullscreen ? { id: 'mode', label: ui.toDesktop, run: () => exitFullscreen() } : { id: 'mode', label: ui.fullscreen, keywords: 'big picture vollbild', run: () => openHome() },
+  ];
+  const padAction = (action: PadAction) => {
+    const keys: Partial<Record<PadAction, string>> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+    const key = keys[action];
+    if (key) sendKey(key);
+    else if (action === 'confirm') (document.activeElement instanceof HTMLElement ? document.activeElement : null)?.click();
+    else if (action === 'back') {
+      // B never leaves the fullscreen mode; it steps back to the home page.
+      if (document.querySelector('dialog[open], [role=dialog], [role=menu]')) sendKey('Escape');
+      else if (detailId) closeGame();
+      else if (storeApp !== null) setStoreApp(null);
+      else if (view !== 'home') navigate('home');
+    } else if (action === 'previousTab' || action === 'nextTab') {
+      const tabs = FULLSCREEN_TABS.filter(tab => tab !== 'store' || preferences.showStore);
+      const index = Math.max(0, tabs.indexOf(view));
+      const next = tabs[(index + (action === 'nextTab' ? 1 : tabs.length - 1)) % tabs.length];
+      if (next === 'settings') openSettings('general');
+      else if (next === 'library') openLibrary();
+      else navigate(next);
+    } else if (action === 'menu') exitFullscreen();
+  };
+  useGamepad(fullscreen, padAction);
 
   useEffect(() => {
     const subscription = api.onWindowModeChanged(next => {
@@ -190,7 +319,27 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     modeKnown.current = true;
     setFullscreen(settings.settings.fullscreen);
     if (settings.settings.fullscreen) setView('home');
+    else if (settings.settings.preferences.startView === 'library') setLibraryLanding(false);
   }, [settings.settings]);
+
+  // The Store can be switched off in the settings; an open Store page then falls back to the library.
+  useEffect(() => {
+    if (!preferences.showStore && view === 'store') setView('library');
+  }, [preferences.showStore, view]);
+
+  // `?` opens the keyboard and controller overview (not while typing or with a dialog open).
+  useEffect(() => {
+    if (onboardingDone !== true) return;
+    const help = (event: KeyboardEvent) => {
+      if (event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || typingTarget(event.target)) return;
+      if (document.querySelector('dialog[open], [role=dialog]')) return;
+      event.preventDefault();
+      setCategory('controls');
+      navigate('settings');
+    };
+    window.addEventListener('keydown', help);
+    return () => window.removeEventListener('keydown', help);
+  });
 
   useEffect(() => { setQueryOverride(null); }, [preferences.defaultPlatforms, preferences.installedOnly, preferences.favoritesOnly, preferences.librarySort]);
 
@@ -236,7 +385,15 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   };
 
   return (
-    <div className={fullscreen ? 'shell fullscreen-shell' : 'shell'}>
+    <div ref={shell} className={fullscreen ? 'shell fullscreen-shell' : 'shell desktop-shell'}
+      onFocus={fullscreen ? event => {
+        const id = (event.target as HTMLElement).closest<HTMLElement>('[data-game-id]')?.dataset.gameId;
+        if (id) setAmbientId(id);
+      } : undefined}>
+      {fullscreen && (() => {
+        const game = data?.games.find(item => item.gameId === (selected?.gameId ?? ambientId));
+        return <Ambient heroId={game?.heroId ?? null} coverId={game?.coverId ?? null} />;
+      })()}
       <nav aria-label={t('Hauptnavigation', 'Main navigation')}>
         <div className="brand">
           <span className="signet" aria-hidden="true" />
@@ -254,30 +411,60 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             <Icon name="library" />
             <span className="label">{t('Bibliothek', 'Library')}</span>
           </button>
-          {onboardingDone === true && (
+          {onboardingDone === true && preferences.showStore && (
             <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title="Store" onClick={() => openStore(storeCategory)}>
               <Icon name="store" /><span className="label">Store</span>
             </button>
           )}
-          <button type="button" className="nav-item" aria-current={view === 'settings' && !managingSources ? 'page' : undefined} title={t('Einstellungen', 'Settings')} onClick={() => openSettings('general')}>
-            <Icon name="settings" />
-            <span className="label">{t('Einstellungen', 'Settings')}</span>
-          </button>
-          <button type="button" className="nav-item" aria-current={managingSources ? 'page' : undefined} title={sourceText.title} onClick={openSources}>
-            <Icon name="sources" />
-            <span className="label">{sourceText.title}</span>
-            {sourceProblem && (
-              <span className="badge" role="img" aria-label={sourceText.navBadge}>
-                ⚠
-              </span>
-            )}
-          </button>
+          {onboardingDone === true && (
+            <button type="button" className="nav-item" aria-current={view === 'friends' ? 'page' : undefined} title={t('Freunde', 'Friends')} onClick={openFriends}>
+              <Icon name="friends" /><span className="label">{t('Freunde', 'Friends')}</span>
+              {friendsKnown && onlineFriends > 0 && <span className="nav-count" aria-label={t(`${onlineFriends} online`, `${onlineFriends} online`)}>{onlineFriends}</span>}
+            </button>
+          )}
+          {fullscreen && onboardingDone === true && (
+            <button type="button" className="nav-item" aria-current={view === 'stats' ? 'page' : undefined} title={t('Statistik', 'Statistics')} onClick={openStats}>
+              <Icon name="stats" /><span className="label">{t('Statistik', 'Statistics')}</span>
+            </button>
+          )}
+          {fullscreen && (
+            <button type="button" className="nav-item" aria-current={view === 'settings' && !managingSources ? 'page' : undefined} title={t('Einstellungen', 'Settings')} onClick={() => openSettings('general')}>
+              <Icon name="settings" /><span className="label">{t('Einstellungen', 'Settings')}</span>
+            </button>
+          )}
+          {fullscreen && (
+            <button type="button" className="nav-item" aria-current={managingSources ? 'page' : undefined} title={sourceText.title} onClick={openSources}>
+              <Icon name="sources" /><span className="label">{sourceText.title}</span>
+              {sourceProblem && <span className="badge" role="img" aria-label={sourceText.navBadge}>⚠</span>}
+            </button>
+          )}
         </div>
-        {fullscreen ? (
-          <button type="button" className="nav-item mode-action" title={ui.toDesktop} onClick={exitFullscreen}><Icon name="desktop" /><span className="label">{ui.toDesktop}</span></button>
-        ) : data && onboardingDone === true && (
-          <button type="button" className="nav-item mode-action" title={ui.fullscreen} onClick={openHome}><Icon name="fullscreen" /><span className="label">{ui.fullscreen}</span></button>
-        )}
+        <div className="nav-end">
+          {onboardingDone === true && data && (
+            <button type="button" className="nav-item search-action" title={t('Suchen (Strg+K)', 'Search (Ctrl+K)')} onClick={openPalette}>
+              <Icon name="search" /><span className="label">{t('Suchen', 'Search')}</span><kbd className="nav-kbd">Strg K</kbd>
+            </button>
+          )}
+          {fullscreen && <Clock />}
+          {/* Desktop (concept A): four sections in the middle, tools as round icons on the right; Quellen live in Settings. */}
+          {!fullscreen && onboardingDone === true && (
+            <button type="button" className="nav-item icon-action" aria-current={view === 'stats' ? 'page' : undefined} title={t('Statistik', 'Statistics')} onClick={openStats}>
+              <Icon name="stats" /><span className="label">{t('Statistik', 'Statistics')}</span>
+            </button>
+          )}
+          {fullscreen ? (
+            <button type="button" className="nav-item mode-action" title={ui.toDesktop} onClick={exitFullscreen}><Icon name="desktop" /><span className="label">{ui.toDesktop}</span></button>
+          ) : data && onboardingDone === true && (
+            <button type="button" className="nav-item icon-action mode-action" title={ui.fullscreen} onClick={openHome}><Icon name="fullscreen" /><span className="label">{ui.fullscreen}</span></button>
+          )}
+          {!fullscreen && (
+            <button type="button" className="nav-item icon-action" aria-current={view === 'settings' ? 'page' : undefined} title={t('Einstellungen', 'Settings')}
+              onClick={() => openSettings(sourceProblem ? 'sources' : 'general')}>
+              <Icon name="settings" /><span className="label">{t('Einstellungen', 'Settings')}</span>
+              {sourceProblem && <span className="badge" role="img" aria-label={sourceText.navBadge}>⚠</span>}
+            </button>
+          )}
+        </div>
       </nav>
       <main ref={main}>
         {!selected && (view === 'settings' || view === 'home') && <div className={view === 'home' ? 'sr-only' : 'page-heading'}>
@@ -307,24 +494,30 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           <Settings category={category} onCategory={setCategory} model={settings} writable={canEditSources}
             sources={data ? <SourcesPage api={api} sources={data.sources} games={data.games} actions={sourceActions} onRetry={() => void reload()} onShowManual={() => openLibrary(true)} /> : <Loading text={t('Quellen werden geladen …', 'Loading sources…')} />}
             artwork={<SteamGridDbSettings sgdb={api.sgdb} canEdit={canEditSources} />}
+            collections={<CollectionManager api={api} collections={collections} writable={canEditSources} />}
+            sounds={<SoundSettings api={api} preferences={preferences} onChange={settings.update} />}
             onQuit={() => void api.appQuit().catch(() => actions.toast(t('ICHI konnte nicht beendet werden.', 'ICHI could not quit.')))}
           />
+        ) : view === 'stats' ? (
+          data ? <StatsPage api={api} games={data.games} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
+        ) : view === 'friends' ? (
+          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={openSources} />
         ) : view === 'store' ? (
           storeApp !== null
             ? <StoreAppPage key={storeApp} api={api} appId={storeApp} onBack={() => setStoreApp(null)} />
             : <StorePage api={api} category={storeCategory} onCategory={setStoreCategory} onOpen={openStoreApp} />
         ) : selected ? renderDetails(selected) : data ? view === 'home' ? (
-          <Home games={data.games} preferences={preferences} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
+          <Home api={api} games={data.games} preferences={preferences} collections={collections} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
         ) : !fullscreen && onboardingSources && !selectedId ? (
           <>
             <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>
             <Onboarding sources={onboardingSources} games={data.games} actions={sourceActions} onDone={() => void finishOnboarding()} onOpenSources={openSources} completionError={completionError ? onboardingText.saveFailed : null} />
           </>
         ) : libraryLanding && !fullscreen && onboardingDone === true && selectVisibleGames(data.games, preferences, 'desktop', language).length > 0 ? (
-          <Start api={api} games={data.games} preferences={preferences} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} onLibrary={() => openLibrary()} />
+          <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} />
         ) : (
-          <Library {...data} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
-            addManual={addManual} />
+          <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
+            addManual={<>{onboardingDone === true && <button className="surprise" type="button" onClick={surprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}{addManual}</>} />
         ) : (
           <>
             {view === 'library' && <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>}
@@ -343,6 +536,11 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           void reload();
         }} />
       )}
+      {fullscreen && <HintBar gamepad={gamepad} />}
+      {paletteOpen && data && (
+        <CommandPalette games={paletteGames} commands={paletteCommands} onClose={() => setPaletteOpen(false)}
+          onOpenGame={id => { setStoreApp(null); openGame(id); }} onPlayGame={game => actions.run(game)} />
+      )}
       <div className="sr-only" role="status">
         {actions.announcement}
       </div>
@@ -351,7 +549,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   );
 }
 
-function Library({ games, adapters, sources, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, addManual }: LibraryData & {
+function Library({ games, adapters, sources, collections, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, addManual }: LibraryData & {
+  collections: Collection[];
   preferences: UserPreferences;
   actions: Actions;
   sourceActions: SourceActions;
@@ -368,10 +567,13 @@ function Library({ games, adapters, sources, preferences, actions, sourceActions
   const t = useTranslation();
   const language = useLanguage();
   const { adapterErrorText, sources: sourceText, sourceName, status: statusText, ui } = useI18n();
-  const allVisible = selectVisibleGames(games, preferences, fullscreen ? 'fullscreen' : 'desktop', language);
-  const scoped = manualOnly ? allVisible.filter(game => game.platform === 'local') : allVisible;
-  const visible = queryLibrary(scoped, query, language);
-  const filtered = manualOnly || query.platforms.length > 0 || query.installedOnly || query.favoritesOnly;
+  const allVisible = useMemo(() => selectVisibleGames(games, preferences, fullscreen ? 'fullscreen' : 'desktop', language), [games, preferences, fullscreen, language]);
+  const scoped = useMemo(() => manualOnly ? allVisible.filter(game => game.platform === 'local') : allVisible, [allVisible, manualOnly]);
+  // Typing in the search stays responsive: the grid follows the deferred query.
+  const deferredQuery = useDeferredValue(query);
+  const visible = useMemo(() => queryLibrary(scoped, deferredQuery, language, collections), [scoped, deferredQuery, language, collections]);
+  const filtered = manualOnly || isFiltered(query);
+  const searchText = query.search?.trim();
   const gridProps = { onSelect, actions };
   const scanning = adapters.filter((a) => a.scanning).map((a) => sourceName[a.platform]);
   const scanningText = scanning.length ? t(`${scanning.join(', ')} wird eingelesen …`, `Scanning ${scanning.join(', ')}…`) : '';
@@ -400,23 +602,25 @@ function Library({ games, adapters, sources, preferences, actions, sourceActions
           ))}
         </>
       )}
-      {visible.length > 0 && <h1 className="sr-only">{t('Bibliothek', 'Library')}</h1>}
       <div className="page-heading library-heading">
-        {visible.length > 0 ? (
-          <h2 className="collection-heading">{ui.allGames} <span>· {filtered ? t(`${visible.length} von ${allVisible.length}`, `${visible.length} of ${allVisible.length}`) : visible.length}</span></h2>
-        ) : <h1>{t('Bibliothek', 'Library')}</h1>}
-        {addManual}
+        <div className="library-title">
+          <h1>{t('Bibliothek', 'Library')}</h1>
+          {visible.length > 0 && <span className="count">{filtered ? t(`${visible.length} von ${allVisible.length}`, `${visible.length} of ${allVisible.length}`)
+            : visible.length === 1 ? t('1 Spiel', '1 game') : t(`${visible.length} Spiele`, `${visible.length} games`)}</span>}
+        </div>
+        <div className="heading-actions">{addManual}</div>
       </div>
       {manualOnly && <button className="library-scope" type="button" aria-pressed="true" onClick={onClearManual}>{sourceText.groupManual} ×</button>}
-      {allVisible.length > 0 && <LibraryControls games={scoped} query={query} onChange={onQueryChange} />}
+      {allVisible.length > 0 && <LibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} />}
       {visible.length > 0 ? (
         <div className={`library ${preferences.coverSize === 'compact' ? 'compact-covers' : ''}`}>
           {scanningText && <Loading text={scanningText} />}
-          <GameGrid games={visible} label={ui.allGames} layout={preferences.libraryView} {...gridProps} />
+          <GameGrid games={visible} label={ui.allGames} layout={preferences.libraryView} incremental={JSON.stringify(deferredQuery)} {...gridProps} />
         </div>
       ) : allVisible.length > 0 ? (
         <section className="empty" aria-live="polite">
-          <h2>{statusText.filterEmpty}</h2>
+          <h2>{searchText ? t(`Nichts gefunden für „${searchText}“`, `Nothing found for “${searchText}”`) : statusText.filterEmpty}</h2>
+          {searchText && isFiltered({ ...query, search: '' }) && <p>{t('Die Suche gilt nur innerhalb der gewählten Ansicht und Filter.', 'The search only covers the chosen view and filters.')}</p>}
           <button type="button" onClick={() => { onQueryChange({ ...defaultLibraryQuery, sort: query.sort }); onClearManual(); }}>{statusText.clearFilters}</button>
         </section>
       ) : fullscreen ? (

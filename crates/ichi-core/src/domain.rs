@@ -10,6 +10,12 @@ pub enum Platform {
     Epic,
     /// GOG Galaxy (S5): registry adapter, launched only through `GalaxyClient.exe`.
     Gog,
+    /// Ubisoft Connect (ADR-0013 #30/#31, ADR-0018): registry adapter, launched only through `uplay://`.
+    Ubisoft,
+    /// EA app (ADR-0013 #50/#51, ADR-0018): Uninstall registry + `installerdata.xml`, launched only through `origin2://`.
+    Ea,
+    /// Battle.net (ADR-0013 #40/#41, ADR-0018): Uninstall registry, launched only through `Battle.net.exe --exec`.
+    Battlenet,
     Local,
 }
 
@@ -19,6 +25,9 @@ impl Platform {
             Platform::Steam => "steam",
             Platform::Epic => "epic",
             Platform::Gog => "gog",
+            Platform::Ubisoft => "ubisoft",
+            Platform::Ea => "ea",
+            Platform::Battlenet => "battlenet",
             Platform::Local => "local",
         }
     }
@@ -27,6 +36,9 @@ impl Platform {
             "steam" => Some(Platform::Steam),
             "epic" => Some(Platform::Epic),
             "gog" => Some(Platform::Gog),
+            "ubisoft" => Some(Platform::Ubisoft),
+            "ea" => Some(Platform::Ea),
+            "battlenet" => Some(Platform::Battlenet),
             "local" => Some(Platform::Local),
             _ => None,
         }

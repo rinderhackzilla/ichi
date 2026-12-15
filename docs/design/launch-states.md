@@ -2,9 +2,15 @@
 
 **Rolle:** Creative Director · **Stand:** 2026-12-09 · **Status:** abgestimmt (PO-Freigabe 2026-12-09), nicht implementiert
 **Umfang:** Desktop, nur Maus und Tastatur. Controller und Fullscreen folgen in einer eigenen Aufgabe; dort gelten creative-foundation.md §7.1 und interaction-press-hold.md.
-**Bezug:** ADR-0007 (Launch, Tracker, Status, Fokus), ADR-0004 (technische Einträge, O-TC2/O-TC3), ADR-0001 (kein Kill-Pfad), ADR-0006/0013 (Epic bis R2 nur Dev-Build) · creative-foundation.md §4.3, §4.7.1, §6.5, §6.6, §7.1 · empty-states.md §4 · E4, E5, D2
+**Bezug:** ADR-0007 (Launch, Tracker, Status, Fokus), ADR-0004 (technische Einträge, O-TC2/O-TC3), ADR-0001 (kein Kill-Pfad), ADR-0013 neu (R1/R2 entfallen), ADR-0016 (Quellen, manuelle Spiele) · creative-foundation.md §4.3, §4.7.1, §6.5, §6.6, §7.1 · empty-states.md §4 · E4, E5, D2
 
 Dieses Dokument präzisiert creative-foundation.md §7.1 für T2. Bei Widerspruch gilt dieses Dokument; §7.1 verweist hierher.
+
+**Nachtrag 2026-12-10 (E2 neu, E7 neu, ADR-0016):**
+- `notInstalled`: kein Start, kein Play-Knopf, Doppelklick/Ctrl+Enter öffnen die Details; Text und Karte siehe creative-foundation.md §7.1.
+- Nur Spiele hinzugefügter, aktiver Plattformen sind startbar; `SOURCE_NOT_CONFIGURED` hat einen Katalogtext (§7.1), ist aber nur ein Wettlauf.
+- Die Epic-Regel „nur im Dev-Build“ (§7, AK-LS12) ist gegenstandslos: R2 entfällt. Epic-Spiele starten wie Steam-Spiele, sobald Epic hinzugefügt ist.
+- Manuelle Spiele (früher „lokal“) starten über ihre Exe; die Texte für „lokal“ gelten für sie.
 
 **Umfang T2 (PO 2026-12-09):**
 - **Quellen:** Steam und Epic. Der Epic-Startweg kommt mit Unit-Tests; AK-LS12 wird mit der Epic-Adapter-Aufgabe abgenommen (O-T2-1). **Keine lokalen Spiele** in T2 (O-T2-2); die Texte für „lokal“ bleiben für später stehen.
@@ -112,7 +118,7 @@ Die Texte stehen im Katalog creative-foundation.md §7.1 und bleiben unveränder
 ## 7. Technische Einträge und Epic
 
 - **Technische Einträge** (O-TC2): nicht startbar. Kein Spielen-Button, kein Play-Knopf, kein „Spielen“ im Kontextmenü; Doppelklick und Ctrl+Enter öffnen die Details. Sie haben nie `launching` oder `running` und keine Spielzeit (creative-foundation.md §4.7).
-- **Epic:** Start nur im **Dev-Build**, solange R2 fehlt (ADR-0006/0013). Im Release-Build ist der Epic-Adapter aus; Epic-Einträge gibt es dort nicht, also auch keinen Epic-Start. Im Dev-Build sieht der Epic-Start aus wie der von Steam („Warte auf Epic Games …“). Es gibt **keinen** sichtbaren Dev-Hinweis an der Karte. Bestätigungsdialoge des Epic-Launchers ändern den Status nicht; die Karte bleibt „Startet …“ bis Prozess oder Timeout.
+- **Epic:** ~~Start nur im Dev-Build~~ (seit 2026-12-10 gegenstandslos, siehe Nachtrag oben). Der Epic-Start sieht aus wie der von Steam („Warte auf Epic Games …“). Es gibt **keinen** sichtbaren Dev-Hinweis an der Karte. Bestätigungsdialoge des Epic-Launchers ändern den Status nicht; die Karte bleibt „Startet …“ bis Prozess oder Timeout.
 
 ## 8. Texte (Übersicht)
 
@@ -142,7 +148,8 @@ Dauerformat: < 1 h „43 min“, sonst „1 h 12 min“.
 | **AK-LS9** | Spielende: ICHI kommt nach vorn oder blinkt in der Taskleiste; der Toast „Gespielt: …“ erscheint, sobald ICHI den Fokus hat; der Fokus liegt auf Primärbutton bzw. Karte des Spiels, außer der Nutzer war in ICHI woanders |
 | **AK-LS10** | (nicht T2, mit der Umstufungs-Aufgabe) Während „Startet …“ und „Läuft“ sind alle Einstufungs-Einträge deaktiviert und tragen den Sperrtext; nach dem Ende sind sie ohne Neuladen wieder aktiv |
 | **AK-LS11** | Technischer Eintrag: kein Start über Button, Karte, Doppelklick, Ctrl+Enter oder Kontextmenü |
-| **AK-LS12** | Epic im Dev-Build: Start zeigt „Warte auf Epic Games …“; ein Bestätigungsdialog des Launchers lässt „Startet …“ stehen. Im Release-Build gibt es keine Epic-Einträge |
+| **AK-LS12** | Epic (hinzugefügt): Start zeigt „Warte auf Epic Games …“; ein Bestätigungsdialog des Launchers lässt „Startet …“ stehen |
+| **AK-LS14** | `notInstalled`: kein Start über Button, Karte, Doppelklick, Ctrl+Enter oder Kontextmenü; die Details zeigen „Nicht installiert. Installiere es über {Plattform}.“ |
 | **AK-LS13** | Alle Aktionen per Tastatur: Enter/Leertaste auf dem Button, Ctrl+Enter auf der Karte, Kontextmenü mit Shift+F10; Statuswechsel werden angesagt, ohne den Fokus zu verschieben |
 
 ## 10. Anforderungen an Architect und Core

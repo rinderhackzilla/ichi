@@ -15,7 +15,10 @@ fn account_platform(platform: PlatformDto) -> Result<Platform, IpcError> {
         PlatformDto::Steam => Ok(Platform::Steam),
         PlatformDto::Epic => Ok(Platform::Epic),
         PlatformDto::Gog => Ok(Platform::Gog),
-        PlatformDto::Local => Err(Code::AdapterUnavailable.into()),
+        // ADR-0018: the new launchers are local sources only; no account connector yet.
+        PlatformDto::Ubisoft | PlatformDto::Ea | PlatformDto::Battlenet | PlatformDto::Local => {
+            Err(Code::AdapterUnavailable.into())
+        }
     }
 }
 

@@ -5,6 +5,11 @@ export const defaultPreferences: UserPreferences = {
   language: 'de', startupMode: 'windowed', minimizeBehavior: 'keepMode',
   libraryView: 'grid', librarySort: 'name', defaultPlatforms: [], installedOnly: false, favoritesOnly: false,
   showTechnicalComponents: false, showHidden: false, continuePlaying: true, continuePlayingLimit: 12, coverSize: 'comfortable',
+  marketData: false, theme: 'graphite', accent: 'blue', reduceTransparency: false,
+  reduceMotion: false, textScale: 'normal', startView: 'home', friendAlerts: false, showStore: true,
+  freeGames: false, uiSounds: false, suggestMode: 'mixed', collectionShelves: true, corners: 'standard', coverGlow: false,
+  soundPack: 'builtin:ichi', uiVolume: 60, menuMusic: false, musicVolume: 40,
+  pageLayouts: { start: [], home: [], game: [] }, platformBadges: true,
 };
 
 export function useSettings(api: Api) {

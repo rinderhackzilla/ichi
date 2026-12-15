@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration, sourceName, useI18n } from '../shared/i18n';
 import type { Api, ErrorCode, GameDto, SessionEnded } from '../shared/ipc/api';
+import { playUiSound } from '../shared/sounds';
 
 export interface Toast {
   id: number;
@@ -56,6 +57,7 @@ export function useGameActions(api: Api, games: GameDto[], reload: () => Promise
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'info', detailsFor?: string, action?: Toast['action']) => {
     setToasts((current) => [...current, { id: ++toastId, text, kind, detailsFor, action }]);
+    playUiSound('toast');
   }, []);
   const dismiss = useCallback((id: number) => setToasts((current) => current.filter((t) => t.id !== id)), []);
   const setBusyFor = (gameId: string, on: boolean) =>
@@ -74,6 +76,7 @@ export function useGameActions(api: Api, games: GameDto[], reload: () => Promise
         delete next[game.gameId];
         return next;
       });
+      playUiSound('launch');
       try {
         await api.gameLaunch(game.gameId);
       } catch (error) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { artworkUrl } from '../shared/ipc/artwork';
 
 export function CoverArt({ coverId, title }: { coverId: string | null; title?: string }) {
@@ -42,8 +42,11 @@ function Artwork({ id, kind, title, coverId }: { id: string | null; kind: 'cover
   const src = artworkId && variant ? artworkUrl(artworkId, variant) : null;
   const artClass = src ? (useCover ? ' hero-from-cover' : '') : ` ${kind}-fallback`;
 
+  // A missing cover gets its own calm tint from the title, so neighbouring placeholders differ (tokens.css).
+  const hue = !src && title ? [...title].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 360, 7) : undefined;
   return (
-    <span data-title={src ? undefined : title} className={`${kind}-art${artClass}`} aria-hidden="true">
+    <span data-title={src ? undefined : title} className={`${kind}-art${artClass}`} aria-hidden="true"
+      style={hue === undefined ? undefined : { '--fallback-hue': hue } as CSSProperties}>
       {src && <img key={src} src={src} alt="" loading={kind === 'cover' ? 'lazy' : 'eager'} decoding="async" draggable={false} onError={() => setAttempt(attempt + 1)} />}
     </span>
   );

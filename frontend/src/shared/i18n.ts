@@ -115,6 +115,7 @@ export const ui = {
   toDesktop: 'Zum Desktop',
   allGames: 'Alle Spiele',
   continuePlaying: 'Weiterspielen',
+  recentlyPlayed: 'Zuletzt gespielt',
   homeEmpty: 'Keine Spiele',
   homeSetup: 'Richte deine Spiele am Desktop ein.',
   play: 'Spielen',
@@ -145,10 +146,12 @@ export const ui = {
   announceEnded: (title: string, duration: string) => `${title} wurde beendet. Gespielt: ${duration}.`,
 };
 
-/** "43 min", "1 h 12 min"; "< 1 min" for a rounded-down 0 (empty-states.md §4.2). */
+/** "43 min", "1 h 12 min", "2 h" for whole hours; "< 1 min" for a rounded-down 0 (empty-states.md §4.2). */
 export function formatDuration(minutes: number): string {
   if (minutes < 1) return '< 1 min';
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
 export const formatClock = (iso: string, lang: Lang = 'de') => new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });

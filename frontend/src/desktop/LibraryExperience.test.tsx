@@ -2,7 +2,7 @@ import { cleanup, render, fireEvent, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, it, vi } from 'vitest';
 import { createMockApi, mockGame } from '../shared/ipc/mock';
 import { App } from './App';
-import { renderLibrary } from './testUtils';
+import { openPlatformFilter, renderLibrary } from './testUtils';
 
 afterEach(cleanup);
 
@@ -22,6 +22,7 @@ it('combines platform, installed and favorite filters and preserves the query in
   fireEvent.change(screen.getByRole('combobox', { name: 'Sortieren nach' }), { target: { value: 'lastPlayed' } });
   expect(titles(grid())).toEqual(['Zeta', 'Alpha', 'Beta', 'Gamma']);
 
+  openPlatformFilter();
   const platforms = within(screen.getByRole('group', { name: 'Plattformen' }));
   fireEvent.click(platforms.getByRole('button', { name: 'Epic Games' }));
   fireEvent.click(platforms.getByRole('button', { name: 'Manuell' }));
@@ -29,7 +30,7 @@ it('combines platform, installed and favorite filters and preserves the query in
   fireEvent.click(screen.getByRole('checkbox', { name: 'Installiert' }));
   fireEvent.click(screen.getByRole('button', { name: 'Favoriten' }));
   expect(titles(grid())).toEqual(['Gamma']);
-  expect(screen.queryByRole('region', { name: 'Weiterspielen' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
   await screen.findByRole('heading', { name: 'Home' });
@@ -77,19 +78,19 @@ it('keeps Wallpaper Engine in the library but excludes it from both featured and
     mockGame({ gameId: 'game', displayTitle: 'Alpha', heroId: 'alpha-hero', lastPlayedAt: '2026-12-12T12:00:00Z' }),
   ];
   render(<App api={createMockApi({ games })} />);
-  const featured = () => within(screen.getByRole('region', { name: 'Hervorgehobenes Spiel' }));
-  const recent = () => within(screen.getByRole('region', { name: 'Weiterspielen' }));
+  const featured = () => within(screen.getByRole('region', { name: 'Weiterspielen' }));
 
-  await screen.findByRole('region', { name: 'Hervorgehobenes Spiel' });
+  await screen.findByRole('region', { name: 'Weiterspielen' });
   expect(featured().getByRole('heading', { name: 'Alpha' })).toBeTruthy();
-  expect(titles(recent())).toEqual(['Alpha']);
+  // Alpha is the hero, so "Zuletzt gespielt" has nothing else to show and Wallpaper Engine never fills it.
+  expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Bibliothek' }));
   expect(titles(grid())).toEqual(['Alpha', 'Wallpaper Engine']);
 
   fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
   await screen.findByRole('heading', { name: 'Home' });
   expect(featured().getByRole('heading', { name: 'Alpha' })).toBeTruthy();
-  expect(titles(recent())).toEqual(['Alpha']);
+  expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
 });
 
 it('returns from a detail page to the focused card and keeps the query', async () => {
@@ -113,13 +114,13 @@ it('opens the full library without the feature and keeps its filters when return
     mockGame({ gameId: 'new', displayTitle: 'Beta', lastPlayedAt: '2026-12-11T12:00:00Z' }),
   ] })} />);
   const navigation = within(screen.getByRole('navigation', { name: 'Hauptnavigation' }));
-  const featured = () => within(screen.getByRole('region', { name: 'Hervorgehobenes Spiel' }));
+  const featured = () => within(screen.getByRole('region', { name: 'Weiterspielen' }));
 
-  await screen.findByRole('region', { name: 'Hervorgehobenes Spiel' });
+  await screen.findByRole('region', { name: 'Weiterspielen' });
   expect(featured().getByRole('heading', { name: 'Beta' })).toBeTruthy();
   fireEvent.click(navigation.getByRole('button', { name: 'Bibliothek' }));
-  expect(screen.queryByRole('region', { name: 'Hervorgehobenes Spiel' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Weiterspielen' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Favoriten' }));
   expect(titles(grid())).toEqual(['Alpha']);
 
@@ -128,4 +129,52 @@ it('opens the full library without the feature and keeps its filters when return
   expect(screen.queryByRole('list', { name: 'Alle Spiele' })).toBeNull();
   fireEvent.click(navigation.getByRole('button', { name: 'Bibliothek' }));
   expect(titles(grid())).toEqual(['Alpha']);
+});
+
+it('marks owned-only covers, tints missing covers per title and lists the facts of a game', async () => {
+  const api = createMockApi({ games: [
+    mockGame({ gameId: 'ready', displayTitle: 'Alpha' }),
+    mockGame({ gameId: 'owned', displayTitle: 'Beta', platform: 'epic', status: 'notInstalled', installState: 'notInstalled' }),
+  ] });
+  renderLibrary(<App api={api} />);
+  await screen.findByRole('list', { name: 'Alle Spiele' });
+  const [alpha, beta] = grid().getAllByRole('listitem');
+  expect(alpha.hasAttribute('data-owned')).toBe(false);
+  expect(beta.hasAttribute('data-owned')).toBe(true);
+  const hue = (item: HTMLElement) => item.querySelector<HTMLElement>('.cover-fallback')?.style.getPropertyValue('--fallback-hue');
+  expect(hue(alpha)).not.toBe(hue(beta));
+
+  fireEvent.click(within(alpha).getByRole('button', { name: /Alpha/ }));
+  const facts = await screen.findByText('Plattform');
+  expect(facts.nextElementSibling?.textContent).toBe('Steam');
+  expect(screen.getByText('In der Bibliothek seit')).toBeTruthy();
+});
+
+it('searches titles, sorts by playtime or date added and shows a clear empty state', async () => {
+  const api = createMockApi({ games: [
+    mockGame({ gameId: 'a', displayTitle: 'Hollow Knight™', playtimeMinutes: 30, addedAt: '2026-12-01T10:00:00Z' }),
+    mockGame({ gameId: 'b', displayTitle: 'Hades II', playtimeMinutes: 600, addedAt: '2026-12-03T10:00:00Z' }),
+    mockGame({ gameId: 'c', displayTitle: 'Celeste', playtimeMinutes: null, addedAt: '2026-12-02T10:00:00Z' }),
+  ] });
+  renderLibrary(<App api={api} />);
+  await screen.findByRole('list', { name: 'Alle Spiele' });
+  const search = screen.getByRole('searchbox', { name: 'In der Bibliothek suchen' });
+  // Case, ™ and word order do not matter.
+  fireEvent.change(search, { target: { value: 'knight HOLLOW' } });
+  await waitFor(() => expect(titles(grid())).toEqual(['Hollow Knight™']));
+  expect(screen.getByText('1 von 3')).toBeTruthy();
+  fireEvent.keyDown(search, { key: 'Escape' });
+  await waitFor(() => expect(titles(grid())).toHaveLength(3));
+
+  const sort = screen.getByRole('combobox', { name: 'Sortieren nach' });
+  fireEvent.change(sort, { target: { value: 'playtime' } });
+  expect(titles(grid())).toEqual(['Hades II', 'Hollow Knight™', 'Celeste']);
+  fireEvent.change(sort, { target: { value: 'added' } });
+  expect(titles(grid())).toEqual(['Hades II', 'Celeste', 'Hollow Knight™']);
+
+  fireEvent.change(search, { target: { value: 'zelda' } });
+  expect(await screen.findByRole('heading', { name: 'Nichts gefunden für „zelda“' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
+  await waitFor(() => expect(titles(grid())).toHaveLength(3));
+  expect((search as HTMLInputElement).value).toBe('');
 });

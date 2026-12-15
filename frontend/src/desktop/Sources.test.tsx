@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockApi, mockGame, mockOtherSource, mockSource, mockStatus } from '../shared/ipc/mock';
 import { App } from './App';
-import { renderLibrary } from './testUtils';
+import { openSources, renderLibrary } from './testUtils';
 
 afterEach(() => {
   cleanup();
@@ -11,7 +11,6 @@ afterEach(() => {
 
 const suggestedSteam = mockOtherSource('steam', { suggested: true, detectedRoot: 'D:/Steam' });
 const purchase = mockGame({ gameId: 'purchase', displayTitle: 'Gekauftes Spiel', status: 'notInstalled', playtimeMinutes: 0, playtimeSource: 'platform', playtimePlatform: 'steam' });
-const openSources = () => fireEvent.click(screen.getByRole('button', { name: /^Quellen/ }));
 const group = (name: string) => within(screen.getByRole('region', { name }));
 
 describe('onboarding and sources', () => {

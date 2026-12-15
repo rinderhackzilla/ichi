@@ -23,7 +23,9 @@ impl TryFrom<SourcePlatform> for Platform {
             SourcePlatform::Steam => Self::Steam,
             SourcePlatform::Epic => Self::Epic,
             SourcePlatform::Gog => Self::Gog,
-            _ => return Err(CoreErrorCode::AdapterUnavailable),
+            SourcePlatform::Ubisoft => Self::Ubisoft,
+            SourcePlatform::Battlenet => Self::Battlenet,
+            SourcePlatform::Ea => Self::Ea,
         };
         ichi_core::sources::require_supported(platform)?;
         Ok(platform)
@@ -38,6 +40,9 @@ impl TryFrom<Platform> for SourcePlatform {
             Platform::Steam => Ok(Self::Steam),
             Platform::Epic => Ok(Self::Epic),
             Platform::Gog => Ok(Self::Gog),
+            Platform::Ubisoft => Ok(Self::Ubisoft),
+            Platform::Battlenet => Ok(Self::Battlenet),
+            Platform::Ea => Ok(Self::Ea),
             Platform::Local => Err(CoreErrorCode::AdapterUnavailable),
         }
     }

@@ -1,6 +1,6 @@
 # Artwork ändern: eigene Dateien und SteamGridDB (Desktop)
 
-**Rolle:** Creative Director · **Stand:** 2026-12-08 · **Status:** Spezifikation, nicht implementiert
+**Rolle:** Creative Director · **Stand:** 2026-12-10 · **Status:** Spezifikation, nicht implementiert
 **Bezug:** [creative-foundation.md](creative-foundation.md) §5.8 (Formate, Fallback) · D1 · E6 (präzisiert) · ADR-0010 (Overrides, Bild-URL des Core nach dem Schema ichi-img) · ADR-0014 (Accepted mit Bedingungen: Status, Vorschau, UI-Abhängigkeiten) · ADR-0011 (keine Remote-Inhalte in der WebView, CSP)
 
 **Bilder in diesem Dokument** sind immer Bild-URLs des Core nach dem Schema ichi-img (ADR-0010/0011). Die konkrete Form (z. B. `http://ichi-img.localhost/…` unter WebView2, mit den Pfaden `/preview/<token>` und `/staging/<stagingRef>`) legt das ADR fest, nicht dieses Dokument. Die UI übernimmt die URLs unverändert aus den Commands und baut sie nie selbst zusammen. · Klarstellung des Projektverantwortlichen vom 2026-12-08 zur Priorität
@@ -9,9 +9,10 @@
 - eine Desktop-Oberfläche für eigene Dateien (D1, Soll) und die manuelle Auswahl aus SteamGridDB (Provider-MVP)
 - die Provider-Einstellungen
 - die Anzeige im Fullscreen
+- **Nachtrag 2026-12-10 (ADR-0016):** Für **manuelle Spiele** ist SteamGridDB Teil des Hinzufügens: Treffer bestätigen, danach lädt der Core automatisch Cover, Hero, Logo und Icon (Q1/Q2). Ablauf und Texte: [sources-and-manual-games.md](sources-and-manual-games.md) §4. Für Plattformspiele bleibt alles in diesem Dokument unverändert.
 
 **Nicht im MVP:**
-- automatisches Ergänzen
+- automatisches Ergänzen für Plattformspiele (für manuelle Spiele nach bestätigter Zuordnung: ja, ADR-0016 Q2)
 - automatisches Aktualisieren
 - Artwork-Verwaltung im Fullscreen
 - Drag & Drop
@@ -27,7 +28,7 @@
 |---|---|---|
 | 1 | eigenes, manuell gewähltes Bild (Datei) | **Deine Auswahl** · Eigene Datei |
 | 2 | manuell gewähltes SteamGridDB-Bild | **Deine Auswahl** · SteamGridDB |
-| 3 | automatisch bezogen (MVP: Steam `librarycache`) | **Automatisch** · Steam |
+| 3 | automatisch bezogen: Steam `librarycache`, Plattform-Konto (P3), SteamGridDB für manuelle Spiele nach Zuordnung (Q2) | **Automatisch** · Steam / {Plattform} / SteamGridDB |
 | 4 | generiertes Fallback | **Standard** · Erzeugt von ICHI |
 
 **Klarstellung (Projektverantwortlicher, 2026-12-08):**
@@ -333,8 +334,9 @@ Der Switch „SteamGridDB verwenden“ öffnet beim Einschalten einen **Opt-in-D
 ```
 SteamGridDB aktivieren?
 
-ICHI fragt SteamGridDB nur, wenn du unter „Artwork ändern“ nach Bildern suchst.
-Es werden keine Bilder automatisch geladen.
+ICHI fragt SteamGridDB nur, wenn du unter „Artwork ändern“ nach Bildern suchst
+oder ein Spiel manuell hinzufügst. Bilder lädt ICHI automatisch nur für
+manuelle Spiele, nachdem du die Zuordnung bestätigt hast.
 
 An SteamGridDB übertragen werden:
  · der Spieltitel bzw. die Steam-App-ID des gesuchten Spiels

@@ -525,6 +525,9 @@ pub fn path_ok(platform: Platform, install_path: &str) -> bool {
         Platform::Steam => is_valid_install_path(install_path),
         Platform::Epic => crate::adapters::epic::valid_install_path(install_path),
         Platform::Gog => crate::adapters::gog::valid_install_path(install_path),
+        Platform::Ubisoft | Platform::Ea | Platform::Battlenet => {
+            crate::adapters::win::valid_dir(install_path)
+        }
         Platform::Local => std::path::Path::new(install_path).is_dir(),
     }
 }

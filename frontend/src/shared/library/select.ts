@@ -25,11 +25,18 @@ export function countInvisible(games: GameDto[]) {
   };
 }
 
+export type LibrarySortMode = 'name' | 'lastPlayed' | 'playtime' | 'added';
+
 export interface LibraryQuery {
   platforms: readonly GameDto['platform'][];
   installedOnly: boolean;
   favoritesOnly: boolean;
-  sort: 'name' | 'lastPlayed';
+  /** `playtime` and `added` are library-only: the saved default (`librarySort`) knows only name and last played. */
+  sort: LibrarySortMode;
+  /** Only games of this collection (its ID); not part of the saved defaults. */
+  collection?: string | null;
+  /** Text search over the title (case, accents, ™/® and punctuation ignored); not saved either. */
+  search?: string;
 }
 
 export const defaultLibraryQuery: LibraryQuery = { platforms: [], installedOnly: false, favoritesOnly: false, sort: 'name' };
@@ -57,17 +64,45 @@ const byLastPlayed = (language: string) => {
 export const isInstalled = (game: GameDto) =>
   game.installState === 'installed' && game.status !== 'notInstalled' && game.status !== 'missing';
 
-export function queryLibrary(games: GameDto[], query: LibraryQuery, language = 'de'): GameDto[] {
+const byPlaytime = (language: string) => {
+  const compareTitle = byName(language);
+  return (a: GameDto, b: GameDto) => (b.playtimeMinutes ?? -1) - (a.playtimeMinutes ?? -1) || compareTitle(a, b);
+};
+const byAdded = (language: string) => {
+  const compareTitle = byName(language);
+  const added = (game: GameDto) => Date.parse(game.addedAt) || 0;
+  return (a: GameDto, b: GameDto) => added(b) - added(a) || compareTitle(a, b);
+};
+const sorters = { name: byName, lastPlayed: byLastPlayed, playtime: byPlaytime, added: byAdded } satisfies Record<LibrarySortMode, unknown>;
+
+/** True when the query narrows the library (everything except the sort order). */
+export const isFiltered = (query: LibraryQuery) =>
+  query.platforms.length > 0 || query.installedOnly || query.favoritesOnly || !!query.collection || !!query.search?.trim();
+
+export function queryLibrary(games: GameDto[], query: LibraryQuery, language = 'de', collections: readonly { id: string; gameIds: readonly string[] }[] = []): GameDto[] {
+  const members = query.collection ? new Set(collections.find(collection => collection.id === query.collection)?.gameIds ?? []) : null;
+  const words = titleKey(query.search ?? '').split(' ').filter(Boolean);
   return games.filter(game =>
+    (!words.length || words.every(word => titleKey(game.displayTitle).includes(word))) &&
+    (!members || members.has(game.gameId)) &&
     (!query.platforms.length || query.platforms.includes(game.platform)) &&
     (!query.installedOnly || isInstalled(game)) &&
     (!query.favoritesOnly || game.favorite),
-  ).sort(query.sort === 'lastPlayed' ? byLastPlayed(language) : byName(language));
+  ).sort((sorters[query.sort] ?? byName)(language));
 }
 
 // The library DTO exposes a local UUID, so Steam software is identified by its title.
 const canFeature = (game: GameDto) =>
   !game.isTechnical && !(game.platform === 'steam' && game.displayTitle.trim().toLowerCase() === 'wallpaper engine');
+
+/**
+ * Home (desktop Start and fullscreen Home): the hero "Weiterspielen" is the last played installed game,
+ * otherwise the best featured one; "Zuletzt gespielt" lists the other recent games, never the hero again.
+ */
+export function homeHighlights(games: GameDto[], limit: number, language = 'de', heroShown = true) {
+  const hero = recentGames(games, 1, language)[0] ?? featuredGame(games, language);
+  return { hero, recent: recentGames(games, limit + 1, language).filter(game => !heroShown || game !== hero).slice(0, limit) };
+}
 
 export function featuredGame(games: GameDto[], language = 'de'): GameDto | undefined {
   const candidates = games.filter(canFeature).sort(byLastPlayed(language));
@@ -95,4 +130,20 @@ export function homeGames(games: GameDto[], settings: VisibilitySettings = defau
     .sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt) || compareTitle(a, b));
 
   return { allGames, continuePlaying: recentGames(allGames, continuePlayingLimit, language), favorites: allGames.filter(game => game.favorite).sort(compareTitle) };
+}
+
+/** A title reduced for matching the same game across platforms: case, accents, ™/®, punctuation and spacing ignored. */
+export function titleKey(title: string): string {
+  return title.replace(/[™®©]/g, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** The same game from other platforms in the library (same title after `titleKey`), installed ones first. */
+export function otherVersions(game: GameDto, games: GameDto[]): GameDto[] {
+  if (game.isTechnical) return [];
+  const key = titleKey(game.displayTitle);
+  if (!key) return [];
+  return games
+    .filter(other => other.gameId !== game.gameId && other.platform !== game.platform && !other.isTechnical && titleKey(other.displayTitle) === key)
+    .sort((a, b) => Number(b.installState === 'installed') - Number(a.installState === 'installed') || a.platform.localeCompare(b.platform));
 }

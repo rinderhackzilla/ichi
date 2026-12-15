@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it, vi } from 'vitest';
 import type { StoreDetails, StoreItem } from '../shared/ipc/api';
 import { createMockApi, mockGame } from '../shared/ipc/mock';
+import { defaultPreferences } from '../shared/settings';
 import { App } from './App';
 
 afterEach(cleanup);
@@ -15,28 +16,44 @@ const details: StoreDetails = {
   headerImage: null, background: null, screenshots: [], isFree: false, price: '9,99 €', discountPercent: 0, website: null,
 };
 const featured = {
-  specials: [item(1, 'Deal A'), item(2, 'Deal B'), item(3, 'Deal C')],
+  // Store Game is a top seller and a deal at once; Entdecken shows it only once, under Topseller.
+  specials: [item(1, 'Deal A'), item(2, 'Deal B'), item(3, 'Deal C'), item(7, 'Store Game', { discountPercent: 0, finalPrice: 0 })],
   topSellers: [item(7, 'Store Game', { discountPercent: 0, finalPrice: 0 })],
-  newReleases: [], comingSoon: [],
+  newReleases: [], comingSoon: [item(9, 'Bald da')],
 };
 
-it('starts with recent games and Steam deals instead of the whole library', async () => {
+it('starts with Weiterspielen and ends with Entdecken, each Steam app only once', async () => {
   render(<App api={createMockApi({ featured, storeDetails: details, games: [
     mockGame({ gameId: 'played', displayTitle: 'Gespielt', lastPlayedAt: '2026-12-10T12:00:00Z' }),
     mockGame({ gameId: 'other', displayTitle: 'Nie gespielt' }),
   ] })} />);
-  const hero = within(await screen.findByRole('region', { name: 'Hervorgehobenes Spiel' }));
+  const hero = within(await screen.findByRole('region', { name: 'Weiterspielen' }));
   expect(hero.getByRole('heading', { name: 'Gespielt' })).toBeTruthy();
   expect(await hero.findByText('Ein Abenteuer.')).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Alle Spiele' })).toBeNull();
-  expect(within(screen.getByRole('region', { name: 'Steam-Angebote' })).getAllByRole('button')).toHaveLength(3);
 
-  const store = within(screen.getByRole('region', { name: 'Steam Store' }));
-  expect(store.getByText('Kostenlos')).toBeTruthy();
-  fireEvent.click(store.getByRole('tab', { name: 'Angebote' }));
-  expect(store.getByText('Deal A')).toBeTruthy();
-  fireEvent.click(store.getByRole('tab', { name: 'Demnächst' }));
-  expect(store.queryByText('Store Game')).toBeNull();
+  const discover = within(screen.getByRole('region', { name: 'Entdecken' }));
+  expect(within(discover.getByRole('region', { name: 'Topseller' })).getByText('Kostenlos')).toBeTruthy();
+  const deals = within(discover.getByRole('region', { name: 'Angebote' }));
+  expect(deals.getAllByRole('button', { name: /Deal/ })).toHaveLength(3);
+  expect(discover.getAllByText('Store Game')).toHaveLength(1);
+  // Empty categories leave no heading behind; "Demnächst" stays on the Store page only.
+  expect(discover.queryByRole('region', { name: 'Neuerscheinungen' })).toBeNull();
+  expect(discover.queryByText('Bald da')).toBeNull();
+});
+
+it('keeps Start usable without the Store module and asks the Store nothing', async () => {
+  const api = createMockApi({
+    featured, storeDetails: details, games: [mockGame({ displayTitle: 'Gespielt', lastPlayedAt: '2026-12-10T12:00:00Z' })],
+    settings: { preferences: { ...defaultPreferences, showStore: false }, version: '0.1.0', fullscreen: false },
+  });
+  const details$ = vi.spyOn(api.store, 'details');
+  const featured$ = vi.spyOn(api.store, 'featured');
+  render(<App api={api} />);
+  expect(within(await screen.findByRole('region', { name: 'Weiterspielen' })).getByRole('heading', { name: 'Gespielt' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Entdecken' })).toBeNull();
+  expect(details$).not.toHaveBeenCalled();
+  expect(featured$).not.toHaveBeenCalled();
 });
 
 it('opens a store app page and hands the purchase to the Steam client', async () => {
@@ -60,4 +77,18 @@ it('adds Steam store facts to a library game page', async () => {
   expect(about.getByText('Ein Abenteuer.')).toBeTruthy();
   expect(about.getByText('Action')).toBeTruthy();
   expect(about.getByText('Einzelspieler')).toBeTruthy();
+});
+
+it('puts screenshots into their own section on the game page and keeps the store facts after them', async () => {
+  const shots = { ...details, screenshots: ['https://example.invalid/1.jpg', 'https://example.invalid/2.jpg'] };
+  render(<App api={createMockApi({ storeDetails: shots, games: [mockGame({ displayTitle: 'Store Game', lastPlayedAt: '2026-12-10T12:00:00Z' })] })} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  const media = within(await screen.findByRole('region', { name: 'Screenshots' }));
+  expect(media.getByRole('img', { name: 'Screenshot 1 von 2: Store Game' })).toBeTruthy();
+  fireEvent.click(media.getByRole('button', { name: 'Screenshot 2' }));
+  expect(media.getByRole('img', { name: 'Screenshot 2 von 2: Store Game' })).toBeTruthy();
+  const about = await screen.findByRole('region', { name: 'Über das Spiel' });
+  expect(within(about).queryByRole('button', { name: 'Screenshot 1' })).toBeNull();
+  // Default order (ADR-0022 sections): screenshots before the store facts.
+  expect(screen.getByRole('region', { name: 'Screenshots' }).compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

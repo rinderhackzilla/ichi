@@ -7,6 +7,7 @@
 - Produktentscheidungen E1–E8 (E6 präzisiert) und D1–D4 vom 2026-12-08
 - Akzeptierte ADRs 0001–0013 im Worktree des Architekten
 - ADR-0014 SteamGridDB (Accepted mit Bedingungen, MVP-Umfang freigegeben)
+- ADR-0015 (hybride Plattformintegration) und ADR-0016 (Quellenverwaltung und manuelle Spiele), beide Accepted 2026-12-10; E2 neu und E7 neu (PO 2026-12-10)
 - Entscheidungen des Projektverantwortlichen vom 2026-12-08: native Titelleiste, technische Komponenten standardmäßig ausgeblendet, O-TC1–O-TC4 (§4.7)
 
 **Teil dieses Konzepts sind außerdem** (nicht doppelt hier ausgeführt):
@@ -17,18 +18,21 @@
 | [empty-states.md](empty-states.md) | Leerzustände für Bibliothek, Quellen, Spielzeit und Weiterspielen |
 | [artwork-change.md](artwork-change.md) | Dialog „Artwork ändern“ (eigene Dateien, D1) und SteamGridDB (Einstellungen, Auswahl, Fullscreen-Anzeige) |
 | [titlebar.md](titlebar.md) | native Windows-Titelleiste (MVP, entschieden); eigene Titelleiste nur als Option nach dem MVP |
+| [launch-states.md](launch-states.md) | Zustände und Texte für Start und Session-Tracking (T2) |
+| [account-connection.md](account-connection.md) | Kontoanbindung je Plattform: verbinden, Sync, Fehler, trennen (ADR-0015) |
+| [sources-and-manual-games.md](sources-and-manual-games.md) | Quellenverwaltung (Plattformen entdecken, hinzufügen, ein-/ausschalten, entfernen) und manuelle Spiele mit SteamGridDB-Identifikation (ADR-0016) |
 
 **Entscheidungen im Überblick:**
 
 | # | Inhalt | Wirkung auf das Design |
 |---|---|---|
 | E1 | kein Zusammenführen über Plattformen | Duplikate sichtbar, Unterscheidung über das Quellen-Badge |
-| E2 | nur installierte Spiele | keine UI für `notInstalled` |
-| E3 | Quellen Steam, Epic, lokal | Filter, Texte, Badges; Epic im Release-Build bis R2 gesperrt (ADR-0013) und dann ersatzlos ausgeblendet |
+| E2 neu (P1, 2026-12-10) | installierte **und** gekaufte, nicht installierte Spiele | Status „Nicht installiert“ (§7.1), Filter „Installiert“ (§4.2), kein Start, kein Installieren-Button |
+| E3 | Steam, Epic Games, GOG, Ubisoft Connect, Battle.net, EA app, dazu manuelle Spiele | Filter, Texte, Badges. Keine Plattform ist Pflicht; nur hinzugefügte Plattformen erscheinen (ADR-0016, sources-and-manual-games.md) |
 | E4 | Schließen beendet ICHI; kein Tray, kein Autostart | keine Einstellung „Mit Windows starten“ |
 | E5 | externe Starts werden erfasst, Daten bleiben lokal | Status „Läuft“ auch bei externem Start; Datenschutztext |
 | E6 | externe Artwork-Anbieter nur als optionaler Provider | SteamGridDB opt-in, nur manuell, nur Desktop |
-| E7 | konservative rechtliche Leitplanken | keine Plattformfunktionen außer Start; kein „Im Launcher öffnen“ |
+| E7 neu (2026-12-10) | keine DRM-Umgehung; eigene Zugangsdaten des Nutzers erlaubt; nur lesen; Plattformspiele starten nur über ihren Launcher | keine Plattformfunktionen außer Start (kein Installieren, kein „Im Launcher öffnen“); Konto optional je Plattform (ADR-0015) |
 | E8 | Zurück-Regeln und Haltegesten produktweit | §6.4, interaction-press-hold.md |
 | D1 | eigene Artwork-Dateien (Soll), Overrides mit Vorrang | artwork-change.md |
 | D2 | kein „beim Spielstart minimieren“ | ICHI bleibt sichtbar hinter dem Spiel |
@@ -44,8 +48,7 @@ Alle Farbkontraste sind nach WCAG 2.x berechnet und nicht geschätzt.
 - **Leitidee „Der Horizont“:** 一 ist ein einzelner waagerechter Strich. ICHI nutzt ihn nur funktional: als Signet, als Auswahlmarke, als Fortschritt (auch als Halte-Fortschritt) und im Fullscreen als Horizontlinie, auf der die Spiele stehen.
 - **Rahmen statt Bühne:** Die UI ist ruhig, warm-dunkel und fast farblos; die Farbe kommt aus dem Artwork. Einzige Markenfarbe ist **Shu-Zinnober** `#F0603A`, für Primäraktion und Auswahl.
 - **Fallback-Cover ist Regelfall und nicht Ausnahme:**
-  - Epic und lokale Spiele haben ohne eigene Wahl kein Artwork.
-  - Ohne R2 für Steam `librarycache` gilt das in Release-Builds für **alle** Spiele (ADR-0013).
+  - Plattformen ohne lokale Bildquelle und manuelle Spiele ohne SteamGridDB-Zuordnung haben ohne eigene Wahl kein Artwork.
   - Das generierte Cover wird deshalb wie echtes Artwork gestaltet und geprüft (§5.8).
 - **Zwei Kompositionen mit einer Sprache:** Desktop ist dicht und verwaltend und Startmodus (D4). Fullscreen ist eine Szene auf der Horizontlinie, controller-first und für 10 Fuß Abstand gebaut.
 - **Eine Schriftfamilie:** Inter (OFL 1.1, lokal gebündelt). CJK-Titel laufen über die Windows-11-Systemschriften.
@@ -84,7 +87,7 @@ Alle Farbkontraste sind nach WCAG 2.x berechnet und nicht geschätzt.
 | **ehrlich**: zeigt nur, was existiert und stimmt | ein Shop, ein Feed, eine Werbefläche |
 | **eins**: ein Ort, eine Aktion, ein Fokus | ein weiterer Launcher mit eigenem Feed und Freunden |
 
-**Tonalität:** kurz, im Aktiv, ohne Ausrufezeichen und ohne Emoji. Beispiele: „Spielen“, „Startet …“, „Läuft seit 12 min“, „Steam wurde nicht gefunden.“ Unbekanntes wird als unbekannt bezeichnet („Noch keine Spielzeit erfasst“), nie als Null.
+**Tonalität:** kurz, im Aktiv, ohne Ausrufezeichen und ohne Emoji. Beispiele: „Spielen“, „Startet …“, „Läuft seit 12 min“, „Steam hinzugefügt · 214 Spiele“ Unbekanntes wird als unbekannt bezeichnet („Noch keine Spielzeit erfasst“), nie als Null.
 
 ### 2.2 Das Zeichen 一
 
@@ -109,7 +112,7 @@ Alle Farbkontraste sind nach WCAG 2.x berechnet und nicht geschätzt.
 - **Licht von hinten:** Artwork wird nie getönt, sondern nur mit einem Scrim von `bg.canvas` (0 → 92 %) lesbar gemacht. Kontraste werden gegen das Scrim-Ende gemessen.
 - **Blur** gibt es nur auf genau einer statischen Hintergrundebene im Fullscreen (CSS `filter: blur()` auf `w300`, ADR-0010) und nie auf scrollenden oder animierten Ebenen (§5.6).
 - **Ikonografie:** Lucide (ISC-Lizenz, gebündelt), 1,5 px Strich bei 20 px bzw. 2 px bei 32 px im Fullscreen.
-- **Quellen-Badges:** „Steam“, „Epic Games“, „Lokal“ als **Textlabel**. **[A-1]** Ob Herstellerlogos genutzt werden dürfen, ist ungeklärt (ADR-0013, offener Punkt 3). „Lokal“ trägt das Lucide-Icon `hard-drive`.
+- **Quellen-Badges:** „Steam“, „Epic Games“, „GOG“, „Ubisoft Connect“, „Battle.net“, „EA app“, „Manuell“ als **Textlabel**. Keine Herstellerlogos (PO 2026-12-10, O-SM3). „Manuell“ (früher „Lokal“) trägt das Lucide-Icon `hard-drive`.
 - Keine Stock-Illustrationen und keine Maskottchen. Leerzustände arbeiten mit Typografie und Signet (empty-states.md).
 
 ### 2.4 Was ICHI ausdrücklich nicht ist
@@ -124,7 +127,7 @@ Alle Farbkontraste sind nach WCAG 2.x berechnet und nicht geschätzt.
    - keine Sidebar mit zwölf gleichrangigen Einträgen
 3. **Keine Gamer-RGB-Ästhetik:** keine Neon-Glows, keine Deko-Verläufe.
 4. **Kein Glas-Interface:** kein `backdrop-filter`, kein Mica.
-5. **Kein Ersatz-Launcher:** ICHI startet Spiele, verwaltet aber keine Installation, Updates oder Plattformfunktionen (E2, E7).
+5. **Kein Ersatz-Launcher:** ICHI zeigt auch nicht installierte Spiele, startet Plattformspiele aber nur über ihren Launcher und verwaltet keine Installation, Updates oder Plattformfunktionen (E2 neu, E7 neu).
 
 ---
 
@@ -137,8 +140,8 @@ Alle Farbkontraste sind nach WCAG 2.x berechnet und nicht geschätzt.
 | Begriff | Bedeutung | Modell (ADR-0004) |
 |---|---|---|
 | **Spiel** | ein Eintrag in der Bibliothek. Dasselbe Spiel aus Steam und Epic sind zwei Einträge (E1) | `game` mit genau einem `platform_listing` |
-| **Quelle** | **Steam**, **Epic Games** oder **Lokal** (vom Nutzer hinzugefügte Exe) | `platform` |
-| **Bibliothek** | alle installierten, nicht ausgeblendeten Spiele aller aktiven Quellen; technische Komponenten nur, wenn eingeblendet (§4.7) | `installation.state ≠ removed`, `hidden = false`, nicht technisch |
+| **Quelle** | eine hinzugefügte **Plattform** (Steam, Epic Games, GOG, Ubisoft Connect, Battle.net, EA app) oder **Manuell** (vom Nutzer hinzugefügte Exe) | `platform`, `platform_source` (ADR-0016) |
+| **Bibliothek** | alle installierten und nicht installierten, nicht ausgeblendeten Spiele aller aktiven Quellen (E2 neu); technische Komponenten nur, wenn eingeblendet (§4.7) | Listing einer aktiven Quelle, Installation nicht `removed` oder Konto-Eintrag `owned` (ADR-0004/0016), `hidden = false`, nicht technisch |
 | **Technische Komponente** | ein Eintrag, den eine Quelle als Spiel führt, der aber keins ist (z. B. Steamworks Common Redistributables) | Klassifizierung nach ADR-0004/0006; manuelle Korrektur hat Vorrang (§4.7.1) |
 | **Game Center** | Detail- und Startansicht eines Spiels (Desktop: „Spieldetails“) | – |
 | **Modus** | Desktop oder Fullscreen | ADR-0009 |
@@ -152,7 +155,8 @@ ICHI (Desktop)                       Startmodus Standard (D4)
 │   ├── Weiterspielen-Leiste .. nur wenn Daten (empty-states.md ES-9)
 │   ├── Raster / Liste
 │   ├── Suche (Ctrl+K, „/“)  ── Titel (display_title / sort_title)
-│   ├── Filter: Quelle (nur bei ≥ 2 Quellen mit Spielen) · Favoriten
+│   ├── Filter: Quelle (nur bei ≥ 2 Quellen mit Spielen) · Favoriten · Installiert
+│   ├── Spiel hinzufügen … (Ctrl+N, sources-and-manual-games.md §4)
 │   ├── Sortierung: Name · Zuletzt gespielt · Hinzugefügt · Spielzeit
 │   └── Spieldetails (Game Center Desktop)
 │       └── Artwork ändern … (artwork-change.md)
@@ -192,7 +196,7 @@ ICHI (Fullscreen)
 
 ### 3.4 Kern-Flows
 
-**F1 – Erststart:** Desktop → Willkommensfläche mit erkannten Quellen → Bestätigung → Einlesen (empty-states.md ES-1/ES-2, O-ES1).
+**F1 – Erststart:** Desktop → Willkommensfläche mit Vorschlägen erkannter Plattformen → [Hinzufügen] je Plattform liest sie ein → Bibliothek (empty-states.md ES-1/ES-2, ADR-0016). Ohne Vorschlag: „Plattform hinzufügen …“ und „Spiel hinzufügen …“, keine Fehlermeldung.
 
 **F2 – Spiel starten (Fullscreen):**
 
@@ -218,16 +222,18 @@ Desktop [Fullscreen | F11 | `menu` halten (Gamepad)] → Fullscreen-Home, Fokus-
 Fullscreen Quick-Menü › „Zum Desktop“ → Desktop an letzter Route, Scrollposition und Fokus
 ```
 
-**F5 – Lokales Spiel hinzufügen** (Desktop, **[Vorschlag]**, Detailspezifikation offen O-12):
+**F5 – Spiel manuell hinzufügen, bearbeiten, entfernen** (Desktop): sources-and-manual-games.md §4. Kurz:
 
 ```
-Einstellungen › Quellen › Lokal [Spiel hinzufügen …] (auch aus ES-1/ES-3)
-→ Windows-Dateidialog (Core), Filter „Programme (*.exe)“
-→ Dialog: Titel (vorbelegt aus dem Dateinamen [A]), Startargumente (optional, eingeklappt)
-→ [Hinzufügen] → Karte erscheint, Fokus darauf, Toast „{Titel} hinzugefügt“
+Bibliothek [+] / Ctrl+N / Einstellungen › Quellen › Manuell / ES-1, ES-3
+→ Dateidialog (Core, nur .exe, Q3) → Dialog „Spiel hinzufügen“
+→ SteamGridDB-Treffer wählen bzw. bestätigen (Q1) oder „Ohne Zuordnung“
+→ [Als „{Name}“ hinzufügen] → Karte erscheint, Fokus darauf; Artwork lädt automatisch (Q2)
 ```
 
-**Entfernen** (nur lokal, `⋯` → „Aus ICHI entfernen …“) mit Bestätigung: „Die Spielzeit bleibt gespeichert, wird aber nicht wieder zugeordnet, wenn du das Spiel erneut hinzufügst.“ (ADR-0004, bekannte Grenze).
+**Entfernen** (`⋯` → „Aus ICHI entfernen …“): Dateien bleiben unberührt; erneutes Hinzufügen derselben Datei bringt die in ICHI erfasste Spielzeit und das Artwork zurück (Q5).
+
+**F7 – Quellen verwalten** (Desktop): Einstellungen › Quellen, sources-and-manual-games.md §3.
 
 **F6 – Artwork ändern:** siehe artwork-change.md.
 
@@ -256,7 +262,7 @@ Einstellungen › Quellen › Lokal [Spiel hinzufügen …] (auch aus ES-1/ES-3)
 ├────────────┬─────────────────────────────────────────────────────────────────┤
 │ ▬ ICHI     │ Bibliothek                         [🔍 Suchen …   Ctrl K]        │  Logo-Zeile 56 px
 │            │ ─────────────────────────────────────────────────────────────── │
-│ ▬ Bibliothek│ [Alle ▬] [Steam] [Epic Games] [Lokal] [★]     Sortierung: Name ▾ │
+│ ▬ Bibliothek│ [Alle ▬] [Steam] [Epic Games] [Manuell] [★] [Installiert] Name ▾ [+]│
 │   Favoriten│                                               ▦ ≡    S M L      │
 │   Quellen ⚠│                                                                  │
 │            │ Weiterspielen                                                    │
@@ -268,14 +274,14 @@ Einstellungen › Quellen › Lokal [Spiel hinzufügen …] (auch aus ES-1/ES-3)
 │            │ │2:3│ │   │ │   │ │   │ │   │ │   │ │   │                        │
 │            │ └───┘ └───┘ └───┘ └───┘ └───┘ └───┘ └───┘                        │
 │            │ Titel   Titel …                                                  │
-│            │ Steam   Lokal                                                    │
+│            │ Steam   Manuell                                                  │
 │────────────│                                                                  │
 │ ⚙ Einstell.│                                                                  │
 │ ⛶ Fullscreen│                                                                 │
 └────────────┴─────────────────────────────────────────────────────────────────┘
 ```
 
-Die Quellenchips erscheinen nur für Quellen mit ≥ 1 Spiel und nur, wenn es mindestens zwei solche Quellen gibt. Epic fehlt in Builds ohne Epic.
+Die Quellenchips erscheinen nur für Quellen mit ≥ 1 Spiel und nur, wenn es mindestens zwei solche Quellen gibt. Nicht hinzugefügte Plattformen erscheinen nirgends. [+] öffnet „Spiel hinzufügen …“.
 
 ### 4.2 Bibliothek (Desktop)
 
@@ -302,7 +308,8 @@ Quelle · Status (nur wenn ≠ bereit)
 
 **Suche und Filter:**
 - Die Suche läuft über `display_title`. Sie ist tolerant gegenüber Groß- und Kleinschreibung, Diakritika und führenden Artikeln (Normalisierung wie `sort_title`), und Treffer werden mit Gewicht 600 hervorgehoben.
-- **Filter:** Quelle (Mehrfachauswahl, ODER) und Favoriten (Umschalter), kombiniert mit UND.
+- **Filter:** Quelle (Mehrfachauswahl, ODER), Favoriten (Umschalter) und **Installiert** (Umschalter, Standard aus = alle; erscheint nur, wenn es nicht installierte Spiele gibt), kombiniert mit UND.
+- **Nicht installierte Spiele** (E2 neu): normal sortiert, Cover nicht abgedunkelt; in der Statuszeile der Karte „Nicht installiert“ (Icon `circle-dashed`, `text.secondary`) statt der Quelle. Sie fehlen in „Weiterspielen“, weil sie nicht startbar sind **[entschieden, PO 2026-12-10, O-NI2]**. Im Fullscreen erscheinen sie nur in der Bibliothek, nicht in der Home-Shelf „Alle Spiele“ **[entschieden, O-NI1]**.
 - **Ausgeblendete Spiele** (Soll, vom Nutzer ausgeblendet über `hidden`): „Ausgeblendete anzeigen“ im Ansichtsmenü; ausgeblendete Karten tragen dann den Hinweis „Ausgeblendet“.
 - **Technische Komponenten** (vom System erkannt oder vom Nutzer markiert, z. B. Steamworks Common Redistributables): standardmäßig nicht in der Bibliothek. Die Regeln für Anzeige, Zähler und Suche stehen in §4.7.
 - **Zähler:** „37 von 412“.
@@ -322,7 +329,7 @@ Quelle · Status (nur wenn ≠ bereit)
 │ └───────────────────────────────────────────────────────────────────────┘ │
 │  Details                                                                  │
 │  Status            Bereit                                                 │
-│  Spielzeit         47 h 12 min          (bzw. „Noch keine erfasst“ ⓘ)     │
+│  Spielzeit         47 h 12 min · laut Steam (bzw. „Noch keine erfasst“ ⓘ)│
 │  Zuletzt gespielt  12.03.2025, 21:40    (Zeile entfällt ohne Wert)        │
 │  Quelle            Steam                                                  │
 │  Ort               D:\SteamLibrary\…\Hollow Knight  ⧉                     │
@@ -350,13 +357,13 @@ Zweispaltig: links die Sektionen (200 px), rechts der Inhalt (max. 720 px). Jede
 | Sektion | Inhalte (MVP) |
 |---|---|
 | Allgemein | **Startmodus** Desktop (Standard) / Fullscreen (D4) (keine Einstellung für den Vordergrund nach Spielende: immer aktiv, PO 2026-12-09, launch-states.md §5) |
-| Quellen | je Quelle Status (empty-states.md §3.4), Spielanzahl, „zuletzt eingelesen vor …“, [Erneut einlesen], aktiv/inaktiv · Lokal: Liste + [Spiel hinzufügen …]. Epic nur, wenn der Build es enthält |
+| Quellen | Gruppen Hinzugefügt · Auf diesem PC gefunden · Weitere Plattformen · Manuell; je Plattform Status, Ordner, „Installierte Spiele erkennen“, Entfernen (sources-and-manual-games.md §3) |
 | Darstellung | Covergröße (Soll) · Animationen: System folgen / Reduziert / Aus · **Technische Komponenten anzeigen** (Standard aus, §4.7) · Ausgeblendete anzeigen (Soll) |
 | Artwork | SteamGridDB (artwork-change.md §5) |
 | Controller & Fullscreen | Controller + Glyphenstil (automatisch / Xbox / PlayStation) · **Haltegesten** an/aus · **Haltedauer** 400/600/900/1200 ms · **Tastenverzögerung** 0/150/300/500 ms · **Vibration** (nur wenn unterstützt) · Bestätigen/Zurück tauschen · Fullscreen-Monitor · Testbereich (zeigt die semantische Aktion und die Phase live) |
 | Über | Version, Lizenzen (Inter, Lucide …), Logs öffnen (Core-Opener, ADR-0011). Datenschutz-Kurztext: „ICHI speichert Spielzeiten nur auf diesem PC. Erfasst werden auch Spiele, die du außerhalb von ICHI startest, solange ICHI läuft.“ (E5) |
 
-**Entfallen:** „Mit Windows starten“ (E4), „Beim Spielstart minimieren“ (D2), „Nicht installierte Spiele anzeigen“ (E2).
+**Entfallen:** „Mit Windows starten“ (E4), „Beim Spielstart minimieren“ (D2). Statt einer Einstellung „Nicht installierte anzeigen“ gibt es den Filter „Installiert“ (§4.2).
 
 ### 4.5 Fullscreen-Struktur
 
@@ -589,12 +596,12 @@ Derzeit ausgeblendet: 3
 Als technische Komponente markieren?
 {Titel} wird nicht mehr als Spiel geführt: kein Start über ICHI,
 nicht in Weiterspielen, Favoriten und im Fullscreen.
-Die erfasste Spielzeit (47 h 12 min) bleibt gespeichert und erscheint
+Die in ICHI erfasste Spielzeit (47 h 12 min) bleibt gespeichert und erscheint
 wieder, wenn du den Eintrag später als Spiel behandelst.
                                          [Abbrechen]  [Markieren]
 ```
 
-- Die Zeile zur Spielzeit entfällt ohne erfasste Spielzeit. Der Fokus startet auf [Abbrechen]; Esc bricht ab.
+- „Spielzeit“ meint in diesem Abschnitt die in ICHI erfasste Spielzeit; ein Plattformwert bleibt ohnehin bei der Plattform. Die Zeile zur Spielzeit entfällt ohne ICHI-Spielzeit. Der Fokus startet auf [Abbrechen]; Esc bricht ab.
 - **Sperre:** Solange der Eintrag `launching` oder `running` ist, sind beide Einstufungs-Einträge deaktiviert, mit Tooltip „Nicht möglich, solange das Spiel startet oder läuft.“ **[entschieden, PO 2026-12-09]** So endet keine laufende Session durch eine Umstufung.
 - **Rückgängig** stellt den vorherigen Zustand wieder her, einschließlich Herkunft (automatisch bzw. manuell). Toastdauer und Verhalten wie bei den übrigen Toasts mit Aktion.
 
@@ -822,11 +829,8 @@ Der Doppelring ist auf Weiß (Halo 19,18:1), auf Schwarz (Ring 16,74:1) und auf 
 
 **Quellen und Priorität** je Spiel und Typ (artwork-change.md §1):
 1. Deine Auswahl, genau eine: entweder eigene Datei oder SteamGridDB, die neueste ersetzt die vorige.
-2. Automatisch: im MVP Steam `librarycache`. Eine automatische Ergänzung aus SteamGridDB gibt es im MVP nicht.
+2. Automatisch: Steam `librarycache`, Plattform-Artwork aus dem Konto (P3) und, für manuelle Spiele nach bestätigter Zuordnung, SteamGridDB (Q2, ADR-0016). Eine automatische Ergänzung aus SteamGridDB für Plattformspiele gibt es im MVP nicht.
 3. Generiertes Fallback.
-
-- Epic und lokale Spiele haben im MVP keine automatische Quelle.
-- **Release-Hinweis:** Solange `librarycache` kein R2 hat (ADR-0013), zeigen Release-Builds auch für Steam-Spiele das Fallback.
 
 **Darstellung:**
 - `object-fit: cover`; Zuschnitt beim Cover mittig, beim Banner oben-mittig.
@@ -962,7 +966,6 @@ Im Desktop gibt es **keine** Haltegesten mit Maus oder Tastatur (PH §4).
 
 **Präzisierung für T2 (Desktop, Maus/Tastatur):** [launch-states.md](launch-states.md). Bei Widerspruch gilt dort.
 
-`notInstalled` bleibt im Enum, hat aber keine UI (E2).
 
 | Status | Primäraktion | Stil | Sekundärinfo | Karten-Overlay |
 |---|---|---|---|---|
@@ -970,8 +973,9 @@ Im Desktop gibt es **keine** Haltegesten mit Maus oder Tastatur (PH §4).
 | `launching` | **Startet …** (deaktiviert, ProgressLine) | primary L | „Warte auf {Launcher} …“ (Steam/Epic) | ProgressLine am Coverfuß |
 | `running` | **Zum Spiel wechseln** (Label-Zusatz „Läuft · 12 min“ darunter) | secondary + success-Punkt | „Gestartet 14:20“; auch bei externem Start (E5) | Punkt + „Läuft“ |
 | `error` | ↻ **Erneut versuchen** | secondary + danger-Icon | Text aus dem Katalog unten + [Details] | danger-Punkt |
-| `unavailable` | ▶ Spielen (deaktiviert, fokussierbar) | primary X | „{Launcher} wurde nicht gefunden.“ + [Quellen prüfen] (Desktop) | „Nicht verfügbar“ |
-| `missing` | lokal: **Exe neu wählen …**; Steam/Epic: **Erneut prüfen** (Fullscreen: „Am Desktop beheben“) | secondary + warning | „Installation nicht gefunden: {Pfad}“ | warning-Punkt |
+| `notInstalled` (E2 neu) | kein Button; Text „Nicht installiert. Installiere es über {Plattform}.“ (Fullscreen: Fokus-Einstieg auf ☆) | – | Spielzeit, zuletzt gespielt (falls von der Plattform) | „Nicht installiert“ |
+| `unavailable` | ▶ Spielen (deaktiviert, fokussierbar) | primary X | „{Launcher} wurde nicht gefunden.“ + [Quellen öffnen] (Desktop; nur bei hinzugefügten Plattformen) | „Nicht verfügbar“ |
+| `missing` | manuell: **Exe neu wählen …**; Steam/Epic: **Erneut prüfen** (Fullscreen: „Am Desktop beheben“) | secondary + warning | „Installation nicht gefunden: {Pfad}“ | warning-Punkt |
 
 **Hinweis zu `running`:**
 - „Zum Spiel wechseln“ ruft `game_focus_window(gameId)` auf (ADR-0007), nur auf Nutzeraktion und ohne Foreground-Umgehung.
@@ -1000,6 +1004,8 @@ ready ─(Exe/Ordner fehlt)→ missing
 | `URI_HANDLER_FAILED` | „{Launcher} konnte nicht geöffnet werden.“ |
 | `SPAWN_FAILED` | „Das Spiel konnte nicht gestartet werden.“ |
 | `INTERNAL` | „Beim Start ist ein interner Fehler aufgetreten.“ |
+| `NOT_INSTALLED` | „Das Spiel ist nicht installiert. Installiere es über {Launcher}.“ (nur Wettlauf; die UI bietet keinen Start an) |
+| `SOURCE_NOT_CONFIGURED` | „{Plattform} ist in ICHI nicht aktiv. Schalte sie unter Einstellungen › Quellen ein.“ (nur Wettlauf) |
 | `FOCUS_WINDOW_FAILED` | Desktop: „Das Spielfenster konnte nicht nach vorn geholt werden. Wechsle über die Taskleiste oder mit Alt+Tab zum Spiel.“ · Fullscreen: „Das Spielfenster konnte nicht nach vorn geholt werden. Wechsle über die Taskleiste zum Spiel.“ |
 
 - Die Codes der Adapter (`ADAPTER_UNAVAILABLE`, `SCAN_TIMEOUT`) stehen in empty-states.md §3.4.
@@ -1024,7 +1030,9 @@ ready ─(Exe/Ordner fehlt)→ missing
 | Sehr lange Titel | Karte 2 Zeilen + Ellipse; Banner `title1`/`fs.title`, max. 2 Zeilen; Fullscreen-Fokustitel 1 Zeile |
 | CJK- und RTL-Titel | CJK über Fallback-Stack, Zeilenhöhe ×1,1; RTL mit `dir="auto"`, die UI bleibt LTR **[A-17]** |
 | Dasselbe Spiel in Steam und Epic (E1) | zwei Karten mit Quellenbadge, nicht zusammengeführt. Die SteamGridDB-Zuordnung je Karte ist unabhängig |
-| Lokales Spiel erneut hinzugefügt | neuer Eintrag ohne alte Spielzeit (ADR-0004); im Entfernen-Dialog angekündigt |
+| Manuelles Spiel erneut hinzugefügt | derselbe Eintrag kommt zurück, mit Spielzeit, Favorit und Artwork (Q5); Toast „wieder in deiner Bibliothek“ |
+| Manuelle Exe wird später von einer Plattform gemeldet (O-16-1) | beide Einträge bleiben; Hinweis am manuellen Eintrag, der Nutzer entscheidet (sources-and-manual-games.md §5) |
+| Plattform ausgeschaltet oder entfernt | ihre Spiele sind ausgeblendet, nichts wird gelöscht; erneutes Hinzufügen bringt dieselben Einträge zurück (A8) |
 | Fehlende Metadaten | Zeile entfällt (§4.3) |
 | Bibliothek > 2.000 Spiele | virtualisiert; Buchstaben-Index; Suche ≤ 16 ms pro Eingabe |
 | Fenster 960 × 600 | Navigationsleiste kollabiert, Banner 240 px, Filter werden zu [Filter ▾] |
@@ -1083,7 +1091,7 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 - **AK-D5:** Jeder Desktop-Screen ist mit Tastatur vollständig bedienbar.
 - **AK-D6:** Bei 960 × 600 kein horizontales Scrollen und kein abgeschnittenes Control.
 - **AK-D7:** Bei Skalierung 100–200 % kein abgeschnittener Text.
-- **AK-D8:** In den Einstellungen fehlen „Mit Windows starten“, „minimieren“ und „Nicht installierte anzeigen“. Der Startmodus steht standardmäßig auf Desktop.
+- **AK-D8:** In den Einstellungen fehlen „Mit Windows starten“ und „minimieren“. Der Startmodus steht standardmäßig auf Desktop.
 - **AK-D9:** Es gibt keine Menüeinträge „Im Launcher öffnen“ und „Spiel beenden“.
 
 **Fullscreen und Controller:**
@@ -1099,7 +1107,7 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 - **AK-F10:** Alle interaktiven Elemente innerhalb der sicheren Ränder.
 
 **Zustände:**
-- **AK-S1:** Jeder Status aus §7.1 hat das spezifizierte Label und ist in Graustufen unterscheidbar. Für `notInstalled` gibt es keine UI.
+- **AK-S1:** Jeder Status aus §7.1 hat das spezifizierte Label und ist in Graustufen unterscheidbar. `notInstalled` zeigt „Nicht installiert“ und bietet keinen Start an, auch nicht per Doppelklick, Ctrl+Enter oder Halten.
 - **AK-S2:** Ohne Internet funktioniert ICHI vollständig. Ausnahme ist nur der SteamGridDB-Bereich, der seinen eigenen Status zeigt.
 - **AK-S3:** Startfehler zeigen den Katalogtext, der Code steht nur unter „Details“.
 - **AK-S4:** Ein extern gestartetes Spiel zeigt `running` ≤ 2 Poll-Intervalle nach dem Start (ADR-0007, 3 s).
@@ -1138,8 +1146,9 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 
 **Design QA** nach jedem Schritt mit §9:
 - Screenshots bei 960 × 600, 1920 × 1080 (100 % und 150 %), 1280 × 800 und 3840 × 2160.
-- Test-Bibliothek ≥ 500 Titel aus Steam, Epic und Lokal, davon ≥ 30 % ohne Artwork, mit langen und CJK-Titeln.
-- Zusätzlich ein Lauf mit **100 % Fallback** (Release-Bedingung ohne R2 für `librarycache`).
+- Test-Bibliothek ≥ 500 Titel aus mehreren Plattformen und manuellen Spielen, davon ≥ 30 % ohne Artwork und ≥ 20 % nicht installiert, mit langen und CJK-Titeln.
+- Zusätzlich ein Lauf mit **100 % Fallback**.
+- Ein Lauf ganz ohne hinzugefügte Plattform (keine Warnung, AK-SM1).
 
 ---
 
@@ -1153,14 +1162,14 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 | Stabile `gameId`, `null` statt leerer Werte, Status-Enum mit Push | **erfüllt** durch ADR-0004/0007 |
 | Artwork-Pipeline (Cache, `w300`, Maße, `dominantColor`, `hasAlpha`, Bild-URLs des Core nach dem Schema ichi-img) | **erfüllt** durch ADR-0010. Ein vorgerechneter Blur entfällt (CSS-Blur, §5.6) |
 | Launch-Events, Moduswechsel ohne Zustandsverlust, Monitorwahl, Vordergrund best effort | **erfüllt** durch ADR-0007/0009 (S2/S3 offen) |
-| Plattform-Spielzeit | **entfallen** (ADR-0004/0013) |
+| Plattform-Spielzeit | **wieder da** (ADR-0004/0015, P4): Plattformwert vor ICHI-Spielzeit, nie addiert, jede Anzeige nennt ihre Quelle (empty-states.md §4) |
 
 **Neue Anforderungen:**
 
 | # | Anforderung | Quelle |
 |---|---|---|
 | RQ-F1 | `sort_title`-Normalisierung auch für die Suche nutzbar | §4.2 · **Umsetzung** (Empfehlung des Architekten: im Frontend aus `library_list`) |
-| RQ-F2 | Command „lokales Spiel hinzufügen“ (Dateidialog im Core, Titelvorschlag) und „entfernen“ (`removed`) | F5 · ADR-0004/0006/0011 + Umsetzung; Details O-12 |
+| RQ-F2 | ~~„lokales Spiel hinzufügen/entfernen“~~ → **erfüllt** durch ADR-0016 (`local_game_*`); Ergänzungen RQ-SM1–SM5 | F5 · sources-and-manual-games.md §8 |
 | RQ-F3 | `missing`: lokal „Exe neu wählen“ (aktualisiert `launch_exe`), „Erneut prüfen“ (Scan der Quelle) | §7.1 · Umsetzung nach ADR-0004/0006 |
 | RQ-F4 | „Installationsordner öffnen“ und „Logs öffnen“ über den Core-Opener | §4.3/§4.4 · **ADR-0011** (nur Ordner, über Kennungen) |
 | RQ-F5 | „Zum Spiel wechseln“ ohne Foreground-Umgehung | §7.1 · **ADR-0007** `game_focus_window`, `FOCUS_WINDOW_FAILED` (Erfolgsquote S2) |
@@ -1179,7 +1188,7 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 
 | Bereich | Muss | Soll | Nicht im MVP |
 |---|---|---|---|
-| Desktop | Shell mit nativer Titelleiste und Logo-Zeile · Einstellung „Technische Komponenten anzeigen“ (§4.7) · Einstufung manuell korrigieren (§4.7.1, nicht T1) · Bibliothek (Raster, Suche, Filter Quelle/Favoriten, Sortierung) · Spieldetails mit allen Status · Einstellungen (Allgemein, Quellen, Darstellung, Controller & Fullscreen, Über) · Leerzustände · lokales Spiel hinzufügen/entfernen | Listenansicht · Weiterspielen-Leiste · Covergrößen · Ausgeblendete · **Artwork ändern (Datei, D1)** · **SteamGridDB manuell (Einstellungen + Auswahl)** | automatisches Artwork aus SteamGridDB · Sammlungen/Tags · Statistik · Store/Feed · Social · Achievements · Light Theme · wählbare Akzentfarbe · „Im Launcher öffnen“ · „Spiel beenden“ · Tray/Autostart · eigene Titelleiste (Option nach dem MVP, titlebar.md) |
+| Desktop | Shell mit nativer Titelleiste und Logo-Zeile · Einstellung „Technische Komponenten anzeigen“ (§4.7) · Einstufung manuell korrigieren (§4.7.1, nicht T1) · Bibliothek (Raster, Suche, Filter Quelle/Favoriten, Sortierung) · Spieldetails mit allen Status · Einstellungen (Allgemein, Quellen, Darstellung, Controller & Fullscreen, Über) · Leerzustände · Quellenverwaltung · manuelle Spiele hinzufügen/bearbeiten/entfernen (ADR-0016) · nicht installierte Spiele (E2 neu) | Listenansicht · Weiterspielen-Leiste · Covergrößen · Ausgeblendete · **Artwork ändern (Datei, D1)** · **SteamGridDB manuell (Einstellungen + Auswahl)** | automatisches Artwork aus SteamGridDB für Plattformspiele · Sammlungen/Tags · Statistik · Store/Feed · Social · Achievements · Light Theme · wählbare Akzentfarbe · „Im Launcher öffnen“ · „Spiel beenden“ · Tray/Autostart · eigene Titelleiste (Option nach dem MVP, titlebar.md) |
 | Fullscreen | Home · Bibliothek · Game Center · Filter-Sheet · Quick-Menü mit Minimal-Einstellungen · Verlassen-Dialog · Hinweisleiste · Fokusmanager · Druck/Halten | Favoriten-Shelf · Buchstaben-Index · Detail-Sheet (`view`) · Vibration | Textsuche · Artwork-Verwaltung · Video · Sound · Overlay im Spiel |
 
 ---
@@ -1190,7 +1199,6 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 
 | # | Annahme |
 |---|---|
-| A-1 | Plattformlogos: rechtlich ungeklärt, Fallback ist ein Textlabel |
 | A-2 | Arbeitsbegriffe §3.1 bis zur TERMINOLOGY |
 | A-5 | Mindestfenster 960 × 600 |
 | A-9 | Kein Overscan-Ausgleich |
@@ -1213,10 +1221,17 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 | A-8 Monitorwahl | ADR-0009 |
 | A-10 keine Textsuche im Fullscreen | ADR-0008 (`Search` gestrichen) |
 | A-14 Zustandsmodell | ADR-0007 |
-| A-15 Installieren über Launcher | E2 (entfällt) |
+| A-1 Plattformlogos | PO 2026-12-10: Textlabels (O-SM3) |
+| A-15 Installieren über Launcher | E7 neu: kein Installieren über ICHI |
 | A-16 Timeout 90 s | ADR-0007 |
 | O-1 Textsuche Fullscreen | ADR-0008 |
-| O-2 nicht installierte Spiele | E2 |
+| O-2 nicht installierte Spiele | E2 neu (P1, 2026-12-10): werden angezeigt |
+| O-12 „Lokales Spiel hinzufügen“ | ADR-0016 + sources-and-manual-games.md |
+| O-15 Fallback ohne R2 | gegenstandslos (E7 neu, R1/R2 entfallen) |
+| O-ES1 Einlesen nach Bestätigung | ADR-0016: Einlesen nur nach [Hinzufügen] je Plattform |
+| O-NI1 nicht installierte Spiele im Fullscreen | PO 2026-12-10: nur in der Fullscreen-Bibliothek, nicht in der Home-Shelf „Alle Spiele“ |
+| O-NI2 Weiterspielen | PO 2026-12-10: nicht installierte Spiele erscheinen nicht in „Weiterspielen“ |
+| O-SM2 „Beide behalten“, O-SM3 Logos | PO 2026-12-10: dauerhaft; Textlabels, keine Herstellerlogos |
 | O-3 Artwork-Quelle | E6 präzisiert + ADR-0010/0014 |
 | O-4 Spiel beenden | ADR-0001 (kein Kill-Pfad) |
 | O-6 Duplikate zusammenführen | E1 |
@@ -1238,9 +1253,8 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 |---|---|---|---|
 | O-5 | Desktop-Startbereich = Bibliothek (kein Home-Dashboard)? | ja | Produkt |
 | O-9 | Light Theme, wählbare Akzentfarbe | nach dem MVP | Produkt |
-| O-12 | Detailspezifikation „Lokales Spiel hinzufügen“ (Titelvorschlag, Startargumente, Duplikatprüfung derselben Exe) | eigene kurze Spezifikation, sobald RQ-F2 geklärt ist | CD + Architect |
 | O-14 | Zielplattform Windows 10 ja/nein (Titelleisten-Farben, Schriften) | nur Windows 11 | Produkt |
-| O-15 | Release ohne R2 für `librarycache`: Ist ein durchgehendes Fallback-Cover für Steam akzeptabel? | ja; das Design ist darauf ausgelegt (AK-V5) | Produkt |
+| O-SM1 | Kontoanbindung: account-connection.md (Entwurf 2026-12-10; gebraucht erst ab Schritt 6/7, O-SM4) | | CD |
 | O-TC5 | Automatisches Aufheben einer manuellen Wahl, die der automatischen gleicht (§4.7.1). Die Sperre während `launching`/`running` ist entschieden (PO 2026-12-09, launch-states.md §6) | so umsetzen | CD + Architect |
 | O-ES1–ES3 | siehe empty-states.md | | |
 | O-AW3–AW4 | siehe artwork-change.md (rechtliche Formulierung, maximale Dateigröße) | | |
@@ -1250,14 +1264,11 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 ## 14. Änderungen gegenüber dem Kickoff-Konzept
 
 **Entfernt oder überholt:**
-- **Quellen GOG, Xbox/Microsoft Store, EA, Ubisoft, Battle.net:** nur noch Steam, Epic, Lokal (E3).
-- **UI für `notInstalled`:**
-  - „Installieren“-Button, gedimmte Karten
-  - Statusfilter installiert/nicht installiert
-  - Einstellung „Nicht installierte anzeigen“
-  - Shelf „Installiert“ (jetzt „Alle Spiele“) (E2)
+- **Quelle Xbox/Microsoft Store** (E3; GOG, Ubisoft, Battle.net und EA sind seit 2026-12-10 wieder Teil von E3).
+- **„Installieren“-Button, gedimmte Karten, Einstellung „Nicht installierte anzeigen“, Shelf „Installiert“** (E7 neu: keine Installation über ICHI; stattdessen Status „Nicht installiert“ und Filter „Installiert“, E2 neu).
+- **Hinweise auf nicht gefundene, nicht hinzugefügte Launcher** (ADR-0016, A1).
 - **„Mit Windows starten“** (E4) und **„beim Spielstart minimieren“** (D2).
-- **Plattform-Spielzeit und `platform_playtime`:** Spielzeit nur aus ICHI-Sessions (ADR-0004). Die Sortierregel „ausblenden bei < 10 % Daten“ ist ersetzt durch Gruppentrenner und Hinweis.
+- **Spielzeit nur aus ICHI-Sessions** (Stand 2026-12-08): seit 2026-12-10 ersetzt durch Plattformwert vor ICHI-Spielzeit (ADR-0015, P4; empty-states.md §4). Die Sortierregel „ausblenden bei < 10 % Daten“ ist ersetzt durch Gruppentrenner und Hinweis.
 - **Metadaten:** Beschreibung, Entwickler, Installationsgröße und alternative Titel (im MVP nur der Titel, ADR-0004).
 - **Artwork-Typen `backdrop` und `wide`:** ersetzt durch die Backdrop-Kaskade bzw. Cover-Karten in der Weiterspielen-Leiste. Der vorgerechnete Blur ist ersetzt durch statischen CSS-Blur (ADR-0010).
 - **Offline-Hinweise zum Artwork und das Offline-Symbol in der Topbar:** Der Basisbetrieb ist offline.
@@ -1271,7 +1282,8 @@ Die Kriterien der Teilspezifikationen gelten zusätzlich:
 - Fehlertext-Katalog für den Start
 - Backdrop-Kaskade und Fallback-Icon
 - Fallback-Cover als Regelfall
-- Flow „Lokales Spiel hinzufügen/entfernen“ (Vorschlag)
+- Quellenverwaltung und manuelle Spiele mit SteamGridDB-Identifikation (ADR-0016, sources-and-manual-games.md); Quelle „Lokal“ heißt in der UI „Manuell“
+- Nicht installierte Spiele: Status, Filter, Texte (E2 neu)
 - Einstellungen Startmodus, Haltegesten, Tastenverzögerung, Vibration und Artwork
 - Minimal-Einstellungen im Fullscreen
 - Verweise auf die vier Teilspezifikationen

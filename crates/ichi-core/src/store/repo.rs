@@ -262,6 +262,189 @@ pub fn set_game_favorite(
     .map(|count| count > 0)
 }
 
+/// A user collection (ADR-0021) with its games, in the order they were added.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Collection {
+    pub id: String,
+    pub name: String,
+    pub game_ids: Vec<String>,
+}
+
+/// Why a collection change was refused.
+#[derive(Debug, PartialEq, Eq)]
+pub enum CollectionError {
+    /// Empty or longer than 60 characters after trimming.
+    InvalidName,
+    /// Another collection has this name (case-insensitive).
+    NameTaken,
+    NotFound,
+    Db(String),
+}
+
+impl From<rusqlite::Error> for CollectionError {
+    fn from(e: rusqlite::Error) -> Self {
+        CollectionError::Db(e.to_string())
+    }
+}
+
+/// Collection names: trimmed, 1–60 characters.
+pub fn collection_name(name: &str) -> Result<String, CollectionError> {
+    let name = name.trim();
+    let count = name.chars().count();
+    if count == 0 || count > 60 || name.chars().any(char::is_control) {
+        return Err(CollectionError::InvalidName);
+    }
+    Ok(name.to_owned())
+}
+
+fn name_taken(conn: &Connection, name: &str, except: Option<&str>) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM collection WHERE name = ?1 COLLATE NOCASE AND (?2 IS NULL OR id <> ?2))",
+        params![name, except],
+        |r| r.get(0),
+    )
+}
+
+/// All collections in display order with their games.
+pub fn collections(conn: &Connection) -> rusqlite::Result<Vec<Collection>> {
+    let mut list: Vec<Collection> = conn
+        .prepare("SELECT id, name FROM collection ORDER BY position, created_at, name")?
+        .query_map([], |r| {
+            Ok(Collection {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                game_ids: Vec::new(),
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut members = conn.prepare(
+        "SELECT game_id FROM collection_game WHERE collection_id = ?1 ORDER BY added_at, game_id",
+    )?;
+    for c in &mut list {
+        c.game_ids = members
+            .query_map([&c.id], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+    }
+    Ok(list)
+}
+
+/// Creates a collection at the end of the list.
+pub fn create_collection(
+    conn: &Connection,
+    id: &str,
+    name: &str,
+    now: &str,
+) -> Result<(), CollectionError> {
+    let name = collection_name(name)?;
+    if name_taken(conn, &name, None)? {
+        return Err(CollectionError::NameTaken);
+    }
+    conn.execute(
+        "INSERT INTO collection (id, name, position, created_at)
+         VALUES (?1, ?2, (SELECT COALESCE(MAX(position), -1) + 1 FROM collection), ?3)",
+        params![id, name, now],
+    )?;
+    Ok(())
+}
+
+pub fn rename_collection(conn: &Connection, id: &str, name: &str) -> Result<(), CollectionError> {
+    let name = collection_name(name)?;
+    if name_taken(conn, &name, Some(id))? {
+        return Err(CollectionError::NameTaken);
+    }
+    match conn.execute(
+        "UPDATE collection SET name = ?2 WHERE id = ?1",
+        params![id, name],
+    )? {
+        0 => Err(CollectionError::NotFound),
+        _ => Ok(()),
+    }
+}
+
+/// Deletes the collection; its games stay in the library.
+pub fn delete_collection(conn: &Connection, id: &str) -> Result<(), CollectionError> {
+    conn.execute("DELETE FROM collection_game WHERE collection_id = ?1", [id])?;
+    match conn.execute("DELETE FROM collection WHERE id = ?1", [id])? {
+        0 => Err(CollectionError::NotFound),
+        _ => Ok(()),
+    }
+}
+
+/// Adds the game to the collection or removes it; adding twice keeps the first date.
+pub fn set_collection_game(
+    conn: &Connection,
+    collection_id: &str,
+    game_id: &str,
+    member: bool,
+    now: &str,
+) -> Result<(), CollectionError> {
+    let exists =
+        |sql: &str, id: &str| -> rusqlite::Result<bool> { conn.query_row(sql, [id], |r| r.get(0)) };
+    if !exists(
+        "SELECT EXISTS(SELECT 1 FROM collection WHERE id = ?1)",
+        collection_id,
+    )? || !exists("SELECT EXISTS(SELECT 1 FROM game WHERE id = ?1)", game_id)?
+    {
+        return Err(CollectionError::NotFound);
+    }
+    if member {
+        conn.execute(
+            "INSERT OR IGNORE INTO collection_game (collection_id, game_id, added_at) VALUES (?1, ?2, ?3)",
+            params![collection_id, game_id, now],
+        )?;
+    } else {
+        conn.execute(
+            "DELETE FROM collection_game WHERE collection_id = ?1 AND game_id = ?2",
+            params![collection_id, game_id],
+        )?;
+    }
+    Ok(())
+}
+
+/// Hides a game from the library (it stays in the database with its playtime); `false` shows it again.
+pub fn set_game_hidden(conn: &Connection, game_id: &str, hidden: bool) -> rusqlite::Result<bool> {
+    conn.execute(
+        "UPDATE game SET hidden = ?2 WHERE id = ?1",
+        params![game_id, hidden],
+    )
+    .map(|count| count > 0)
+}
+
+/// One ICHI play session for the history views. An open session counts up to its last sign of life.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlaySession {
+    pub game_id: String,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub minutes: i64,
+}
+
+/// Sessions started at or after `since` (ISO-8601 UTC), newest first, optionally of one game, at most `limit`.
+pub fn play_sessions(
+    conn: &Connection,
+    game_id: Option<&str>,
+    since: &str,
+    limit: u32,
+) -> rusqlite::Result<Vec<PlaySession>> {
+    let mut stmt = conn.prepare(
+        "SELECT game_id, started_at, ended_at,
+                CAST(MAX(0, ROUND((julianday(COALESCE(ended_at, last_seen_at)) - julianday(started_at)) * 1440)) AS INTEGER)
+           FROM session
+          WHERE started_at >= ?1 AND (?2 IS NULL OR game_id = ?2)
+          ORDER BY started_at DESC
+          LIMIT ?3",
+    )?;
+    let rows = stmt.query_map(params![since, game_id, limit], |r| {
+        Ok(PlaySession {
+            game_id: r.get(0)?,
+            started_at: r.get(1)?,
+            ended_at: r.get(2)?,
+            minutes: r.get(3)?,
+        })
+    })?;
+    rows.collect()
+}
+
 /// Every non-removed entry of an active source, technical and hidden ones included (ADR-0004); the UI selector
 /// filters.
 pub fn library_entries(conn: &Connection) -> rusqlite::Result<Vec<LibraryEntry>> {

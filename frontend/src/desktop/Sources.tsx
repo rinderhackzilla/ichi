@@ -6,6 +6,7 @@ import { defaultVisibility, selectVisibleGames } from '../shared/library/select'
 import { ContextMenu, type MenuItem } from './Overlays';
 import { PlatformAccount } from './PlatformAccount';
 import type { SourceActions } from './useSourceActions';
+import { PlatformLogo } from './PlatformLogo';
 
 const counts = (games: GameDto[], platform: string) => ({
   visible: selectVisibleGames(games, defaultVisibility, 'desktop').filter((g) => g.platform === platform).length,
@@ -56,7 +57,7 @@ export function SourcesPage({ api, sources, games, actions, onRetry, onShowManua
           {others.map((s) => (
             <div className="source-row" key={s.platform}>
               <div className="head">
-                <span className="name">{platformName[s.platform]}</span>
+                <span className="name"><PlatformLogo platform={s.platform} size={20} />{platformName[s.platform]}</span>
                 {s.detectedRoot && <span className="sub">{t('Erkannt', 'Detected')} · {s.detectedRoot}</span>}
                 <button type="button" disabled={!actions.canEdit || actions.busy.has(s.platform)} aria-label={`${text.addOther} ${platformName[s.platform]}`} onClick={() => void actions.add(s.platform, Boolean(s.detectedRoot))}>
                   {text.addOther}
@@ -116,7 +117,7 @@ function SuggestionRow({ source, actions, withNotNow, status, onAdd }: { source:
   return (
     <div className="source-row">
       <div className="head">
-        <span className="name">{name}</span>
+        <span className="name"><PlatformLogo platform={source.platform} size={20} />{name}</span>
         <span className="path" dir="auto">
           {source.detectedRoot}
         </span>
@@ -180,7 +181,7 @@ function AddedRow({ api, source, games, actions }: { api: Api; source: SourceDto
   return (
     <div className="source-row" data-platform={source.platform}>
       <div className="head">
-        <span className="name">{name}</span>
+        <span className="name"><PlatformLogo platform={source.platform} size={20} />{name}</span>
         <span className="sub">
           {text.games(visible)}
           {technical > 0 && ` · ${text.technical(technical)}`}

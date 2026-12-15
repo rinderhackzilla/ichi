@@ -544,6 +544,6 @@ describe('language catalog DE/EN', () => {
   });
 
   it('durations follow the catalog format', () => {
-    expect([0, 43, 60, 72].map(formatDuration)).toEqual(['< 1 min', '43 min', '1 h 0 min', '1 h 12 min']);
+    expect([0, 43, 60, 72].map(formatDuration)).toEqual(['< 1 min', '43 min', '1 h', '1 h 12 min']);
   });
 });

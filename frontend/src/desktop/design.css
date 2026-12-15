@@ -1,0 +1,891 @@
+/* ICHI design layer (ADR-0017, 2026-12-15). Loaded after desktop.css and before bigpicture.css.
+   Borrowed from tvOS, not copied: glass surfaces, light pill for the primary action, focus lift with parallax and
+   glare, rounded tiles, segmented controls and iOS switches. Desktop mode gets a floating glass sidebar with a
+   friends dock. Colors only through tokens.css (AK-V1). */
+
+/* ---------- Base and backgrounds ---------- */
+body { background: var(--color-bg-canvas); }
+[data-theme=aurora] body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: -20%;
+  background:
+    radial-gradient(40% 45% at 18% 22%, var(--aurora-1), transparent 70%),
+    radial-gradient(35% 40% at 82% 18%, var(--aurora-2), transparent 70%),
+    radial-gradient(45% 40% at 60% 88%, var(--aurora-3), transparent 70%);
+  animation: aurora 38s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+@keyframes aurora {
+  from { transform: translate3d(-2%, -1%, 0) rotate(0deg); }
+  to { transform: translate3d(3%, 2%, 0) rotate(8deg); }
+}
+[data-theme=aurora] .shell > main { background: transparent; }
+h1 { font-weight: 700; letter-spacing: -0.02em; }
+
+/* ---------- Controls ---------- */
+:where(button) {
+  border-color: var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--color-stage-control);
+  transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease), transform 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+:where(button):hover:not(:disabled, [aria-disabled=true]) { background: var(--color-bg-overlay); }
+:where(button):active:not(:disabled, [aria-disabled=true]) { transform: scale(0.97); }
+:where(button, select, input, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-accent-glow);
+}
+:where(select, input[type=text], input[type=password], input[type=search], input:not([type])) { border-color: var(--glass-line); border-radius: var(--radius-md); background: var(--color-bg-input); }
+:where(input[type=search]) { border-radius: var(--radius-pill); padding-inline: 16px; }
+/* The primary action is a light pill with dark text; a lift on hover (tvOS). */
+.primary, .game-stage button.primary {
+  border-color: transparent;
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+  font-weight: 700;
+}
+.primary:hover:not(:disabled, [aria-disabled=true]),
+.game-stage button.primary:hover:not(:disabled, [aria-disabled=true]) {
+  background: var(--color-primary-hover);
+  color: var(--color-primary-text);
+  transform: translateY(-1px) scale(1.02);
+  box-shadow: var(--lift-shadow);
+}
+.primary.secondary { background: var(--color-stage-control); color: var(--color-text-primary); border-color: var(--glass-line); }
+/* iOS switch */
+:where(input[type=checkbox][role=switch]) { width: 46px; height: 28px; border: 0; background: var(--color-line-strong); }
+:where(input[type=checkbox][role=switch])::before { top: 3px; left: 3px; width: 22px; height: 22px; background: var(--color-primary-bg); box-shadow: var(--shadow-e1); }
+:where(input[type=checkbox][role=switch]):checked { background: var(--color-accent); }
+:where(input[type=checkbox][role=switch]):checked::before { transform: translateX(18px); background: var(--color-primary-bg); }
+.stage-button {
+  border-color: var(--glass-line);
+  background: var(--color-stage-control);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* ---------- Glass surfaces ---------- */
+.glass, .menu, .toast, .dialog, .friends-dock {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-highlight) 0 1px 0 inset, var(--shadow-e2);
+}
+.menu { border-radius: var(--radius-lg); }
+.menu button { border-radius: var(--radius-md); }
+.toast { border-left: 1px solid var(--glass-line); border-radius: var(--radius-lg); padding-left: 18px; }
+.toast::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent); }
+.dialog { border-radius: var(--radius-xl); }
+.backdrop { backdrop-filter: blur(6px); }
+.banner { border-left-width: 1px; border-radius: var(--radius-lg); background: var(--glass-bg); border-color: var(--glass-line); }
+.banner > [aria-hidden] { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-status-warning-soft); }
+.empty { border-color: var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); backdrop-filter: var(--glass-filter); }
+.empty .signet, .signet { height: 6px; border-radius: var(--radius-pill); }
+.progress, .progress::after { border-radius: var(--radius-pill); }
+
+/* ---------- Desktop shell (concept A, 2026-12-15): one floating bar on top ----------
+   Glass only here (navigation layer). Bar and content share one edge: --page-gutter left and right.
+   Content scrolls under the bar; pages with a stage put their artwork behind it. */
+.desktop-shell {
+  --page-gutter: clamp(24px, 3vw, 48px);
+  --page-top: 28px;
+  --nav-height: 76px;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.desktop-shell > nav,
+.desktop-shell:has(.game-stage, .start-hero) > nav {
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  min-height: 56px;
+  margin: 12px calc(var(--page-gutter) + 8px) 0 var(--page-gutter);
+  padding: 6px 6px 6px 20px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-bar);
+  background: var(--glass-bar);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: inset 0 1px 0 var(--glass-rim), var(--shadow-e2);
+}
+.desktop-shell > main,
+.desktop-shell:has(.game-stage, .start-hero) > main {
+  grid-area: 1 / 1;
+  padding: calc(var(--nav-height) + var(--page-top)) var(--page-gutter) 56px;
+  scroll-padding-top: calc(var(--nav-height) + 16px);
+}
+/* Scroll edge: content fades out under the bar instead of colliding with it. */
+.desktop-shell::after {
+  content: '';
+  grid-area: 1 / 1;
+  align-self: start;
+  z-index: 4;
+  height: calc(var(--nav-height) + 8px);
+  background: linear-gradient(180deg, var(--color-bg-canvas) 35%, transparent);
+  pointer-events: none;
+}
+/* Over a stage the fade stays light, so the artwork under the bar is only dimmed, never cut off. */
+.desktop-shell:has(.game-stage, .start-hero, .stats-stage)::after { opacity: 0.6; height: calc(var(--nav-height) - 4px); }
+.desktop-shell .brand { font-size: 19px; }
+.signet { background: var(--color-text-primary); }
+.desktop-shell .nav-links { gap: 2px; }
+.desktop-shell .nav-item {
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+}
+.desktop-shell .nav-links .icon { display: none; }
+.desktop-shell .nav-item:hover:not(:disabled) { background: var(--color-state-hover); color: var(--color-text-primary); }
+.desktop-shell .nav-item[aria-current] { box-shadow: inset 0 1px 0 var(--glass-rim); background: var(--color-state-selected); color: var(--color-text-primary); }
+.desktop-shell .nav-item:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.nav-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-presence-ingame);
+  color: var(--color-primary-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.nav-end { display: flex; align-items: center; justify-content: flex-end; gap: 4px; grid-column: 3; }
+/* Tools: a search field look plus round icon buttons; their labels stay for screen readers. */
+.desktop-shell .search-action { width: clamp(180px, 16vw, 260px); justify-content: flex-start; gap: 10px; min-height: 42px; padding: 0 14px; background: var(--color-stage-control); color: var(--color-text-tertiary); font-weight: 500; }
+.desktop-shell .search-action .nav-kbd { margin-left: auto; }
+.desktop-shell .icon-action { position: relative; width: 42px; padding: 0; }
+.desktop-shell .icon-action .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.desktop-shell .icon-action .badge { position: absolute; top: 2px; right: 2px; font-size: 11px; }
+.mode-action { grid-column: auto; }
+
+/* ---------- Friends dock (sidebar) ---------- */
+.friends-dock { display: grid; gap: 4px; margin: 14px 0 0; padding: 8px; border-radius: var(--radius-lg); box-shadow: none; background: var(--color-state-hover); backdrop-filter: none; }
+.friends-dock-head { justify-content: space-between; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.friends-dock-head .count { color: var(--color-presence-ingame); text-transform: none; letter-spacing: 0; }
+.friends-dock ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.friends-dock li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 6px; border-radius: var(--radius-md); }
+.friends-dock li:hover { background: var(--color-state-hover); }
+.friends-dock .friend-copy { display: grid; min-width: 0; }
+.friends-dock strong, .friends-dock .friend-status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.friends-dock strong { font-size: 13px; font-weight: 600; }
+.friends-dock .friend-status { color: var(--color-text-secondary); font-size: 11.5px; }
+
+/* ---------- Avatars and presence ---------- */
+.avatar { position: relative; display: inline-grid; flex: none; place-items: center; border-radius: 50%; background: var(--color-bg-overlay); }
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.avatar-initial { color: var(--color-text-secondary); font-weight: 700; }
+.avatar-sm { width: 30px; height: 30px; font-size: 12px; }
+.avatar-md { width: 40px; height: 40px; }
+.avatar-lg { width: 56px; height: 56px; font-size: 20px; }
+.presence-dot { position: absolute; right: -1px; bottom: -1px; width: 32%; height: 32%; min-width: 9px; min-height: 9px; border: 2px solid var(--color-bg-surface); border-radius: 50%; background: var(--color-presence-offline); }
+.avatar[data-presence=inGame] .presence-dot { background: var(--color-presence-ingame); }
+.avatar[data-presence=online] .presence-dot { background: var(--color-presence-online); }
+.avatar[data-presence=away] .presence-dot { background: var(--color-presence-away); }
+.avatar[data-presence=busy] .presence-dot { background: var(--color-presence-busy); }
+.avatar[data-presence=inGame] { box-shadow: 0 0 0 2px var(--color-presence-ingame); }
+.avatar[data-presence=offline] img { filter: grayscale(0.8); opacity: 0.7; }
+
+/* ---------- Friends page ---------- */
+.friends-tools { display: flex; align-items: center; gap: 10px; }
+.friends-tools input { width: min(280px, 40vw); }
+.friend-sources { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; padding: 0; list-style: none; }
+.friend-sources li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--glass-line); border-radius: var(--radius-pill); background: var(--glass-bg); color: var(--color-text-secondary); font-size: 12.5px; }
+.friend-sources li[data-state=ok] { color: var(--color-text-primary); }
+.friend-sources li[data-state=failed] { border-color: var(--color-status-danger); }
+.friend-sources li[data-state=unsupported], .friend-sources li[data-state=notConnected] { opacity: 0.7; }
+.friend-group { margin-bottom: 28px; }
+.friend-group > h2 { font: 650 20px/1.2 var(--font-display); }
+.friend-group > h2 span { color: var(--color-text-secondary); font-weight: 400; font-size: 14px; }
+.friend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.friend-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg);
+  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
+}
+.friend-card:hover, .friend-card:focus-within { transform: translateY(-2px); box-shadow: var(--lift-shadow); }
+.friend-card[data-presence=inGame] { background: linear-gradient(120deg, var(--color-status-success-soft), var(--glass-bg) 60%); }
+.friend-card .friend-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.friend-card strong { overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+.friend-card .friend-status { overflow: hidden; color: var(--color-text-secondary); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.friend-card[data-presence=inGame] .friend-status { color: var(--color-presence-ingame); }
+.friend-platform { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-tertiary); font-size: 12px; }
+.friend-card .stage-button { flex: none; min-height: 34px; padding: 0 12px; font-size: 12.5px; }
+
+/* ---------- Covers: rounded tiles with focus lift, parallax and glare ---------- */
+.card-media {
+  border-radius: var(--radius-lg);
+  outline: none;
+  box-shadow: var(--shadow-cover);
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 260ms var(--ease), box-shadow 260ms var(--ease), opacity 200ms var(--ease);
+}
+.card-glare {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, -10%), var(--glare), transparent 58%);
+  opacity: 0;
+  transition: opacity 260ms var(--ease);
+  pointer-events: none;
+}
+.game-card:hover .card-media, .game-card:focus-visible .card-media {
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(var(--lift-scale));
+  box-shadow: var(--lift-shadow);
+}
+.game-card:hover .card-glare, .game-card:focus-visible .card-glare { opacity: 1; }
+.game-card:focus-visible .card-media { outline: 3px solid var(--color-focus); outline-offset: 4px; }
+.game-card:hover .card-media { outline-color: transparent; }
+.game-grid li { z-index: 0; }
+.game-grid li:hover, .game-grid li:focus-within { z-index: 2; }
+.card-meta { padding-top: 12px; }
+.card-play { background: var(--color-primary-bg); color: var(--color-primary-text); z-index: 3; }
+.card-play:hover:not(:disabled) { background: var(--color-primary-hover); }
+.favorite-mark { z-index: 2; background: var(--glass-bg-strong); backdrop-filter: var(--glass-filter); }
+
+.start-hero .stage-title { text-transform: none; font: 780 clamp(38px, 5vw, 80px)/0.96 var(--font-display); letter-spacing: -0.035em; }
+.score-badge { clip-path: none; border-radius: var(--radius-lg); width: 56px; height: 56px; }
+
+.game-list .card-media { border-radius: var(--radius-sm); box-shadow: none; }
+.game-list .game-card:hover .card-media { transform: none; box-shadow: none; }
+.game-list .card-glare { display: none; }
+
+/* ---------- Detail page ---------- */
+.detail-heading .cover-art { border-radius: var(--radius-lg); border-color: var(--glass-line); }
+
+/* ---------- Market data (ADR-0019) ---------- */
+.market { margin: 8px 0 32px; }
+.market-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.market-tile { display: grid; gap: 2px; padding: 16px 18px; border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg); }
+.market-best { background: linear-gradient(130deg, var(--color-accent-soft), var(--glass-bg) 70%); border-color: var(--color-accent-line); }
+.market-label { color: var(--color-text-secondary); font-size: 12.5px; }
+.market-value { font: 720 28px/1.15 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.market-note { color: var(--color-text-tertiary); font-size: 12.5px; }
+.market-saving { color: var(--color-status-success); font-weight: 650; }
+.market button.link { margin: 0; color: inherit; font-size: inherit; }
+.market button.link:hover:not(:disabled) { color: var(--color-accent-hover); }
+.market-deals { width: 100%; max-width: 720px; margin-top: 14px; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.market-deals th, .market-deals td { padding: 8px 12px; border-bottom: 1px solid var(--color-line-subtle); text-align: start; }
+.market-deals thead th { color: var(--color-text-tertiary); font-size: 12px; font-weight: 550; }
+.market-deals td s { color: var(--color-text-tertiary); }
+.market-source { margin-top: 10px; color: var(--color-text-tertiary); font-size: 12px; }
+
+/* ---------- Store ---------- */
+.store-tabs { padding: 0; gap: 4px; }
+.store-tabs button { min-height: 34px; padding: 0 2px; border-radius: 0; font: 600 14px/1 var(--font); }
+.store-tabs button[aria-selected=true] { background: none; color: var(--color-text-primary); box-shadow: inset 0 -2px var(--color-text-primary); }
+.store-note { padding: 0; }
+.store-list { gap: 14px; padding: 6px 4px 18px; }
+.store-grid { gap: 22px 14px; }
+.store-card { border-radius: var(--radius-lg); }
+.store-capsule { border-radius: var(--radius-lg); box-shadow: var(--shadow-cover); transition: transform 260ms var(--ease), box-shadow 260ms var(--ease); }
+.store-card:hover .store-capsule, .store-card:focus-visible .store-capsule { transform: scale(1.03); box-shadow: var(--lift-shadow); }
+.store-card:hover .store-capsule img { transform: none; }
+.store-card-meta { padding: 12px 4px; border-bottom: 0; }
+.store-discount { border-radius: var(--radius-pill); padding: 1px 8px; }
+.store-shot, .store-thumbs img, .store-thumbs button { border-radius: var(--radius-md); }
+.store-features li { border-radius: var(--radius-pill); border-color: var(--glass-line); }
+.store-header { border-radius: var(--radius-md); }
+
+/* ---------- Settings: segmented control and grouped rows ---------- */
+.settings-categories { display: inline-flex; justify-self: start; gap: 2px; padding: 4px; border: 1px solid var(--glass-line); border-radius: var(--radius-pill); background: var(--glass-bg); }
+.settings-categories button { min-height: 34px; padding: 0 16px; border-radius: var(--radius-pill); }
+.settings-categories button[aria-current] { box-shadow: none; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); }
+.settings-content > h2 { font-family: var(--font-display); }
+/* Groups of rows, each a glass card under a small heading (tvOS settings). */
+/* Wide windows get two columns of groups instead of one narrow form column (no lone form cards in a large window). */
+.settings-content > fieldset.settings-groups, .settings-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); align-items: start; gap: 26px var(--page-gutter); max-width: none; margin: 0; padding: 0; border: 0; min-width: 0; }
+.settings-group { display: grid; gap: 8px; min-width: 0; }
+.settings-group > h3 { margin: 0 0 0 22px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.settings-card { padding: 4px 22px; border: 1px solid var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); box-shadow: var(--glass-highlight) 0 1px 0 inset; }
+.settings-card > :last-child { border-bottom: 0; }
+.settings-note { margin: 0 22px; color: var(--color-text-tertiary); font-size: 12px; line-height: 17px; }
+.shortcut-list { margin: 0; }
+.settings-card > .shortcut-list > :last-child { border-bottom: 0; }
+.shortcut-list dt { flex: 1 1 auto; min-width: 0; }
+.shortcut-list dd { margin: 0; }
+.shortcut-list kbd { display: inline-block; min-width: 28px; padding: 3px 10px; border: 1px solid var(--glass-line); border-radius: var(--radius-sm); background: var(--glass-bg-strong); font: inherit; font-size: 13px; text-align: center; }
+/* One grouped list, label left and control right (tvOS settings). */
+.settings-row { flex-wrap: nowrap; min-height: 60px; border-bottom-color: var(--color-line-subtle); }
+.settings-row > span { flex: 1 1 auto; }
+.settings-row select { flex: 0 0 auto; width: min(280px, 45%); }
+.settings-content > h2 { max-width: 860px; }
+.settings-hint { display: block; margin-top: 2px; color: var(--color-text-tertiary); font-size: 12px; line-height: 16px; }
+.accent-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; min-width: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--color-line-subtle); justify-content: flex-end; }
+.accent-picker legend { float: left; flex: 1 1 200px; padding: 0; }
+.accent-swatch { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 12px; cursor: pointer; }
+.accent-swatch input { appearance: none; width: 28px; height: 28px; margin: 0; border-radius: 50%; background: var(--swatch-blue); box-shadow: 0 0 0 2px var(--color-bg-surface); cursor: pointer; }
+.accent-swatch[data-swatch=amber] input { background: var(--swatch-amber); }
+.accent-swatch[data-swatch=green] input { background: var(--swatch-green); }
+.accent-swatch[data-swatch=pink] input { background: var(--swatch-pink); }
+.accent-swatch input:checked { box-shadow: 0 0 0 2px var(--color-bg-surface), 0 0 0 4px var(--color-focus); }
+.accent-swatch:has(input:checked) { color: var(--color-text-primary); }
+.settings-about { max-width: none; border-color: var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); }
+.source-row { border-color: var(--glass-line); border-radius: var(--radius-xl); background: var(--glass-bg); }
+.source-local, .source-account { border-radius: var(--radius-lg); }
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme=aurora] body::before { animation: none; }
+  .card-media, .game-card:hover .card-media, .game-card:focus-visible .card-media { transform: none; transition: none; }
+  .card-glare { display: none; }
+  .friend-card, .store-capsule, :where(button) { transition: none; transform: none; }
+}
+@media (max-width: 900px) {
+  .desktop-shell { --sidebar-w: 76px; }
+  .desktop-shell .nav-item .label, .desktop-shell .brand .label, .desktop-shell .friends-dock { display: none; }
+  .desktop-shell .nav-item { justify-content: center; padding: 0; }
+  .desktop-shell .brand { justify-content: center; padding-inline: 0; }
+  .desktop-shell .nav-count { position: absolute; top: 2px; right: 2px; }
+}
+
+/* ---------- Statistics ---------- */
+.stats-page { display: grid; gap: 28px; }
+.stats-page .page-heading { margin-bottom: 0; }
+.stats-section h2 { margin: 0 0 12px; font: 680 19px/1.2 var(--font-display); letter-spacing: -0.01em; }
+.stats-bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.stats-bars li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 200px; align-items: center; gap: 14px; font-size: 14px; }
+.stats-bar { display: block; height: 10px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-state-selected); }
+.stats-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width 500ms var(--ease); }
+.stats-bar[data-platform=steam] > span { background: var(--color-platform-steam); }
+.stats-bar[data-platform=epic] > span { background: var(--color-platform-epic); }
+.stats-bar[data-platform=gog] > span { background: var(--color-platform-gog); }
+.stats-bar[data-platform=ubisoft] > span { background: var(--color-platform-ubisoft); }
+.stats-bar[data-platform=ea] > span { background: var(--color-platform-ea); }
+.stats-bar[data-platform=battlenet] > span { background: var(--color-platform-battlenet); }
+.history-summary { margin: -4px 0 12px; color: var(--color-text-secondary); font-size: 13.5px; }
+.activity-chart { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); align-items: end; gap: 4px; height: 150px; margin: 0; padding: 14px 16px 8px; border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg); list-style: none; }
+.activity-chart li { display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: end; justify-items: center; gap: 6px; height: 100%; min-width: 0; }
+.activity-bar { display: block; width: 100%; max-width: 22px; min-height: 2px; border-radius: 4px 4px 2px 2px; background: var(--color-accent); transition: height 500ms var(--ease); }
+.activity-bar[data-empty] { background: var(--color-state-selected); }
+.activity-day { color: var(--color-text-tertiary); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.activity-chart li:nth-child(odd) .activity-day { visibility: hidden; }
+/* ---------- Play history on the game page ---------- */
+.game-history { margin: 8px 0 28px; }
+.game-history .history-summary { margin: 0 0 12px; }
+.history-sessions { display: grid; margin: 0; padding: 0; list-style: none; }
+.history-sessions li { display: grid; grid-template-columns: minmax(110px, 160px) minmax(110px, 150px) minmax(0, 1fr) minmax(64px, auto); gap: 16px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--color-line-subtle); font-size: 14px; font-variant-numeric: tabular-nums; }
+.history-sessions li strong { text-align: end; }
+.history-bar { display: block; height: 4px; border-radius: var(--radius-pill); background: var(--color-state-hover); }
+.history-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--color-text-secondary); }
+.history-sessions li:last-child { border-bottom: 0; }
+.history-time { color: var(--color-text-secondary); }
+.hide-action { padding-inline: 16px; font-size: 14px; }
+.stats-bar[data-platform=local] > span { background: var(--color-platform-local); }
+.stats-bar-value { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; text-align: end; }
+.stats-rank { color: var(--color-text-tertiary); font: 700 16px/1 var(--font-display); font-variant-numeric: tabular-nums; text-align: center; }
+.stats-thumb, .palette-thumb { display: block; width: 40px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-bg-raised); box-shadow: var(--shadow-e1); }
+.stats-thumb .cover-art, .palette-thumb .cover-art { display: block; width: 100%; height: 100%; }
+.stats-thumb img, .palette-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.stats-thumb .cover-fallback::after, .palette-thumb .cover-fallback::after { display: none; }
+.stats-name { display: grid; gap: 2px; min-width: 0; font-weight: 600; }
+.stats-name, .palette-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-name small, .palette-label small { display: block; color: var(--color-text-tertiary); font-size: 12.5px; font-weight: 450; }
+.stats-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+.stats-empty, .stats-note { margin: 0; color: var(--color-text-tertiary); font-size: 13px; }
+
+/* ---------- Surprise me ---------- */
+
+/* ---------- Quick search ---------- */
+.search-action { gap: 10px; }
+.nav-kbd { margin-left: auto; padding: 2px 6px; border: 1px solid var(--glass-line); border-radius: var(--radius-sm); color: var(--color-text-tertiary); font: 600 11px/1.3 var(--font-data); }
+.palette-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; justify-items: center; align-items: start; padding-top: 14vh; background: var(--color-scrim); animation: palette-fade 140ms var(--ease); }
+.palette {
+  width: min(640px, calc(100vw - 32px));
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-highlight) 0 1px 0 inset, var(--lift-shadow);
+  animation: palette-rise 180ms var(--ease);
+}
+.palette-input { width: 100%; min-height: 60px; padding: 0 22px; border: 0; border-bottom: 1px solid var(--glass-line); border-radius: 0; background: transparent; color: var(--color-text-primary); font-size: 19px; }
+.palette-input:focus-visible { outline: none; box-shadow: none; }
+.palette-list { max-height: min(520px, 60vh); margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
+.palette-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 52px; padding: 6px 12px; border-radius: var(--radius-md); cursor: pointer; }
+.palette-list li.active { background: var(--color-state-selected); box-shadow: inset 3px 0 0 var(--color-accent); }
+.palette-command { display: grid; place-items: center; aspect-ratio: 1; color: var(--color-text-secondary); font-size: 20px; }
+.palette-hint { color: var(--color-text-tertiary); font-size: 12px; }
+.palette-list li:not(.active) .palette-hint { visibility: hidden; }
+.palette-empty { color: var(--color-text-tertiary); cursor: default; }
+@keyframes palette-fade { from { opacity: 0; } }
+@keyframes palette-rise { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .palette-backdrop, .palette { animation: none; } }
+@media (max-width: 900px) {
+  .stats-bars li { grid-template-columns: 100px minmax(0, 1fr); }
+  .stats-bars .stats-bar-value { grid-column: 2; text-align: start; }
+}
+
+/* Short windows: the sidebar scrolls instead of squeezing, and the dock shows fewer friends. */
+.desktop-shell > nav > * { flex-shrink: 0; }
+@media (max-height: 860px) { .friends-dock li:nth-child(n+4) { display: none; } }
+@media (max-height: 700px) { .friends-dock li:nth-child(n+2) { display: none; } }
+
+/* ---------- Motion and text size from the settings (ADR-0017) ---------- */
+[data-motion=reduced] *, [data-motion=reduced] *::before, [data-motion=reduced] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+/* Zoom scales the whole interface, px values included (Chromium/WebView2 and WebKit support it). */
+[data-scale=large] { --ui-zoom: 1.125; }
+[data-scale=larger] { --ui-zoom: 1.3; }
+[data-scale] body { zoom: var(--ui-zoom); }
+/* The zoomed shell fills exactly the window (--window-height is set from JS in pixels). */
+[data-scale] .shell { height: calc(var(--window-height, 100dvh) / var(--ui-zoom)); }
+
+/* ADR-0021 style patch "Leuchtender Fokus": focused and hovered covers glow in the accent colour. */
+[data-glow=on] .game-card:hover .card-media,
+[data-glow=on] .game-card:focus-visible .card-media,
+[data-glow=on] .store-card:focus-visible .store-capsule {
+  box-shadow: var(--lift-shadow), 0 0 0 2px var(--color-accent-line), 0 0 36px 4px var(--color-accent-glow);
+}
+
+/* Modules (ADR-0021): free games, collections */
+.free-games { margin: 8px 0 32px; }
+.free-games > h2 { margin: 0 0 12px; font: 700 22px/1.2 var(--font-display); }
+.free-games ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.free-game {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: start; gap: 6px; width: 100%; min-height: 108px; padding: 14px 16px; text-align: start;
+  border: 1px solid var(--glass-line); border-radius: var(--radius-lg); background: var(--glass-bg);
+  color: var(--color-text-primary); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.free-game:hover, .free-game:focus-visible { transform: translateY(-2px); box-shadow: var(--lift-shadow); }
+.free-game strong { font: 650 16px/1.3 var(--font); }
+.free-game-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; color: var(--color-text-secondary); font-size: 13px; }
+.free-game-meta s { color: var(--color-text-tertiary); }
+.free-game-price { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font-weight: 650; }
+.free-game-end { color: var(--color-text-tertiary); font-size: 12px; }
+.free-games-credit { margin: 10px 0 0; color: var(--color-text-tertiary); font-size: 12px; }
+.collection-picker { margin: 0 0 24px; }
+.collection-picker > summary {
+  display: inline-flex; gap: 8px; align-items: center; min-height: 40px; padding: 0 14px; cursor: pointer; list-style: none;
+  border-radius: var(--radius-md); background: var(--color-state-hover); font-size: 14px; font-weight: 600;
+}
+.collection-picker > summary:hover { background: var(--color-state-selected); }
+.collection-picker > summary::-webkit-details-marker { display: none; }
+.collection-picker .count { color: var(--color-text-secondary); }
+.collection-picker fieldset {
+  display: grid; gap: 8px; max-width: 420px; margin: 10px 0 0; padding: 14px 16px;
+  border: 1px solid var(--color-line-subtle); border-radius: var(--radius-lg); background: var(--color-bg-surface);
+}
+.collection-picker form { display: flex; gap: 8px; margin-top: 4px; }
+.collection-picker form input { flex: 1; }
+.collection-manager form.settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center; }
+.collection-manager fieldset { margin: 0; }
+
+/* ---------- ADR-0022: sound packs, page sections ---------- */
+.sound-settings .settings-row input[type=range] { flex: 0 0 auto; width: min(240px, 40%); accent-color: var(--color-accent); }
+.settings-row > .sound-preview-buttons, .settings-row > .sound-folder-buttons { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.sound-preview-buttons button { padding: 6px 12px; font-size: 13px; }
+.page-sections { margin: 0; list-style: none; }
+.page-section { gap: 14px; }
+.page-section[data-hidden] > span:first-child { color: var(--color-text-tertiary); }
+.settings-row > .page-section-move { display: flex; flex: 0 0 auto; gap: 4px; }
+.page-section-move button { min-width: 36px; padding: 6px 10px; }
+.link-button { padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* ---------- Platform logos (ADR-0022): which store's version a game is ---------- */
+.platform-logo { display: inline-block; flex: none; vertical-align: -0.15em; color: var(--color-platform-local); }
+.platform-logo[data-platform=steam] { color: var(--color-platform-steam); }
+.platform-logo[data-platform=epic] { color: var(--color-platform-epic); }
+.platform-logo[data-platform=gog] { color: var(--color-platform-gog); }
+.platform-logo[data-platform=ubisoft] { color: var(--color-platform-ubisoft); }
+.platform-logo[data-platform=ea] { color: var(--color-platform-ea); }
+.platform-logo[data-platform=battlenet] { color: var(--color-platform-battlenet); }
+/* On a cover the mark sits on a dark glass disc in white, so it reads on any artwork. */
+.platform-badge {
+  position: absolute;
+  z-index: 2;
+  inset: 8px auto auto 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--color-cover-shade);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: 0 0 0 1px var(--glass-line);
+  pointer-events: none;
+}
+.platform-badge .platform-logo { color: var(--color-stage-text); }
+[data-badges=off] .platform-badge { display: none; }
+.game-list .platform-badge { display: none; }
+.card-meta .source { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.platform-filters button, .settings-filter-platforms label, .platform-name { display: inline-flex; align-items: center; gap: 7px; }
+.source-row .name .platform-logo, .friend-sources li .platform-logo { margin-right: -2px; }
+.stage-meta > .platform-logo { margin-right: 8px; }
+.stage-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.platform-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-filter);
+  color: var(--color-stage-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+button.platform-pill { cursor: pointer; transition: background 160ms var(--ease), border-color 160ms var(--ease); }
+button.platform-pill:hover { border-color: var(--color-accent-line); background: var(--color-accent-soft); }
+.other-versions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--color-stage-text); font-size: 13px; }
+.other-versions .other-installed { color: var(--color-text-secondary); font-weight: 400; }
+.detail-heading .stage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+
+/* ---------- Creative direction 2026-12-15: library, Weiterspielen, game page ----------
+   One rule set for the cover grid, the continue-playing rail and the game page. Artwork carries the colour; the UI
+   stays graphite. Playable games lead, owned-only games recede; headings are sentence case, never tracked capitals. */
+
+/* Section headings: one voice everywhere (shelves, game page sections, store info, settings groups). */
+.game-shelf > h2, .market > h2, .store-info h2, .game-history > h2, .section-head h2 {
+  margin: 0 0 14px;
+  color: var(--color-text-primary);
+  font: 650 clamp(18px, 1.45vw, 22px)/1.2 var(--font-display);
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+
+/* Cover grid: the platform mark sits on the cover, so the meta line under it only repeats it for screen readers. */
+:root:not([data-badges=off]) .game-grid:not(.game-list, .recent-rail) .card-meta .source {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.card-meta { gap: 4px; padding: 12px 2px 0; }
+.card-meta .title { font-size: 14px; line-height: 19px; }
+
+/* Owned, not installed: muted cover and a dashed ring (circle-dashed, creative-foundation.md §4.2); full colour on hover or focus. */
+.game-grid li[data-owned] .card-media > .cover-art { filter: var(--owned-filter); transition: filter 240ms var(--ease); }
+.game-grid li[data-owned]:hover .card-media > .cover-art, .game-grid li[data-owned]:focus-within .card-media > .cover-art { filter: none; }
+.game-grid li[data-owned] .card-meta .title { color: var(--color-text-secondary); }
+.game-grid li[data-owned]:hover .card-meta .title, .game-grid li[data-owned]:focus-within .card-meta .title { color: var(--color-text-primary); }
+.state.owned { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-tertiary); }
+.state.owned::before { content: ''; flex: none; width: 8px; height: 8px; border: 1.5px dashed currentColor; border-radius: 50%; }
+
+/* Missing cover: tinted plate with the title set large, instead of an empty grey block. */
+.cover-fallback { background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
+.card-media .cover-fallback[data-title]::after {
+  inset: auto 14px 16px;
+  max-height: 5.4em;
+  color: var(--color-fallback-text);
+  font: 700 clamp(15px, 11.5cqi, 26px)/1.04 var(--font-heading);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.card-media .cover-fallback[data-title]::before { display: none; }
+
+/* Weiterspielen: landscape tiles with the backdrop and the game's wordmark, sized to read across the room. */
+.recent-shelf { margin-bottom: 36px; }
+.game-rail.recent-rail { gap: 18px; padding: 6px 4px 16px; }
+.recent-rail li { flex: 0 0 clamp(260px, 24vw, 420px); }
+.recent-rail .card-media { aspect-ratio: 16 / 9; border-radius: var(--radius-lg); }
+.recent-rail .card-media > .hero-art { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); }
+.recent-rail .card-media > .hero-art img { object-position: center 30%; }
+.recent-rail .card-media > .hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--color-stage-shadow) 0%, transparent 58%); }
+.recent-rail .card-media > .hero-from-cover img { filter: blur(18px) saturate(1.2); transform: scale(1.2); opacity: 0.8; }
+.card-logo { position: absolute; z-index: 1; left: 16px; bottom: 14px; max-width: 58%; max-height: 42%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 10px var(--color-stage-shadow)); pointer-events: none; }
+.recent-rail .card-meta { padding-top: 12px; }
+.recent-rail .card-meta .source { font-size: 12.5px; }
+.recent-rail .card-play { top: calc(56.25cqi - 54px); right: 14px; }
+
+/* Game page: stage across the full width, then the sections on the left and a fact column on the right. */
+.game-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 23vw, 340px);
+  column-gap: clamp(28px, 4vw, 64px);
+  align-items: start;
+}
+.game-page > .details { display: contents; }
+.game-page .detail-stage { grid-column: 1 / -1; min-height: clamp(420px, 62dvh, 700px); }
+.game-page .detail-stage:has(> .hero-fallback) { min-height: 0; }
+.game-page > :not(.details) { grid-column: 1; min-width: 0; }
+.game-page .facts {
+  grid-column: 2;
+  grid-row: 2 / span 12;
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 0;
+  margin: 8px 0 32px;
+  padding: 6px 20px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-xl);
+  background: var(--glass-bg);
+}
+.game-page .facts > div { padding: 14px 0; border-bottom: 1px solid var(--color-line-subtle); }
+.game-page .facts > div:last-child { border-bottom: 0; }
+.facts dt { margin-bottom: 4px; color: var(--color-text-secondary); font-size: 12.5px; }
+.facts dd { font-size: 16px; font-weight: 600; }
+.facts .platform-name { gap: 8px; }
+.detail-heading { grid-template-columns: clamp(120px, 12vw, 200px) minmax(0, 1fr); gap: clamp(20px, 2.4vw, 40px); }
+.detail-heading .cover-art { box-shadow: var(--lift-shadow); }
+.detail-heading .stage-logo:not([hidden]) { max-height: clamp(90px, 17dvh, 170px); }
+.detail-actions { align-items: center; gap: 10px; margin-top: 28px; }
+.detail-actions button.primary { min-width: 180px; min-height: 48px; font-size: 16px; }
+.game-page .game-tools { padding: 8px 0 32px; }
+@media (max-width: 1099px) {
+  .game-page { grid-template-columns: minmax(0, 1fr); }
+  .game-page .facts { grid-column: 1; grid-row: auto; position: static; display: flex; flex-wrap: wrap; gap: 0 32px; }
+  .game-page .facts > div { border-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-grid li[data-owned] .card-media > .cover-art { transition: none; }
+}
+
+/* ---------- Concept A (2026-12-15): controls with one shape language ----------
+   One filled pill per view (the primary action). Secondary actions are 12 px rounded rects or round icon buttons,
+   filters are a segment group plus text menus. Everything aligns to --page-gutter. */
+.stage-actions button, .detail-actions button.primary, .stage-button { border-radius: var(--radius-md); }
+.stage-actions button.primary, .detail-actions button.primary { border-radius: var(--radius-pill); }
+.round-action { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; font-size: 20px; }
+
+/* Segment group: two independent toggles that read as one control. */
+.segment { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-md); background: var(--color-state-hover); }
+.segment-item { position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 0; border-radius: calc(var(--radius-md) - 3px); background: transparent; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.segment-item:hover { color: var(--color-text-primary); }
+.segment-item input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segment-item:has(input:checked), .segment-item[aria-pressed=true] { background: var(--color-state-selected); color: var(--color-text-primary); box-shadow: inset 0 1px 0 var(--glass-rim); }
+.segment-item:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Text menus: label in secondary text, value in primary, a chevron; no box. */
+.text-menu { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; cursor: pointer; }
+.text-menu:hover:not(:disabled) { background: none; color: var(--color-text-primary); }
+.text-menu b { color: var(--color-text-primary); font-weight: 600; }
+.text-menu select { min-height: 32px; padding: 0 22px 0 2px; border: 0; background: transparent; color: var(--color-text-primary); font-weight: 600; }
+.chevron { width: 7px; height: 7px; margin: -3px 2px 0 2px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); }
+.filter-menu { position: relative; }
+.filter-menu .platform-filters { position: absolute; z-index: 20; top: calc(100% + 8px); left: -8px; display: grid; min-width: 220px; }
+.filter-menu .platform-filters button { justify-content: flex-start; gap: 10px; }
+.filter-menu .platform-filters .check { margin-left: auto; color: var(--color-text-primary); }
+
+/* Page heading actions are quiet text buttons, not pills. */
+.heading-actions button, .surprise, .manual-add { min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: var(--color-text-secondary); font-weight: 600; }
+.heading-actions button:hover:not(:disabled) { background: var(--color-state-hover); color: var(--color-text-primary); }
+.library-scope { border-radius: var(--radius-md); }
+
+/* Start (concept A): the stage runs under the bar; the context line is plain text, the secondary action a quiet rect. */
+.start-hero { border-radius: 0; }
+.start-hero .stage-actions { gap: 12px; }
+.start-hero .stage-actions button { min-height: 48px; padding: 0 26px; font-size: 15px; }
+.start-hero .stage-button { border: 1px solid var(--glass-line); background: var(--color-stage-control); backdrop-filter: var(--glass-filter); }
+
+/* Game page (concept A): wordmark instead of a second cover, one plain fact line, round secondary actions. */
+.detail-back { min-height: 36px; padding: 0 10px 0 6px; border: 0; background: transparent; color: var(--color-stage-text); backdrop-filter: none; }
+.detail-back:hover:not(:disabled) { background: var(--color-state-hover); }
+.desktop-shell main:not(:has(> .banner)) .detail-back { top: calc(var(--nav-height) + 12px); }
+.desktop-shell main:not(:has(> .banner)) .detail-stage { padding-top: calc(var(--nav-height) + 96px); }
+.detail-heading:has(.stage-logo:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.detail-heading:has(.stage-logo:not([hidden])) .cover-art { display: none; }
+.detail-heading .stage-meta .platform-pill { min-height: 0; padding: 0; border: 0; background: none; backdrop-filter: none; font-weight: 600; }
+.other-versions .platform-pill { min-height: 30px; border-radius: var(--radius-md); }
+.game-page .facts { padding: 0; border: 0; border-radius: 0; background: none; }
+.game-page .facts > div { padding: 13px 0; }
+.text-menu select { field-sizing: content; }
+.start-hero > .hero-art { mask-image: linear-gradient(to bottom, var(--color-focus) 72%, transparent); }
+
+/* ---------- Home (2026-12-15): Weiterspielen, Zuletzt gespielt, collections, Entdecken ----------
+   One dominant hero, its artwork across the window; "Zuletzt gespielt" rises into the foot of the hero; collection
+   shelves follow; "Entdecken" closes the page behind a hairline as the only part that is not the user's own. */
+.start-hero { min-height: clamp(480px, 76dvh, 860px); align-items: end; padding-bottom: clamp(128px, 15dvh, 176px); }
+.start-hero-copy { gap: 14px; max-width: min(640px, 56vw); }
+.hero-context { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--color-stage-text); font: 650 15px/1.3 var(--font); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-presence-ingame); box-shadow: 0 0 0 4px var(--color-status-success-soft); }
+.start-hero .stage-logo:not([hidden]) { max-width: min(540px, 100%); max-height: clamp(96px, 20dvh, 200px); }
+.start-hero .stage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-stage-text); font-size: 15px; }
+.start-hero-quote { max-width: 58ch; -webkit-line-clamp: 2; color: var(--color-text-secondary); font-size: 15px; font-style: normal; }
+.start-hero .stage-actions { margin-top: 10px; }
+/* A fallback hero of a game that is not installed stays muted, like its cover in the library. */
+.start-hero[data-status=notInstalled] > .hero-art img { filter: var(--owned-filter); }
+.start-hero + .home-recent, .start-hero + div > .recent-shelf:first-child { position: relative; z-index: 1; margin-top: calc(-1 * clamp(96px, 11dvh, 128px)); }
+
+.start .game-shelf, .home .game-shelf { margin-bottom: 44px; }
+.discover { margin-top: 20px; padding-top: 36px; border-top: 1px solid var(--color-line-subtle); }
+.discover:not(:has(.store-shelf, .free-games, .store-note)) { display: none; }
+.discover-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.discover-head h2 { margin: 0; font: 700 clamp(24px, 2.2vw, 30px)/1.15 var(--font-display); letter-spacing: -0.02em; }
+.discover-source { color: var(--color-text-tertiary); font-size: 13px; }
+.shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+.shelf-head h3 { margin: 0; font: 650 17px/1.25 var(--font-display); letter-spacing: -0.01em; }
+.shelf-link { min-height: 0; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.shelf-link:hover:not(:disabled) { background: none; color: var(--color-text-primary); }
+.store-shelf { margin-bottom: 34px; }
+.store-shelf .store-list li { flex: 0 0 clamp(240px, 21vw, 340px); }
+.discover .store-note { margin: 0 0 32px; }
+.discover .free-games { margin: 0 0 32px; }
+.discover .free-games ul { display: flex; gap: 14px; padding: 6px 4px 18px; overflow-x: auto; }
+.discover .free-games li { flex: 0 0 clamp(240px, 21vw, 320px); }
+
+.store-shelf .store-list, .discover .free-games ul { margin-inline: -4px; }
+/* Rails scroll by wheel, keys and drag; the bar only shows while the pointer is on the rail. */
+.game-rail, .store-list, .discover .free-games ul { scrollbar-color: transparent transparent; }
+.game-rail:hover, .store-list:hover, .discover .free-games ul:hover { scrollbar-color: var(--color-line-strong) transparent; }
+
+/* ---------- Library (2026-12-15): the continuation of Home ----------
+   Views as underlined tabs (all games, favorites, collections), then one toolbar: search, installed, platform, sort.
+   The grid keeps the Home covers; large libraries render in steps while scrolling (GameGrid `incremental`). */
+.library-controls { display: grid; gap: 18px; margin: 16px 0 30px; }
+.library-views { display: flex; gap: 26px; overflow-x: auto; border-bottom: 1px solid var(--color-line-subtle); scrollbar-width: none; }
+.library-views button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 1px; border: 0; border-radius: 0; background: none; color: var(--color-text-secondary); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.library-views button:hover:not(:disabled) { background: none; color: var(--color-text-primary); }
+.library-views button[aria-pressed=true] { color: var(--color-text-primary); box-shadow: inset 0 -2px var(--color-text-primary); }
+.library-views button:focus-visible { outline-offset: -2px; }
+.view-star { color: var(--color-status-warning); font-size: 13px; }
+.library-search { position: relative; display: flex; flex: 1 1 300px; align-items: center; gap: 10px; max-width: 440px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-md); background: var(--color-state-hover); color: var(--color-text-tertiary); }
+.library-search:focus-within { background: var(--color-state-selected); color: var(--color-text-secondary); box-shadow: 0 0 0 2px var(--color-focus); }
+.library-search input { flex: 1; min-width: 0; min-height: 38px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--color-text-primary); font-size: 14px; }
+.library-search input:focus-visible { outline: none; box-shadow: none; }
+.library-search input::placeholder { color: var(--color-text-tertiary); }
+.search-kbd { flex: none; color: var(--color-text-tertiary); font: 500 11px/1 var(--font-data); }
+.library-search:focus-within .search-kbd { visibility: hidden; }
+.grid-more { height: 1px; }
+.library .game-grid { gap: 30px 20px; }
+
+/* ---------- Game page (2026-12-15): continuation of Home and Library ----------
+   A cinematic stage with the wordmark and one identity line; below, the user's sections (Seiten) on the left and the
+   facts on the right. Achievements, history and screenshots are the game's own story; store and market close it. */
+.game-page .detail-stage { min-height: clamp(520px, 80dvh, 900px); padding-bottom: clamp(36px, 5dvh, 56px); }
+.game-page .detail-stage > .hero-art { mask-image: linear-gradient(to bottom, var(--color-focus) 74%, transparent); }
+.detail-heading .stage-logo:not([hidden]) { max-width: min(560px, 100%); max-height: clamp(110px, 22dvh, 220px); }
+.detail-heading .stage-meta { gap: 6px 12px; font-size: 15px; }
+.detail-heading .stage-meta > * + *::before { content: '·'; margin-right: 12px; color: var(--color-text-tertiary); }
+.installation { display: inline-flex; align-items: center; gap: 7px; }
+.installation.running { color: var(--color-presence-ingame); }
+.installation.owned { color: var(--color-text-secondary); }
+.installation.owned::after { content: ''; width: 9px; height: 9px; border: 1.5px dashed currentColor; border-radius: 50%; order: -1; }
+.detail-primary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.detail-primary > .sub, .detail-primary > .error, .detail-primary > .hint { flex-basis: 100%; }
+
+.game-page > section, .game-page > details, .game-page > .game-tools { margin: 0 0 48px; }
+.game-page > :not(.details):first-of-type { margin-top: 12px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 0 0 14px; }
+.section-head h2 { margin: 0; }
+.section-note, .section-source { color: var(--color-text-tertiary); font-size: 13px; }
+.section-source { margin: 14px 0 0; }
+
+.achievement-progress { height: 4px; margin: 0 0 18px; border-radius: var(--radius-pill); background: var(--color-state-hover); overflow: hidden; }
+.achievement-progress > span { display: block; height: 100%; background: var(--color-text-primary); border-radius: inherit; }
+.achievement-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0 28px; margin: 0; padding: 0; list-style: none; }
+.achievement { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--color-line-subtle); }
+.achievement-mark { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px dashed var(--color-line-control); color: var(--color-primary-text); font-size: 14px; font-weight: 800; }
+.achievement[data-unlocked] .achievement-mark { border: 0; background: var(--color-primary-bg); }
+.achievement-copy { display: grid; min-width: 0; }
+.achievement-copy strong { overflow: hidden; font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
+.achievement-copy span { overflow: hidden; color: var(--color-text-secondary); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.achievement:not([data-unlocked]) .achievement-copy strong { color: var(--color-text-secondary); }
+.achievement-meta { grid-column: 2; color: var(--color-text-tertiary); font-size: 12px; }
+.achievement-more { margin-top: 6px; }
+.achievement-more > summary { display: inline-flex; min-height: 40px; align-items: center; color: var(--color-text-secondary); font-weight: 600; cursor: pointer; list-style: none; }
+.achievement-more > summary:hover { color: var(--color-text-primary); }
+.achievement-more > summary::-webkit-details-marker { display: none; }
+
+.game-media .store-gallery { gap: 12px; margin: 0; }
+.game-media .store-shot { border-radius: var(--radius-lg); box-shadow: var(--shadow-cover); }
+.store-thumbs { gap: 10px; padding: 4px 2px 10px; scrollbar-color: transparent transparent; }
+.store-thumbs:hover { scrollbar-color: var(--color-line-strong) transparent; }
+.store-thumbs button { flex-basis: clamp(110px, 9vw, 150px); border: 0; opacity: 0.55; transition: opacity 160ms var(--ease); }
+.store-thumbs button[aria-pressed=true], .store-thumbs button:hover:not(:disabled) { opacity: 1; box-shadow: 0 0 0 2px var(--color-text-primary); }
+
+/* Store and market close the page: flat, smaller, no tiles competing with the stage. */
+.game-page .store-info { margin-top: 0; }
+.store-features { gap: 4px 18px; }
+.store-features li { padding: 0; border: 0; border-radius: 0; color: var(--color-text-secondary); font-size: 13px; }
+/* In the narrower main column of the game page the store facts sit under the description, in columns. */
+.game-page .store-info { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.game-page .store-side { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); align-items: start; gap: 18px 28px; }
+.game-page .store-facts { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 14px 28px; }
+.game-page .store-features, .game-page .store-side > button { grid-column: 1 / -1; }
+.game-page .market-tile { padding: 14px 0 0; border: 0; border-top: 1px solid var(--color-line-subtle); border-radius: 0; background: none; }
+.game-page .market-best { background: none; border-top-color: var(--color-text-secondary); }
+.game-page .market-value { font-size: 22px; }
+
+/* ---------- Statistics (2026-12-15): a personal overview in the language of Home, Library and the game page ----------
+   A stage with the most played game behind the totals, then activity, most played, history by day, achievements,
+   platforms and two cover shelves. Numbers are set large and tabular; frames and tiles are left out. */
+.stats-page { display: block; }
+.stats-page > section, .stats-page > .stats-columns { margin-bottom: 52px; }
+.stats-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: end;
+  min-height: clamp(340px, 44dvh, 520px);
+  margin: calc(-1 * (var(--nav-height) + var(--page-top))) calc(-1 * var(--page-gutter)) 44px;
+  padding: calc(var(--nav-height) + 40px) var(--page-gutter) 36px;
+  overflow: hidden;
+}
+.stats-stage > .hero-art { position: absolute; z-index: -1; inset: 0; height: 100%; aspect-ratio: auto; background: var(--color-bg-canvas); mask-image: linear-gradient(to bottom, var(--color-focus) 60%, transparent); }
+.stats-stage > .hero-art img { object-position: center 30%; opacity: 0.55; }
+.stats-stage > .hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--color-stage-shadow) 0%, var(--color-stage-translucent) 55%, transparent), linear-gradient(0deg, var(--color-bg-canvas), transparent 70%); }
+.stats-stage .page-heading { margin-bottom: 26px; }
+.stats-stage h1 { font: 700 clamp(32px, 3vw, 44px)/1.05 var(--font-display); letter-spacing: -0.025em; }
+.stats-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 0; margin: 0; }
+.stats-totals > div { display: grid; align-content: start; gap: 4px; padding: 0 24px; border-left: 1px solid var(--color-stage-line); }
+.stats-totals > div:first-child { padding-left: 0; border-left: 0; }
+.stats-totals dt { color: var(--color-stage-text); font-size: 13.5px; font-weight: 600; }
+.stats-totals dd { margin: 0; font: 700 clamp(30px, 3vw, 46px)/1.05 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.stats-totals small { color: var(--color-text-secondary); font-size: 13px; }
+
+.activity .section-head { align-items: center; }
+.activity .activity-chart { height: 170px; }
+.activity[data-range=months] .activity-chart li .activity-day { visibility: visible; }
+.activity .activity-bar { background: var(--color-text-primary); opacity: 0.85; }
+.activity .activity-bar[data-empty] { background: var(--color-state-selected); opacity: 1; }
+
+.stats-top-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr); gap: 24px; align-items: stretch; }
+.stats-feature { position: relative; isolation: isolate; display: grid; align-content: end; min-height: 300px; padding: 24px; overflow: hidden; border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); text-align: start; box-shadow: var(--shadow-cover); }
+.stats-feature > .hero-art { position: absolute; z-index: -1; inset: 0; height: 100%; aspect-ratio: auto; }
+.stats-feature > .hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--color-stage-shadow), transparent 65%); }
+.stats-feature:hover:not(:disabled) .hero-art img { transform: scale(1.03); }
+.stats-feature .hero-art img { transition: transform 400ms var(--ease); }
+.stats-feature-copy { display: grid; justify-items: start; gap: 8px; }
+.stats-feature-title { font: 700 26px/1.1 var(--font-display); }
+.stats-feature-logo { display: block; max-width: min(320px, 90%); max-height: 96px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 12px var(--color-stage-shadow)); }
+.stats-feature-meta { display: inline-flex; align-items: center; gap: 8px; color: var(--color-stage-text); font-size: 14px; font-weight: 600; }
+.stats-rank { color: var(--color-text-primary); font: 800 15px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.stats-covers { display: flex; gap: 18px; margin: 0; padding: 4px 4px 14px; overflow-x: auto; list-style: none; scrollbar-color: transparent transparent; }
+.stats-covers:hover { scrollbar-color: var(--color-line-strong) transparent; }
+.stats-covers li { flex: 0 0 clamp(124px, 10vw, 160px); min-width: 0; }
+.stats-covers.compact li { flex-basis: clamp(108px, 8vw, 132px); }
+.stats-covers button { display: grid; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: start; }
+.stats-covers button:hover:not(:disabled) { background: none; }
+.stats-cover { position: relative; display: block; overflow: hidden; border-radius: var(--radius-md); box-shadow: var(--shadow-cover); transition: transform 220ms var(--ease); }
+.stats-covers button:hover .stats-cover, .stats-covers button:focus-visible .stats-cover { transform: translateY(-3px); }
+.stats-cover .stats-rank { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--glass-bg-strong); backdrop-filter: var(--glass-filter); }
+.stats-covers .stats-name, .stats-days .stats-name { font-size: 13.5px; }
+.stats-feature .stats-rank { min-width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); }
+
+.stats-days { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
+.stats-days h3 { display: flex; justify-content: space-between; gap: 16px; margin: 0 0 4px; color: var(--color-text-secondary); font: 650 13.5px/1.3 var(--font); }
+.stats-days h3 span { font-variant-numeric: tabular-nums; }
+.stats-days ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.stats-days button { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; min-height: 58px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--color-line-subtle); border-radius: 0; background: none; text-align: start; }
+.stats-days button:hover:not(:disabled) { background: var(--color-state-hover); }
+.stats-days .stats-thumb { width: 34px; }
+.stats-history > .shelf-link { margin-top: 16px; }
+
+.stats-achievement-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px 40px; }
+.stats-achievement-columns h3 { margin: 0 0 4px; color: var(--color-text-secondary); font: 650 13.5px/1.3 var(--font); }
+.stats-game-progress { display: grid; align-content: start; margin: 0; padding: 0; list-style: none; }
+.stats-game-progress button { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 48px; gap: 14px; align-items: center; width: 100%; min-height: 54px; padding: 6px 0; border: 0; border-bottom: 1px solid var(--color-line-subtle); border-radius: 0; background: none; text-align: start; }
+.stats-game-progress button:hover:not(:disabled) { background: var(--color-state-hover); }
+.stats-game-progress .stats-bar { height: 6px; }
+.stats-game-progress .stats-bar > span { background: var(--color-text-primary); }
+.achievement-list.single { grid-template-columns: minmax(0, 1fr); }
+.stats-bars li { grid-template-columns: 160px minmax(0, 1fr) 200px; }
+.stats-bar { height: 8px; }
+.stats-columns { gap: 32px 40px; }
+@media (max-width: 1099px) {
+  .stats-top-layout, .stats-achievement-columns { grid-template-columns: minmax(0, 1fr); }
+}

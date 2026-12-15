@@ -1,12 +1,24 @@
 import { commands, events } from './generated/bindings';
-import type { AddInput_Deserialize, FolderKind, Language, ManualOverlapDetected, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
-import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
+import type { AchievementDto_Serialize, AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, PageLayouts_Serialize, SoundPacksDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
 export type { SettingsDto, UserPreferences } from './generated/bindings';
 export type StoreItem = StoreItemDto_Serialize;
+export type Achievement = AchievementDto_Serialize;
 export type StoreFeatured = StoreFeaturedDto_Serialize;
 export type StoreDetails = StoreDetailsDto_Serialize;
+export type MarketInfo = MarketInfoDto_Serialize;
+export type Friends = FriendsDto_Serialize;
+export type FreeGames = FreeGamesDto_Serialize;
+export type Giveaway = FreeGames['items'][number];
+export type Collection = CollectionDto;
+export type CollectionSave = CollectionSaveDto_Serialize;
+export type SoundPacks = SoundPacksDto_Serialize;
+export type SoundPack = SoundPacks['packs'][number];
+export type PageLayouts = PageLayouts_Serialize;
+export type Friend = Friends['friends'][number];
+export type FriendSource = Friends['sources'][number];
 /** Exactly one of both: a library game or a Steam store app. */
 export type StoreTarget = { gameId: string } | { appId: number };
 
@@ -16,6 +28,9 @@ export interface Api {
   sgdb: typeof sgdbApi;
   manual: typeof manualApi;
   store: typeof storeApi;
+  modules: typeof modulesApi;
+  /** ADR-0020: combined friends list of all connected accounts that allow it. */
+  friendsList(): Promise<Friends>;
   libraryList(): Promise<GameDto[]>;
   adapterStatusList(): Promise<AdapterStatusDto[]>;
   appStatus(): Promise<AppStatusDto>;
@@ -26,6 +41,10 @@ export interface Api {
   onWindowModeChanged(callback: (fullscreen: boolean) => void): Promise<Unlisten>;
   gameLaunch(gameId: string): Promise<void>;
   gameSetFavorite(gameId: string, favorite: boolean): Promise<void>;
+  /** Hides a game in the library or shows it again; playtime stays. */
+  gameSetHidden(gameId: string, hidden: boolean): Promise<void>;
+  /** ICHI sessions of the last `days` days (1–366), of one game or all, newest first. */
+  playHistory(gameId: string | null, days: number): Promise<PlaySession[]>;
   gameFocusWindow(gameId: string): Promise<void>;
   sourceList(): Promise<SourceDto[]>;
   sourceSuggestions(): Promise<SourceSuggestionDto[]>;
@@ -40,6 +59,8 @@ export interface Api {
   onboardingDone(): Promise<boolean>;
   onboardingComplete(): Promise<void>;
   accountStatusList(): Promise<AccountStatusDto[]>;
+  /** Achievements synced from a connected account (ADR-0015); empty without one. */
+  gameAchievements(gameId: string): Promise<Achievement[]>;
   accountConnect(platform: Platform): Promise<void>;
   accountSetApiKey(platform: Platform, key: string): Promise<void>;
   accountConnectCancel(platform: Platform): Promise<void>;
@@ -96,12 +117,35 @@ export const storeApi = {
   details: (target: StoreTarget, language: Language): Promise<StoreDetails | null> =>
     unwrap(commands.steamStoreDetails('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null, language)),
   open: (appId: number) => complete(commands.steamStoreOpen(appId)),
+  /** ADR-0019: current Steam players and best prices (CheapShark); empty when switched off. */
+  market: (target: StoreTarget): Promise<MarketInfo> =>
+    unwrap(commands.marketInfo('gameId' in target ? target.gameId : null, 'appId' in target ? target.appId : null)),
+  /** Opens a CheapShark deal (redirect to the store's offer) in the browser. */
+  openDeal: (dealId: string) => complete(commands.marketDealOpen(dealId)),
+};
+
+/** ADR-0021: built-in modules (free games, collections). */
+export const modulesApi = {
+  /** Free games right now from GamerPower; `enabled: false` when the module is off. */
+  freeGames: (): Promise<FreeGames> => unwrap(commands.freeGamesList()),
+  /** Opens the giveaway's GamerPower page in the browser. */
+  openFreeGame: (id: number) => complete(commands.freeGameOpen(id)),
+  collections: (): Promise<Collection[]> => unwrap(commands.collectionsList()),
+  createCollection: (name: string): Promise<CollectionSave> => unwrap(commands.collectionCreate(name)),
+  renameCollection: (id: string, name: string): Promise<CollectionSave> => unwrap(commands.collectionRename(id, name)),
+  deleteCollection: (id: string) => complete(commands.collectionDelete(id)),
+  setCollectionGame: (collectionId: string, gameId: string, member: boolean) => complete(commands.collectionSetGame(collectionId, gameId, member)),
+  /** ADR-0022: sound packs in the sound folder. */
+  soundPacks: (): Promise<SoundPacks> => unwrap(commands.soundPacksList()),
+  openSoundFolder: () => complete(commands.soundFolderOpen()),
 };
 
 export const api: Api = {
   sgdb: sgdbApi,
+  modules: modulesApi,
   manual: manualApi,
   store: storeApi,
+  friendsList: () => unwrap(commands.friendsList()),
   libraryList: () => unwrap(commands.libraryList()),
   adapterStatusList: () => unwrap(commands.adapterStatusList()),
   appStatus: () => unwrap(commands.appStatus()),
@@ -112,6 +156,8 @@ export const api: Api = {
   onWindowModeChanged: (callback) => events.windowModeChanged.listen(({ payload }) => callback(payload.fullscreen)),
   gameLaunch: (gameId) => complete(commands.gameLaunch(gameId)),
   gameSetFavorite: (gameId, favorite) => complete(commands.gameSetFavorite(gameId, favorite)),
+  gameSetHidden: (gameId, hidden) => complete(commands.gameSetHidden(gameId, hidden)),
+  playHistory: (gameId, days) => unwrap(commands.playHistory(gameId, days)),
   gameFocusWindow: (gameId) => complete(commands.gameFocusWindow(gameId)),
   sourceList: () => unwrap(commands.sourceList()),
   sourceSuggestions: () => unwrap(commands.sourceSuggestions()),
@@ -124,6 +170,7 @@ export const api: Api = {
   onboardingDone: () => unwrap(commands.onboardingDone()),
   onboardingComplete: () => complete(commands.onboardingComplete()),
   accountStatusList: () => unwrap(commands.accountStatusList()),
+  gameAchievements: (gameId: string) => unwrap(commands.gameAchievements(gameId)),
   accountConnect: (platform) => complete(commands.accountConnect(platform)),
   accountSetApiKey: (platform, key) => complete(commands.accountSetApiKey(platform, key)),
   accountConnectCancel: (platform) => complete(commands.accountConnectCancel(platform)),

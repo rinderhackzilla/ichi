@@ -8,7 +8,7 @@ export const english = {
   ui: {
     home: 'Home', favorites: 'Favorites', favorite: 'Favorite', favoriteSaveFailed: 'Could not save your favorite.',
     sortBy: 'Sort by', sortName: 'Name', platforms: 'Platforms', fullscreen: 'Fullscreen', toDesktop: 'Back to desktop',
-    allGames: 'All games', continuePlaying: 'Continue playing', homeEmpty: 'No games', homeSetup: 'Set up your games on the desktop.',
+    allGames: 'All games', continuePlaying: 'Continue playing', recentlyPlayed: 'Recently played', homeEmpty: 'No games', homeSetup: 'Set up your games on the desktop.',
     play: 'Play', launching: 'Starting …', switchToGame: 'Switch to game', retry: 'Try again', running: 'Running',
     unavailable: 'Unavailable', launchFailed: 'Could not start', details: 'Details',
     waitingFor: (launcher) => launcher ? `Waiting for ${launcher} …` : 'Waiting for the game …',

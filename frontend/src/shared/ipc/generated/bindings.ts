@@ -23,10 +23,14 @@ export const commands = {
 	 */
 	gameLaunch: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_launch", { gameId }, options)),
 	gameSetFavorite: (gameId: string, favorite: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_set_favorite", { gameId, favorite }, options)),
+	/**  Hides a game in the library or shows it again; it keeps its playtime and sessions. */
+	gameSetHidden: (gameId: string, hidden: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_set_hidden", { gameId, hidden }, options)),
+	/**  ICHI play sessions of the last `days` days (one game or all), newest first. Read-only, also in read-only mode. */
+	playHistory: (gameId: string | null, days: number, options?: InvokeOptions) => typedError<PlaySessionDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("play_history", { gameId, days }, options)),
 	/**  "Zum Spiel wechseln" (ADR-0007): one attempt; `FOCUS_WINDOW_FAILED` also when the game is not running. */
 	gameFocusWindow: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_focus_window", { gameId }, options)),
-	settingsGet: (options?: InvokeOptions) => typedError<SettingsDto, IpcError_Serialize>(__TAURI_INVOKE("settings_get", undefined, options)),
-	settingsSet: (preferences: UserPreferences, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("settings_set", { preferences }, options)),
+	settingsGet: (options?: InvokeOptions) => typedError<SettingsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("settings_get", undefined, options)),
+	settingsSet: (preferences: UserPreferences_Deserialize, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("settings_set", { preferences }, options)),
 	windowSetFullscreen: (fullscreen: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("window_set_fullscreen", { fullscreen }, options)),
 	appQuit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_quit", undefined, options),
 	sourceList: (options?: InvokeOptions) => typedError<SourceDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("source_list", undefined, options)),
@@ -71,6 +75,29 @@ export const commands = {
 	steamStoreDetails: (gameId: string | null, appId: number | null, language: Language, options?: InvokeOptions) => typedError<StoreDetailsDto_Serialize | null, IpcError_Serialize>(__TAURI_INVOKE("steam_store_details", { gameId, appId, language }, options)),
 	/**  Opens the app's page in the Steam client (`steam://store/<appid>`, ADR-0011 scheme list). */
 	steamStoreOpen: (appId: number, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("steam_store_open", { appId }, options)),
+	/**
+	 *  Market data of a library game (its Steam listing, otherwise an exact Steam title match for the player count)
+	 *  or of a Steam store app.
+	 */
+	marketInfo: (gameId: string | null, appId: number | null, options?: InvokeOptions) => typedError<MarketInfoDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("market_info", { gameId, appId }, options)),
+	/**  Opens a CheapShark deal (its redirect to the store) in the default browser; only valid deal IDs. */
+	marketDealOpen: (dealId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("market_deal_open", { dealId }, options)),
+	/**  Free games right now (module "Gratis-Spiele"). */
+	freeGamesList: (options?: InvokeOptions) => typedError<FreeGamesDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("free_games_list", undefined, options)),
+	/**
+	 *  Opens a listed giveaway's GamerPower page in the default browser. Only IDs from the last list are known, and
+	 *  only `https://www.gamerpower.com/…` addresses are opened.
+	 */
+	freeGameOpen: (id: number, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("free_game_open", { id }, options)),
+	collectionsList: (options?: InvokeOptions) => typedError<CollectionDto[], IpcError_Serialize>(__TAURI_INVOKE("collections_list", undefined, options)),
+	collectionCreate: (name: string, options?: InvokeOptions) => typedError<CollectionSaveDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("collection_create", { name }, options)),
+	collectionRename: (id: string, name: string, options?: InvokeOptions) => typedError<CollectionSaveDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("collection_rename", { id, name }, options)),
+	collectionDelete: (id: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("collection_delete", { id }, options)),
+	collectionSetGame: (collectionId: string, gameId: string, member: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("collection_set_game", { collectionId, gameId, member }, options)),
+	soundPacksList: (options?: InvokeOptions) => typedError<SoundPacksDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("sound_packs_list", undefined, options)),
+	/**  Shows the sound folder in Explorer. */
+	soundFolderOpen: (options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("sound_folder_open", undefined, options)),
+	friendsList: (options?: InvokeOptions) => typedError<FriendsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("friends_list", undefined, options)),
 };
 
 /** Events */
@@ -86,6 +113,9 @@ export const events = {
 };
 
 /* Types */
+/**  ADR-0017: the one accent colour (focus ring, buttons, progress). */
+export type Accent = "blue" | "amber" | "green" | "pink";
+
 export type AccountStateDto = "disconnected" | "connecting" | "connected" | "syncing" | "auth_expired" | "error";
 
 export type AccountStatusChanged = AccountStatusChanged_Serialize | AccountStatusChanged_Deserialize;
@@ -291,9 +321,43 @@ export type Candidate_Serialize = {
 	previewRef: string | null,
 };
 
+export type CollectionDto = {
+	id: string,
+	name: string,
+	gameIds: string[],
+};
+
+/**  Why a name was refused; the UI shows it next to the field. */
+export type CollectionProblem = "invalidName" | "nameTaken";
+
+export type CollectionSaveDto = CollectionSaveDto_Serialize | CollectionSaveDto_Deserialize;
+
+export type CollectionSaveDto_Deserialize = {
+	/**  The collection's ID when saved. */
+	id?: string | null,
+	problem?: CollectionProblem | null,
+};
+
+export type CollectionSaveDto_Serialize = {
+	/**  The collection's ID when saved. */
+	id: string | null,
+	problem: CollectionProblem | null,
+};
+
+/**  ADR-0021 style patch (idea from CSS Loader patches): how round corners are drawn everywhere. */
+export type Corners = "standard" | "square" | "round";
+
 export type CoverSize = "compact" | "comfortable";
 
 export type DbReadOnlyReason = "BACKUP_FAILED" | "DB_NEWER_VERSION";
+
+export type DealDto = {
+	store: string,
+	dealId: string,
+	priceCents: number,
+	retailCents: number,
+	savingsPercent: number,
+};
 
 /**  Stable error codes, no texts (ADR-0003). Only codes T1/T2 can produce; every new code needs a catalog entry. */
 export type ErrorCode = "NOT_FOUND" | "INVALID_INPUT" | "INTERNAL" | "ADAPTER_UNAVAILABLE" | "SCAN_TIMEOUT" | "LIBRARYFOLDERS_MISSING" | "LIBRARYFOLDERS_INVALID" | "LAUNCH_TIMEOUT" | "LAUNCHER_NOT_FOUND" | "URI_HANDLER_FAILED" | "EXE_NOT_FOUND" | "SPAWN_FAILED" | "LAUNCH_NOT_SUPPORTED" | "FOCUS_WINDOW_FAILED" | "GAME_BUSY" | "SOURCE_PATH_INVALID" | "SOURCE_NOT_CONFIGURED" | "NOT_INSTALLED" | "AUTH_REQUIRED" | "AUTH_EXPIRED" | "ACCOUNT_RATE_LIMITED" | "ACCOUNT_UNREACHABLE" | "ACCOUNT_FORMAT_CHANGED" | "INTEGRATION_DISABLED" | "ACCOUNT_PROFILE_PRIVATE" | "AUTH_CANCELLED" | "AUTH_TIMEOUT";
@@ -304,6 +368,88 @@ export type ErrorParamsDto = {
 };
 
 export type FolderKind = "workingDir" | "installDir";
+
+export type FreeGamesDto = FreeGamesDto_Serialize | FreeGamesDto_Deserialize;
+
+export type FreeGamesDto_Deserialize = {
+	/**  `false` = module switched off; nothing was requested. */
+	enabled: boolean,
+	items: GiveawayDto_Deserialize[],
+};
+
+export type FreeGamesDto_Serialize = {
+	/**  `false` = module switched off; nothing was requested. */
+	enabled: boolean,
+	items: GiveawayDto_Serialize[],
+};
+
+export type FriendDto = FriendDto_Serialize | FriendDto_Deserialize;
+
+export type FriendDto_Deserialize = {
+	platform: PlatformDto,
+	id: string,
+	name: string,
+	avatar?: string | null,
+	presence: PresenceDto,
+	game?: string | null,
+	/**  The friend's running game is in the user's library: its ICHI game id. */
+	libraryGameId?: string | null,
+	/**  ISO-8601 UTC. */
+	lastOnlineAt?: string | null,
+};
+
+export type FriendDto_Serialize = {
+	platform: PlatformDto,
+	id: string,
+	name: string,
+	avatar: string | null,
+	presence: PresenceDto,
+	game: string | null,
+	/**  The friend's running game is in the user's library: its ICHI game id. */
+	libraryGameId: string | null,
+	/**  ISO-8601 UTC. */
+	lastOnlineAt: string | null,
+};
+
+export type FriendSourceDto = FriendSourceDto_Serialize | FriendSourceDto_Deserialize;
+
+export type FriendSourceDto_Deserialize = {
+	platform: PlatformDto,
+	state: FriendSourceState,
+	count: number,
+	error?: IpcError_Deserialize | null,
+};
+
+export type FriendSourceDto_Serialize = {
+	platform: PlatformDto,
+	state: FriendSourceState,
+	count: number,
+	error: IpcError_Serialize | null,
+};
+
+export type FriendSourceState = 
+/**  Read successfully. */
+"ok" | 
+/**  Friends are supported, but the account is not connected (or the library is read-only). */
+"notConnected" | 
+/**  No permitted way to read this platform's friends yet (ADR-0020). */
+"unsupported" | 
+/**  Reading failed; see `error`. */
+"failed";
+
+export type FriendsDto = FriendsDto_Serialize | FriendsDto_Deserialize;
+
+export type FriendsDto_Deserialize = {
+	/**  Sorted: in game, online, away, busy, offline; then by name. */
+	friends: FriendDto_Deserialize[],
+	sources: FriendSourceDto_Deserialize[],
+};
+
+export type FriendsDto_Serialize = {
+	/**  Sorted: in game, online, away, busy, offline; then by name. */
+	friends: FriendDto_Serialize[],
+	sources: FriendSourceDto_Serialize[],
+};
 
 /**
  *  One library entry. `isTechnical` is the effective classification (ADR-0004); visibility is decided by the
@@ -407,6 +553,28 @@ export type GameStatusChanged_Serialize = {
 /**  ADR-0007 game status. `notInstalled` does not occur in the MVP. */
 export type GameStatusDto = "ready" | "notInstalled" | "launching" | "running" | "error" | "unavailable" | "missing";
 
+export type GiveawayDto = GiveawayDto_Serialize | GiveawayDto_Deserialize;
+
+export type GiveawayDto_Deserialize = {
+	/**  GamerPower's ID. */
+	id: number,
+	title: string,
+	worth?: string | null,
+	stores: string[],
+	/**  ISO-8601 UTC, `None` when open-ended. */
+	endsAt?: string | null,
+};
+
+export type GiveawayDto_Serialize = {
+	/**  GamerPower's ID. */
+	id: number,
+	title: string,
+	worth: string | null,
+	stores: string[],
+	/**  ISO-8601 UTC, `None` when open-ended. */
+	endsAt: string | null,
+};
+
 /**  `removed` never reaches the UI (`library_list` omits it). */
 export type InstallStateDto = "installed" | "missing" | "notInstalled";
 
@@ -455,7 +623,57 @@ export type ManualOverlapDto = {
 	platform: PlatformDto,
 };
 
+export type MarketInfoDto = MarketInfoDto_Serialize | MarketInfoDto_Deserialize;
+
+export type MarketInfoDto_Deserialize = {
+	/**  `false` = switched off in the settings; nothing was requested. */
+	enabled: boolean,
+	steamAppId?: number | null,
+	currentPlayers?: number | null,
+	prices?: PricesDto_Deserialize | null,
+};
+
+export type MarketInfoDto_Serialize = {
+	/**  `false` = switched off in the settings; nothing was requested. */
+	enabled: boolean,
+	steamAppId: number | null,
+	currentPlayers: number | null,
+	prices: PricesDto_Serialize | null,
+};
+
 export type MinimizeBehavior = "keepMode" | "windowed";
+
+/**
+ *  ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+ *  knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+ */
+export type PageLayouts = PageLayouts_Serialize | PageLayouts_Deserialize;
+
+/**
+ *  ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+ *  knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+ */
+export type PageLayouts_Deserialize = {
+	start?: PageSection[],
+	home?: PageSection[],
+	game?: PageSection[],
+};
+
+/**
+ *  ADR-0022: order and visibility of the sections on the modular pages. Empty = the built-in order; sections a page
+ *  knows but the list lacks are added by the UI in their default place, unknown IDs are skipped there.
+ */
+export type PageLayouts_Serialize = {
+	start: PageSection[],
+	home: PageSection[],
+	game: PageSection[],
+};
+
+/**  ADR-0022: one section of a page and whether it shows. */
+export type PageSection = {
+	id: string,
+	visible: boolean,
+};
 
 export type PickedExe = {
 	pickRef: string,
@@ -476,9 +694,30 @@ export type PickedPath = {
 	displayPath: string,
 };
 
-export type PlatformDto = "steam" | "epic" | "gog" | "local";
+export type PlatformDto = "steam" | "epic" | "gog" | "ubisoft" | "ea" | "battlenet" | "local";
+
+/**  One ICHI play session (ADR-0007 sessions) for the play history. */
+export type PlaySessionDto = PlaySessionDto_Serialize | PlaySessionDto_Deserialize;
+
+/**  One ICHI play session (ADR-0007 sessions) for the play history. */
+export type PlaySessionDto_Deserialize = {
+	gameId: string,
+	startedAt: string,
+	endedAt?: string | null,
+	minutes: number,
+};
+
+/**  One ICHI play session (ADR-0007 sessions) for the play history. */
+export type PlaySessionDto_Serialize = {
+	gameId: string,
+	startedAt: string,
+	endedAt: string | null,
+	minutes: number,
+};
 
 export type PlaytimeSourceDto = "platform" | "ichi";
+
+export type PresenceDto = "inGame" | "online" | "away" | "busy" | "offline";
 
 export type PreviewDto = PreviewDto_Serialize | PreviewDto_Deserialize;
 
@@ -492,6 +731,26 @@ export type PreviewDto_Serialize = {
 	author: string | null,
 };
 
+export type PricesDto = PricesDto_Serialize | PricesDto_Deserialize;
+
+export type PricesDto_Deserialize = {
+	title: string,
+	deals: DealDto[],
+	historicLowCents?: number | null,
+	/**  ISO-8601 UTC. */
+	historicLowAt?: string | null,
+	currency: string,
+};
+
+export type PricesDto_Serialize = {
+	title: string,
+	deals: DealDto[],
+	historicLowCents: number | null,
+	/**  ISO-8601 UTC. */
+	historicLowAt: string | null,
+	currency: string,
+};
+
 /**  A session ended by process exit (only `process_exit`, both origins; RQ-LS2). `library_changed` follows. */
 export type SessionEnded = {
 	gameId: string,
@@ -501,14 +760,56 @@ export type SessionEnded = {
 /**  Session origin, set only while `running` (CD RQ-LS1). */
 export type SessionOriginDto = "ichi_launch" | "detected";
 
-export type SettingsDto = {
-	preferences: UserPreferences,
+export type SettingsDto = SettingsDto_Serialize | SettingsDto_Deserialize;
+
+export type SettingsDto_Deserialize = {
+	preferences: UserPreferences_Deserialize,
+	version: string,
+	fullscreen: boolean,
+};
+
+export type SettingsDto_Serialize = {
+	preferences: UserPreferences_Serialize,
 	version: string,
 	fullscreen: boolean,
 };
 
 export type SgdbError = {
 	code: string,
+};
+
+export type SoundPackDto = SoundPackDto_Serialize | SoundPackDto_Deserialize;
+
+export type SoundPackDto_Deserialize = {
+	id: string,
+	name: string,
+	author?: string | null,
+	description?: string | null,
+	/**  `move`, `select`, `back`, `open`, `launch`, `toast`, `music`. */
+	events: string[],
+};
+
+export type SoundPackDto_Serialize = {
+	id: string,
+	name: string,
+	author: string | null,
+	description: string | null,
+	/**  `move`, `select`, `back`, `open`, `launch`, `toast`, `music`. */
+	events: string[],
+};
+
+export type SoundPacksDto = SoundPacksDto_Serialize | SoundPacksDto_Deserialize;
+
+export type SoundPacksDto_Deserialize = {
+	/**  The folder the user puts packs into. */
+	folder: string,
+	packs: SoundPackDto_Deserialize[],
+};
+
+export type SoundPacksDto_Serialize = {
+	/**  The folder the user puts packs into. */
+	folder: string,
+	packs: SoundPackDto_Serialize[],
 };
 
 export type SourceChanged = {
@@ -559,6 +860,11 @@ export type SourceSuggestionDto = {
 	platform: SourcePlatform,
 	detectedRoot: string,
 };
+
+/**  Which page the desktop mode opens on (the fullscreen mode always opens on Home). */
+export type StartView = 
+/**  The desktop Start page (shelves and hero). */
+"home" | "library";
 
 export type StartupMode = "windowed" | "fullscreen";
 
@@ -660,9 +966,40 @@ export type StoreItemDto_Serialize = {
 	image: string | null,
 };
 
+/**  ADR-0021 module "Game suggestions" (idea from the Decky plugin SuggestMe): what "Surprise me" picks from. */
+export type SuggestMode = 
+/**  Installed games, long-unplayed ones weighted higher (the behaviour before ADR-0021). */
+"mixed" | 
+/**  Installed games never or barely played. */
+"backlog" | 
+/**  Installed games not played for 30 days or more. */
+"forgotten" | 
+/**  Any installed game, all equally likely. */
+"random";
+
 export type TargetCheck = { state: "available" } | { state: "duplicate"; gameId: string } | { state: "platformOwned"; gameId: string } | { state: "reactivatable"; gameId: string; title: string; linked: boolean };
 
-export type UserPreferences = {
+/**  ADR-0017: text and control size, mainly for the fullscreen mode on a TV. */
+export type TextScale = "normal" | "large" | "larger";
+
+/**  ADR-0017: background of the whole app. */
+export type Theme = 
+/**  Neutral dark grey layers (tvOS-like), the default. */
+"graphite" | 
+/**  ICHI's earlier deep indigo. */
+"midnight" | 
+/**  True black for OLED screens. */
+"black" | 
+/**  Graphite with slow colour fields behind the content. */
+"aurora" | 
+/**  ADR-0021: the Catppuccin Mocha palette (MIT), idea from the CSS Loader themes. */
+"catppuccin" | 
+/**  ADR-0021: the Rosé Pine palette (MIT). */
+"rosePine";
+
+export type UserPreferences = UserPreferences_Serialize | UserPreferences_Deserialize;
+
+export type UserPreferences_Deserialize = {
 	language: Language,
 	startupMode: StartupMode,
 	minimizeBehavior: MinimizeBehavior,
@@ -676,6 +1013,90 @@ export type UserPreferences = {
 	continuePlaying: boolean,
 	continuePlayingLimit: number,
 	coverSize: CoverSize,
+	/**  ADR-0019: current players and best prices on game pages (public APIs, no account data). */
+	marketData: boolean,
+	theme: Theme,
+	accent: Accent,
+	/**  Opaque surfaces instead of glass (also for slow GPUs). */
+	reduceTransparency: boolean,
+	/**  No animations, also when Windows does not ask for it. */
+	reduceMotion: boolean,
+	textScale: TextScale,
+	startView: StartView,
+	/**  ADR-0020: a short notice when a friend comes online or starts a game. */
+	friendAlerts: boolean,
+	/**  The Store page in the navigation (ADR-0017); off hides it everywhere. */
+	showStore: boolean,
+	/**  ADR-0021 module: currently free games from GamerPower on the Start pages. */
+	freeGames: boolean,
+	/**  ADR-0021 module: short synthesized sounds for navigation in the fullscreen mode. */
+	uiSounds: boolean,
+	suggestMode: SuggestMode,
+	/**  ADR-0021 module: a shelf per collection on the Start pages. */
+	collectionShelves: boolean,
+	corners: Corners,
+	/**  ADR-0021 style patch: focused covers glow in the accent colour. */
+	coverGlow: boolean,
+	/**  ADR-0022: the sound pack for the fullscreen sounds, a built-in one or a folder in `<data>\sounds`. */
+	soundPack: string,
+	/**  Volume of the navigation sounds, 0–100. */
+	uiVolume: number,
+	/**  ADR-0022: the pack's menu music in the fullscreen mode, paused while a game runs. */
+	menuMusic: boolean,
+	musicVolume: number,
+	pageLayouts: PageLayouts_Deserialize,
+	/**  The platform's logo on every cover, so the version is clear at a glance. */
+	platformBadges: boolean,
+};
+
+export type UserPreferences_Serialize = {
+	language: Language,
+	startupMode: StartupMode,
+	minimizeBehavior: MinimizeBehavior,
+	libraryView: LibraryView,
+	librarySort: LibrarySort,
+	defaultPlatforms: PlatformDto[],
+	installedOnly: boolean,
+	favoritesOnly: boolean,
+	showTechnicalComponents: boolean,
+	showHidden: boolean,
+	continuePlaying: boolean,
+	continuePlayingLimit: number,
+	coverSize: CoverSize,
+	/**  ADR-0019: current players and best prices on game pages (public APIs, no account data). */
+	marketData: boolean,
+	theme: Theme,
+	accent: Accent,
+	/**  Opaque surfaces instead of glass (also for slow GPUs). */
+	reduceTransparency: boolean,
+	/**  No animations, also when Windows does not ask for it. */
+	reduceMotion: boolean,
+	textScale: TextScale,
+	startView: StartView,
+	/**  ADR-0020: a short notice when a friend comes online or starts a game. */
+	friendAlerts: boolean,
+	/**  The Store page in the navigation (ADR-0017); off hides it everywhere. */
+	showStore: boolean,
+	/**  ADR-0021 module: currently free games from GamerPower on the Start pages. */
+	freeGames: boolean,
+	/**  ADR-0021 module: short synthesized sounds for navigation in the fullscreen mode. */
+	uiSounds: boolean,
+	suggestMode: SuggestMode,
+	/**  ADR-0021 module: a shelf per collection on the Start pages. */
+	collectionShelves: boolean,
+	corners: Corners,
+	/**  ADR-0021 style patch: focused covers glow in the accent colour. */
+	coverGlow: boolean,
+	/**  ADR-0022: the sound pack for the fullscreen sounds, a built-in one or a folder in `<data>\sounds`. */
+	soundPack: string,
+	/**  Volume of the navigation sounds, 0–100. */
+	uiVolume: number,
+	/**  ADR-0022: the pack's menu music in the fullscreen mode, paused while a game runs. */
+	menuMusic: boolean,
+	musicVolume: number,
+	pageLayouts: PageLayouts_Serialize,
+	/**  The platform's logo on every cover, so the version is clear at a glance. */
+	platformBadges: boolean,
 };
 
 export type WindowModeChanged = {

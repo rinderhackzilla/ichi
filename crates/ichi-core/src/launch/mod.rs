@@ -1,8 +1,12 @@
 //! Launch (ADR-0007, ADR-0011): platform launchers receive a validated URI. A stored manual executable
 //! starts detached with its working directory and arguments. Tests replace `Launcher`.
+use crate::adapters::battlenet;
+use crate::adapters::ea;
 use crate::adapters::epic;
 use crate::adapters::gog;
 use crate::adapters::steam::is_valid_install_path;
+use crate::adapters::ubisoft;
+use crate::adapters::win;
 use crate::domain::{Classification, CoreErrorCode, InstallState, Platform};
 use crate::store::repo::InstallationRow;
 
@@ -20,6 +24,12 @@ pub enum LaunchSpec {
         client: Option<std::path::PathBuf>,
         game_id: String,
         install_path: std::path::PathBuf,
+    },
+    /// Battle.net (ADR-0013 #41, ADR-0018): `Battle.net.exe --exec="launch <code>"`. `client` is `None` when the
+    /// client was not found (`LAUNCHER_NOT_FOUND`).
+    Battlenet {
+        client: Option<std::path::PathBuf>,
+        args: Vec<String>,
     },
 }
 
@@ -45,6 +55,10 @@ impl LaunchSpec {
                 ];
                 launcher.open_program(client, &args)
             }
+            Self::Battlenet { client, args } => {
+                let client = client.as_deref().ok_or(CoreErrorCode::LauncherNotFound)?;
+                launcher.open_program(client, args)
+            }
         }
     }
 }
@@ -68,7 +82,12 @@ pub fn epic_spec(namespace: &str, catalog_id: &str, app_name: &str) -> Option<La
 
 /// URI scheme whitelist (ADR-0011).
 pub fn allowed_schemes() -> &'static [&'static str] {
-    &["steam://", "com.epicgames.launcher://"]
+    &[
+        "steam://",
+        "com.epicgames.launcher://",
+        "uplay://launch/",
+        "origin2://game/launch?",
+    ]
 }
 
 pub fn scheme_allowed(uri: &str) -> bool {
@@ -129,6 +148,35 @@ pub fn prepare(row: &InstallationRow) -> Result<LaunchSpec, CoreErrorCode> {
             let (namespace, catalog, app) =
                 epic::local_id(&row.external_id).ok_or(CoreErrorCode::Internal)?;
             epic_spec(namespace, catalog, app).ok_or(CoreErrorCode::Internal)?
+        }
+        Platform::Ubisoft | Platform::Ea | Platform::Battlenet => {
+            if !win::valid_dir(&row.install_path) {
+                tracing::warn!(game_id = %row.game_id, "install_path rejected");
+                return Err(CoreErrorCode::NotFound);
+            }
+            if !std::path::Path::new(&row.install_path).is_dir() {
+                return Err(CoreErrorCode::NotFound);
+            }
+            match row.platform {
+                Platform::Ubisoft => LaunchSpec::Uri(
+                    ubisoft::launch_uri(&row.external_id).ok_or(CoreErrorCode::Internal)?,
+                ),
+                Platform::Ea => LaunchSpec::Uri(
+                    ea::launch_uri(&row.external_id).ok_or(CoreErrorCode::Internal)?,
+                ),
+                _ => {
+                    // Never the game's own exe (launcher rule 2026-12-10); a product without a known code is not
+                    // started by guessing one.
+                    let args = battlenet::launch_args(&row.external_id)
+                        .ok_or(CoreErrorCode::LaunchNotSupported)?;
+                    return Ok(LaunchSpec::Battlenet {
+                        client: battlenet::client_exe(
+                            row.source_root.as_deref().map(std::path::Path::new),
+                        ),
+                        args,
+                    });
+                }
+            }
         }
         Platform::Local => {
             use std::path::Path;
@@ -408,6 +456,59 @@ mod tests {
         ] {
             assert!(prepare(&row(Platform::Steam, p)).is_ok(), "{p}");
         }
+    }
+
+    /// ADR-0018: Ubisoft, EA and Battle.net only through their launchers, after the same install-path re-check.
+    #[test]
+    fn new_launchers_check_paths_and_ids() {
+        assert!(scheme_allowed("uplay://launch/635/0"));
+        assert!(scheme_allowed("origin2://game/launch?offerIds=1035052"));
+        assert!(!scheme_allowed("uplay://install/635"));
+        assert!(!scheme_allowed("origin2://store/x"));
+        for platform in [Platform::Ubisoft, Platform::Ea, Platform::Battlenet] {
+            for p in ["", r"relative\Game", r"C:", r"C:\Games\..", r"C:\Games\CON"] {
+                assert_eq!(
+                    prepare(&row(platform, p)),
+                    Err(CoreErrorCode::NotFound),
+                    "{p}"
+                );
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn new_launchers_build_their_specs() {
+        let dir = std::env::temp_dir().join(format!("ichi-launch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.to_string_lossy().into_owned();
+        let with = |platform, id: &str| InstallationRow {
+            external_id: id.into(),
+            ..row(platform, &path)
+        };
+        assert_eq!(
+            prepare(&with(Platform::Ubisoft, "635")),
+            Ok(LaunchSpec::Uri("uplay://launch/635/0".into()))
+        );
+        assert_eq!(
+            prepare(&with(Platform::Ea, "Origin.OFR.50.0002694")),
+            Ok(LaunchSpec::Uri(
+                "origin2://game/launch?offerIds=Origin.OFR.50.0002694".into()
+            ))
+        );
+        assert_eq!(
+            prepare(&with(Platform::Ubisoft, "6/3")),
+            Err(CoreErrorCode::Internal)
+        );
+        assert!(matches!(
+            prepare(&with(Platform::Battlenet, "wow")),
+            Ok(LaunchSpec::Battlenet { args, .. }) if args == ["--exec=launch WoW"]
+        ));
+        assert_eq!(
+            prepare(&with(Platform::Battlenet, "unknown_game")),
+            Err(CoreErrorCode::LaunchNotSupported)
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Real launcher, but with a scheme nobody registers: it stops at the association check and starts nothing.

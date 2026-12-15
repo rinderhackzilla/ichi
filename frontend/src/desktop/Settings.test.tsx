@@ -16,7 +16,7 @@ it('saves the language via IPC, applies it immediately, and reloads it on mount'
   const first = renderLibrary(<App api={api} />);
   await screen.findByText('Beispielspiel', { selector: 'strong' });
   openSettings();
-  const language = screen.getByRole('combobox', { name: 'Sprache' });
+  const language = screen.getByRole('combobox', { name: 'Sprache der Oberfläche' });
   await waitFor(() => expect(language.matches(':disabled')).toBe(false));
   fireEvent.change(language, { target: { value: 'en' } });
   await screen.findByRole('heading', { name: 'Settings' });
@@ -55,16 +55,16 @@ it('applies the Weiterspielen limit on both surfaces and lets users hide the she
     games: [mockGame({ lastPlayedAt: '2026-11-02T12:00:00Z' }), mockGame({ gameId: 'new', lastPlayedAt: '2026-12-01T12:00:00Z' })],
   });
   render(<App api={api} />);
-  expect(within(await screen.findByRole('region', { name: 'Weiterspielen' })).getAllByRole('listitem')).toHaveLength(1);
+  expect(within(await screen.findByRole('region', { name: 'Zuletzt gespielt' })).getAllByRole('listitem')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
   await screen.findByRole('heading', { name: 'Home' });
-  expect(within(screen.getByRole('region', { name: 'Weiterspielen' })).getAllByRole('listitem')).toHaveLength(1);
+  expect(within(screen.getByRole('region', { name: 'Zuletzt gespielt' })).getAllByRole('listitem')).toHaveLength(1);
   openSettings();
   openLibrarySettings();
-  fireEvent.click(screen.getByRole('switch', { name: '„Weiterspielen“ anzeigen' }));
+  fireEvent.click(screen.getByRole('switch', { name: '„Zuletzt gespielt“ anzeigen' }));
   await waitFor(async () => expect((await api.settingsGet()).preferences.continuePlaying).toBe(false));
   fireEvent.click(navigation().getByRole('button', { name: 'Home' }));
-  expect(screen.queryByRole('region', { name: 'Weiterspielen' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
 });
 
 it('tracks the actual startup window mode and native exit from fullscreen', async () => {
@@ -83,10 +83,53 @@ it('keeps the previous setting and shows a storage error if saving fails', async
   renderLibrary(<App api={api} />);
   await screen.findByText('Beispielspiel', { selector: 'strong' });
   openSettings();
-  const language = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sprache' });
+  const language = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Sprache der Oberfläche' });
   await waitFor(() => expect(language.matches(':disabled')).toBe(false));
   fireEvent.change(language, { target: { value: 'en' } });
   expect((await screen.findByRole('alert')).textContent).toContain('konnte nicht gespeichert werden');
   expect(language.value).toBe('de');
   expect(screen.getByText('Version 0.1.0')).toBeTruthy();
+});
+
+const openCategory = (name: RegExp) => fireEvent.click(within(screen.getByRole('navigation', { name: /Einstellungskategorien|Settings categories/ })).getByRole('button', { name }));
+
+it('groups the settings and hides the Store when it is switched off', async () => {
+  const api = createMockApi();
+  renderLibrary(<App api={api} />);
+  await screen.findByText('Beispielspiel', { selector: 'strong' });
+  expect(navigation().getByRole('button', { name: 'Store' })).toBeTruthy();
+  openSettings();
+  expect(screen.getByRole('region', { name: 'Start und Fenster' })).toBeTruthy();
+  openCategory(/^Module$/);
+  const store = screen.getByRole('switch', { name: /Store in der Navigation/ });
+  await waitFor(() => expect(store.matches(':disabled')).toBe(false));
+  fireEvent.click(store);
+  await waitFor(() => expect(navigation().queryByRole('button', { name: 'Store' })).toBeNull());
+  expect(api.calls.at(-1)).toEqual(['settingsSet', { ...defaultPreferences, showStore: false }]);
+});
+
+it('applies text size and reduced motion to the document', async () => {
+  const api = createMockApi({ settings: { preferences: { ...defaultPreferences, textScale: 'larger', reduceMotion: true }, version: '0.1.0', fullscreen: false } });
+  renderLibrary(<App api={api} />);
+  await screen.findByText('Beispielspiel', { selector: 'strong' });
+  await waitFor(() => expect(document.documentElement.dataset.scale).toBe('larger'));
+  expect(document.documentElement.dataset.motion).toBe('reduced');
+  expect(document.documentElement.style.getPropertyValue('--window-height')).toMatch(/px$/);
+});
+
+it('opens the keyboard and controller overview with ?', async () => {
+  const api = createMockApi();
+  renderLibrary(<App api={api} />);
+  await screen.findByText('Beispielspiel', { selector: 'strong' });
+  fireEvent.keyDown(window, { key: '?' });
+  expect(await screen.findByRole('heading', { name: 'Steuerung' })).toBeTruthy();
+  expect(screen.getByText('Schnellsuche: Spiele und Befehle')).toBeTruthy();
+});
+
+it('opens the desktop mode on the library when that is the chosen first page', async () => {
+  const api = createMockApi({ settings: { preferences: { ...defaultPreferences, startView: 'library' }, version: '0.1.0', fullscreen: false } });
+  renderLibrary(<App api={api} />);
+  expect(await screen.findByRole('list', { name: 'Alle Spiele' })).toBeTruthy();
+  expect(navigation().getByRole('button', { name: /Bibliothek/ }).getAttribute('aria-current')).toBe('page');
+  expect(navigation().getByRole('button', { name: 'Start' }).getAttribute('aria-current')).toBeNull();
 });

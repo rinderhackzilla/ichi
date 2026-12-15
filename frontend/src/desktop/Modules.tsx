@@ -1,0 +1,186 @@
+// Built-in modules (ADR-0021): free games, collections and their shelves.
+// Each module is switched in Settings → Module; nothing here loads third-party code.
+import { useEffect, useState, type FormEvent } from 'react';
+import type { Api, Collection, CollectionSave, GameDto } from '../shared/ipc/api';
+import { useLanguage, useTranslation } from '../shared/locale';
+import { GameShelf } from './GameGrid';
+import { Icon } from './Icons';
+import { useStoreValue } from './Store';
+import type { useGameActions } from './useGameActions';
+
+type Actions = ReturnType<typeof useGameActions>;
+
+/**
+ * The user's collections. `revision` is the library data: collection changes emit a library change,
+ * the library reloads, and with it the collections.
+ */
+export function useCollections(api: Api, revision: unknown): Collection[] {
+  const [collections, setCollections] = useState<Collection[]>([]);
+  useEffect(() => {
+    let live = true;
+    api.modules.collections().then(list => live && setCollections(list), error => console.error(error));
+    return () => { live = false; };
+  }, [api, revision]);
+  return collections;
+}
+
+/** Text for a refused collection name; null when it was saved. */
+export function useCollectionProblem() {
+  const t = useTranslation();
+  return (save: CollectionSave) => save.problem === 'nameTaken' ? t('Eine Sammlung mit diesem Namen gibt es schon.', 'A collection with this name already exists.')
+    : save.problem === 'invalidName' ? t('Der Name muss 1 bis 60 Zeichen lang sein.', 'The name must be 1 to 60 characters long.')
+      : null;
+}
+
+/**
+ * Current free PC games from GamerPower (inspired by the Free Loader Decky plugin, BSD-3; idea only).
+ * GamerPower's terms ask for a visible credit, so the section names it.
+ */
+export function FreeGames({ api, enabled }: { api: Api; enabled: boolean }) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const result = useStoreValue(() => enabled ? api.modules.freeGames() : Promise.resolve(null), `free-games:${enabled}`);
+  if (!enabled || !result?.enabled || result.items.length === 0) return null;
+  const date = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
+  return (
+    <section className="free-games" aria-label={t('Gerade gratis', 'Free right now')}>
+      <div className="shelf-head"><h3>{t('Gerade gratis', 'Free right now')}</h3></div>
+      <ul>
+        {result.items.map(item => (
+          <li key={item.id}>
+            <button type="button" className="free-game" onClick={() => void api.modules.openFreeGame(item.id)}>
+              <strong>{item.title}</strong>
+              <span className="free-game-meta">
+                {item.stores.length > 0 && <span>{item.stores.join(', ')}</span>}
+                {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
+                <span className="free-game-price">{t('Gratis', 'Free')}</span>
+              </span>
+              <span className="free-game-end">{item.endsAt ? t(`bis ${date.format(new Date(item.endsAt))}`, `until ${date.format(new Date(item.endsAt))}`) : t('ohne Enddatum', 'no end date')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="free-games-credit">{t('Daten von GamerPower.com · Öffnet die Seite der Aktion im Browser.', 'Data from GamerPower.com · Opens the offer page in your browser.')}</p>
+    </section>
+  );
+}
+
+/** One shelf per collection that holds visible games (inspired by TabMaster and Deck-Shelves; ideas only). */
+export function CollectionShelves({ collections, games, onSelect, actions }: { collections: Collection[]; games: GameDto[]; onSelect: (id: string) => void; actions: Actions }) {
+  const byId = new Map(games.map(game => [game.gameId, game]));
+  return (
+    <>
+      {collections.map(collection => {
+        const members = collection.gameIds.map(id => byId.get(id)).filter((game): game is GameDto => !!game);
+        return <GameShelf key={collection.id} title={collection.name} games={members} onSelect={onSelect} actions={actions} />;
+      })}
+    </>
+  );
+}
+
+/** "Sammlungen" on the game page: tick the collections the game belongs to, or start a new one. */
+export function CollectionPicker({ api, game, collections, canEdit, onError }: { api: Api; game: GameDto; collections: Collection[]; canEdit: boolean; onError: (text: string) => void }) {
+  const t = useTranslation();
+  const problemText = useCollectionProblem();
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const member = collections.filter(collection => collection.gameIds.includes(game.gameId));
+  const toggle = async (collection: Collection, checked: boolean) => {
+    setBusy(true);
+    try {
+      await api.modules.setCollectionGame(collection.id, game.gameId, checked);
+    } catch (error) {
+      console.error(error);
+      onError(t('Die Sammlung konnte nicht gespeichert werden.', 'The collection could not be saved.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const saved = await api.modules.createCollection(name);
+      const text = problemText(saved);
+      setProblem(text);
+      if (!text && saved.id) {
+        await api.modules.setCollectionGame(saved.id, game.gameId, true);
+        setName('');
+      }
+    } catch (error) {
+      console.error(error);
+      onError(t('Die Sammlung konnte nicht gespeichert werden.', 'The collection could not be saved.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <details className="collection-picker">
+      <summary>
+        <Icon name="library" />{t('Sammlungen', 'Collections')}{member.length > 0 && <span className="count"> · {member.map(collection => collection.name).join(', ')}</span>}
+      </summary>
+      <fieldset disabled={!canEdit || busy}>
+        <legend className="sr-only">{t('Sammlungen dieses Spiels', 'Collections of this game')}</legend>
+        {collections.length === 0 && <p className="hint">{t('Noch keine Sammlungen. Leg unten die erste an.', 'No collections yet. Create the first one below.')}</p>}
+        {collections.map(collection => (
+          <label key={collection.id}>
+            <input type="checkbox" checked={collection.gameIds.includes(game.gameId)} onChange={event => void toggle(collection, event.target.checked)} /> {collection.name}
+          </label>
+        ))}
+        <form onSubmit={event => void create(event)}>
+          <input aria-label={t('Neue Sammlung', 'New collection')} placeholder={t('Neue Sammlung', 'New collection')} value={name} maxLength={60} onChange={event => setName(event.target.value)} />
+          <button type="submit" disabled={!name.trim()}>{t('Anlegen', 'Create')}</button>
+        </form>
+        {problem && <p className="error" role="alert">{problem}</p>}
+      </fieldset>
+    </details>
+  );
+}
+
+/** Rename and delete collections (Settings → Module). */
+export function CollectionManager({ api, collections, writable }: { api: Api; collections: Collection[]; writable: boolean }) {
+  const t = useTranslation();
+  const problemText = useCollectionProblem();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (task: () => Promise<CollectionSave | void>) => {
+    setBusy(true);
+    try {
+      const saved = await task();
+      setProblem(saved ? problemText(saved) : null);
+    } catch (error) {
+      console.error(error);
+      setProblem(t('Die Änderung konnte nicht gespeichert werden.', 'The change could not be saved.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="settings-group collection-manager" aria-label={t('Sammlungen verwalten', 'Manage collections')}>
+      <h3>{t('Sammlungen verwalten', 'Manage collections')}</h3>
+      {collections.length === 0 ? <p className="hint">{t('Noch keine Sammlungen.', 'No collections yet.')}</p> : (
+        <fieldset className="settings-card" disabled={!writable || busy}>
+          <legend className="sr-only">{t('Sammlungen', 'Collections')}</legend>
+          {collections.map(collection => {
+            const draft = drafts[collection.id] ?? collection.name;
+            return (
+              <form key={collection.id} className="settings-row" onSubmit={event => {
+                event.preventDefault();
+                void run(() => api.modules.renameCollection(collection.id, draft));
+              }}>
+                <input aria-label={t(`Name von ${collection.name}`, `Name of ${collection.name}`)} value={draft} maxLength={60} onChange={event => setDrafts({ ...drafts, [collection.id]: event.target.value })} />
+                <span className="hint">{t(`${collection.gameIds.length} Spiele`, `${collection.gameIds.length} games`)}</span>
+                <button type="submit" disabled={draft.trim() === collection.name}>{t('Umbenennen', 'Rename')}</button>
+                <button type="button" aria-label={t(`${collection.name} löschen`, `Delete ${collection.name}`)} onClick={() => void run(() => api.modules.deleteCollection(collection.id))}>{t('Löschen', 'Delete')}</button>
+              </form>
+            );
+          })}
+        </fieldset>
+      )}
+      {problem && <p className="error" role="alert">{problem}</p>}
+      <p className="settings-note">{t('Spiele fügst du auf ihrer Spielseite einer Sammlung hinzu.', 'Add games to a collection on their game page.')}</p>
+    </section>
+  );
+}

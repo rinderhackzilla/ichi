@@ -770,7 +770,8 @@ const PRE_K13_EXTRA: &str = r"
 /// backed up and keeps every row, ID and reference; foreign keys hold again afterwards.
 #[test]
 fn k13_rebuild_keeps_every_row_and_reference() {
-    let pre_k13 = MIGRATIONS.len() - 1;
+    // Migration 0008 is the eighth entry; later migrations only add tables.
+    let pre_k13 = 7;
     let tmp = tempfile::tempdir().unwrap();
     let (db, bak) = (tmp.path().join("ichi.db"), tmp.path().join("backup"));
     let s = Store::open_with(&db, &bak, &MIGRATIONS[..pre_k13]).unwrap();
@@ -793,7 +794,11 @@ fn k13_rebuild_keeps_every_row_and_reference() {
     assert!(store.read_only_reason().is_none());
     let conn = store.conn();
     assert_eq!(version(conn), MIGRATIONS.len() as i64);
-    assert_eq!(dump_all(conn), before, "same tables, rows, IDs and values");
+    let after: Vec<_> = dump_all(conn)
+        .into_iter()
+        .filter(|(table, _)| before.iter().any(|(t, _)| t == table))
+        .collect();
+    assert_eq!(after, before, "same tables, rows, IDs and values");
     assert_eq!(fk_violations(conn), 0);
     let backups = backups(&bak);
     assert_eq!(backups.len(), 1, "backup before the rebuild");
@@ -1063,4 +1068,135 @@ fn legacy_epic_v4_upgrades_and_preserves_owned_games() {
         .file_name()
         .to_string_lossy()
         .starts_with("ichi-v4-")));
+}
+
+/// Play history: minutes per session, open sessions up to their last sign of life, newest first, filters.
+#[test]
+fn play_sessions_and_hidden_flag() {
+    use ichi_core::store::repo::{play_sessions, set_game_hidden};
+    let store = Store::open_in_memory().unwrap();
+    let conn = store.conn();
+    conn.execute_batch(V1_ROWS).unwrap();
+    let insert = |id: &str, start: &str, ended: Option<&str>, seen: &str| {
+        conn.execute(
+            "INSERT INTO session (id, game_id, installation_id, started_at, ended_at, last_seen_at, origin, end_reason,
+                pid, process_start_time)
+             VALUES (?1, 'g1', 'i1', ?2, ?3, ?4, 'ichi_launch', CASE WHEN ?3 IS NULL THEN NULL ELSE 'process_exit' END,
+                1, ?2)",
+            rusqlite::params![id, start, ended, seen],
+        )
+        .unwrap();
+    };
+    insert(
+        "old",
+        "2026-11-01T10:00:00Z",
+        Some("2026-11-01T11:00:00Z"),
+        "2026-11-01T11:00:00Z",
+    );
+    insert(
+        "a",
+        "2026-12-10T20:00:00Z",
+        Some("2026-12-10T21:30:00Z"),
+        "2026-12-10T21:30:00Z",
+    );
+    insert("open", "2026-12-12T08:00:00Z", None, "2026-12-12T08:45:00Z");
+
+    let all = play_sessions(conn, None, "2026-12-01T00:00:00Z", 10).unwrap();
+    assert_eq!(
+        all.iter().map(|s| s.minutes).collect::<Vec<_>>(),
+        vec![45, 90]
+    );
+    assert_eq!(all[0].ended_at, None);
+    assert_eq!(
+        play_sessions(conn, Some("g1"), "2026-01-01T00:00:00Z", 10)
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        play_sessions(conn, Some("g1"), "2026-01-01T00:00:00Z", 1).unwrap()[0].started_at,
+        "2026-12-12T08:00:00Z"
+    );
+    assert!(
+        play_sessions(conn, Some("nope"), "2026-01-01T00:00:00Z", 10)
+            .unwrap()
+            .is_empty()
+    );
+
+    assert!(set_game_hidden(conn, "g1", true).unwrap());
+    let hidden: bool = conn
+        .query_row("SELECT hidden FROM game WHERE id = 'g1'", [], |r| r.get(0))
+        .unwrap();
+    assert!(hidden);
+    assert!(!set_game_hidden(conn, "nope", true).unwrap());
+}
+
+#[test]
+fn collections_crud_and_membership() {
+    use ichi_core::store::repo::{
+        collections, create_collection, delete_collection, rename_collection, set_collection_game,
+        CollectionError,
+    };
+    let store = Store::open_in_memory().unwrap();
+    let conn = store.conn();
+    conn.execute_batch(V1_ROWS).unwrap();
+    let now = "2026-12-15T00:00:00Z";
+    create_collection(conn, "c1", "  Koop-Abende ", now).unwrap();
+    create_collection(conn, "c2", "Backlog", now).unwrap();
+    assert_eq!(
+        create_collection(conn, "c3", "koop-abende", now),
+        Err(CollectionError::NameTaken)
+    );
+    assert_eq!(
+        create_collection(conn, "c3", "   ", now),
+        Err(CollectionError::InvalidName)
+    );
+    assert_eq!(
+        create_collection(conn, "c3", &"x".repeat(61), now),
+        Err(CollectionError::InvalidName)
+    );
+
+    set_collection_game(conn, "c1", "g1", true, now).unwrap();
+    set_collection_game(conn, "c1", "g1", true, "2026-12-16T00:00:00Z").unwrap();
+    assert_eq!(
+        set_collection_game(conn, "c1", "nope", true, now),
+        Err(CollectionError::NotFound)
+    );
+    assert_eq!(
+        set_collection_game(conn, "nope", "g1", true, now),
+        Err(CollectionError::NotFound)
+    );
+    let list = collections(conn).unwrap();
+    assert_eq!(
+        list.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+        vec!["Koop-Abende", "Backlog"]
+    );
+    assert_eq!(list[0].game_ids, vec!["g1".to_owned()]);
+
+    rename_collection(conn, "c2", "Später").unwrap();
+    assert_eq!(
+        rename_collection(conn, "c2", "KOOP-ABENDE"),
+        Err(CollectionError::NameTaken)
+    );
+    rename_collection(conn, "c1", "koop-abende").unwrap();
+    assert_eq!(
+        rename_collection(conn, "nope", "x"),
+        Err(CollectionError::NotFound)
+    );
+
+    set_collection_game(conn, "c1", "g1", false, now).unwrap();
+    assert!(collections(conn).unwrap()[0].game_ids.is_empty());
+    set_collection_game(conn, "c1", "g1", true, now).unwrap();
+    delete_collection(conn, "c1").unwrap();
+    assert_eq!(
+        delete_collection(conn, "c1"),
+        Err(CollectionError::NotFound)
+    );
+    let games: i64 = conn
+        .query_row("SELECT COUNT(*) FROM game WHERE id = 'g1'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(games, 1);
+    assert_eq!(collections(conn).unwrap().len(), 1);
 }

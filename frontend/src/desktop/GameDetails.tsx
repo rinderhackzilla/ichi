@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatDuration, useI18n } from '../shared/i18n';
 import type { GameDto } from '../shared/ipc/api';
-import { useTranslation } from '../shared/locale';
+import { useLanguage, useTranslation } from '../shared/locale';
 import { CoverArt, GameTitle, HeroArt } from './CoverArt';
 import { Icon } from './Icons';
 import { launcherOf, type useGameActions } from './useGameActions';
+import { PlatformLogo } from './PlatformLogo';
+import { ContextMenu } from './Overlays';
 
 type Actions = ReturnType<typeof useGameActions>;
 
@@ -18,12 +20,20 @@ function useNow() {
   return now;
 }
 
-export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void> }) {
+export function GameDetails({ game, actions, onBack, onFavorite, onHidden, otherVersions = [], onOpenVersion }: {
+  game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void>; onHidden?: (hidden: boolean) => Promise<void>;
+  /** The same game from other platforms in the library (matched by title). */
+  otherVersions?: GameDto[]; onOpenVersion?: (gameId: string) => void;
+}) {
   const t = useTranslation();
-  const { focusFailedText, formatClock, formatDateTime, launchErrorText, missingText, playtimeText, sourceName, status, ui } = useI18n();
+  const language = useLanguage();
+  const { focusFailedText, formatAgo, formatClock, formatDateTime, launchErrorText, missingText, playtimeText, sourceName, status, ui } = useI18n();
   const now = useNow();
   const [showCode, setShowCode] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
+  const [savingHidden, setSavingHidden] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const launcher = launcherOf(game);
   const busy = actions.busy.has(game.gameId);
   const error = game.status === 'error' ? (game.errorCode ?? 'INTERNAL') : actions.launchError(game);
@@ -117,17 +127,31 @@ export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameD
             <div>
               <GameTitle as="h1" title={game.displayTitle} logoId={game.logoId} />
               <p className="stage-meta">
-                {sourceName[game.platform]}
-                {game.installState === 'installed' && game.status !== 'notInstalled' && game.status !== 'missing' && (
-                  <> · <span className="installation">{status.installed}</span></>
-                )}
+                <span className="platform-pill" data-platform={game.platform}><PlatformLogo platform={game.platform} size={16} />{game.platform === 'local' ? t('Manuell hinzugefügt', 'Added manually') : t(`${sourceName[game.platform]}-Version`, `${sourceName[game.platform]} version`)}</span>
+                {/* Identity line: where it comes from, whether it can start, and how much it was played. */}
+                {game.status === 'running' ? <span className="installation running"><span className="live-dot" aria-hidden="true" />{ui.running}</span>
+                  : game.status === 'notInstalled' ? <span className="installation owned">{status.notInstalled}</span>
+                    : game.installState === 'installed' && game.status !== 'missing' && <span className="installation">{status.installed}</span>}
+                {!game.isTechnical && game.playtimeMinutes != null && game.playtimeMinutes > 0 && <span>{t(`${formatDuration(game.playtimeMinutes)} gespielt`, `${formatDuration(game.playtimeMinutes)} played`)}</span>}
+                {game.lastPlayedAt && <span>{t(`zuletzt ${formatAgo(game.lastPlayedAt)}`, `last played ${formatAgo(game.lastPlayedAt)}`)}</span>}
               </p>
+              {otherVersions.length > 0 && onOpenVersion && (
+                <p className="other-versions">
+                  <span>{t('Auch in deiner Bibliothek:', 'Also in your library:')}</span>
+                  {otherVersions.map(other => (
+                    <button key={other.gameId} type="button" className="platform-pill" data-platform={other.platform} onClick={() => onOpenVersion(other.gameId)}
+                      aria-label={t(`${sourceName[other.platform]}-Version öffnen`, `Open the ${sourceName[other.platform]} version`)}>
+                      <PlatformLogo platform={other.platform} size={14} />{sourceName[other.platform]}{other.installState === 'installed' && <span className="other-installed"> · {t('installiert', 'installed')}</span>}
+                    </button>
+                  ))}
+                </p>
+              )}
             </div>
           </div>
           <div className="detail-actions">
             <div className="detail-primary">{primary}</div>
             {!game.isTechnical && (
-              <button type="button" className="stage-button favorite-action" aria-label={ui.favorite} aria-pressed={game.favorite} disabled={!onFavorite || savingFavorite} onClick={async () => {
+              <button type="button" className="stage-button round-action favorite-action" aria-label={ui.favorite} aria-pressed={game.favorite} disabled={!onFavorite || savingFavorite} onClick={async () => {
                 if (!onFavorite) return;
                 setSavingFavorite(true);
                 try {
@@ -139,6 +163,29 @@ export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameD
                 <span aria-hidden="true">{game.favorite ? '★' : '☆'}</span>
               </button>
             )}
+            {!game.isTechnical && onHidden && (
+              <button ref={moreButton} type="button" className="stage-button round-action more-action" aria-haspopup="menu" aria-expanded={!!menu} disabled={savingHidden}
+                aria-label={t('Weitere Aktionen', 'More actions')} title={t('Weitere Aktionen', 'More actions')}
+                onClick={event => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  setMenu({ x: box.left, y: box.bottom + 8 });
+                }}>
+                <span aria-hidden="true">⋯</span>
+              </button>
+            )}
+            {menu && onHidden && (
+              <ContextMenu x={menu.x} y={menu.y} onClose={() => { setMenu(null); moreButton.current?.focus(); }} items={[{
+                label: game.hidden ? t('Einblenden', 'Show again') : t('Ausblenden', 'Hide'),
+                onSelect: async () => {
+                  setSavingHidden(true);
+                  try {
+                    await onHidden(!game.hidden);
+                  } finally {
+                    setSavingHidden(false);
+                  }
+                },
+              }]} />
+            )}
           </div>
         </div>
       </div>
@@ -148,6 +195,8 @@ export function GameDetails({ game, actions, onBack, onFavorite }: { game: GameD
           {game.lastPlayedAt && (
             <div><dt>{ui.lastPlayed}</dt><dd>{formatDateTime(game.lastPlayedAt)}</dd></div>
           )}
+          <div><dt>{t('Plattform', 'Platform')}</dt><dd className="platform-name"><PlatformLogo platform={game.platform} size={16} />{game.platform === 'local' ? t('Manuell', 'Manual') : sourceName[game.platform]}</dd></div>
+          {!Number.isNaN(Date.parse(game.addedAt)) && <div><dt>{t('In der Bibliothek seit', 'In library since')}</dt><dd>{new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(game.addedAt))}</dd></div>}
         </dl>
       )}
     </section>

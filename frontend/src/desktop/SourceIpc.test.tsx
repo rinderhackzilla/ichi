@@ -6,7 +6,7 @@ import { api } from '../shared/ipc/api';
 import { mockGame, mockOtherSource, mockSource } from '../shared/ipc/mock';
 import { defaultPreferences } from '../shared/settings';
 import { App } from './App';
-import { renderLibrary } from './testUtils';
+import { openSources, renderLibrary } from './testUtils';
 
 afterEach(async () => {
   await act(async () => cleanup());
@@ -68,7 +68,7 @@ it('loads source suggestions, persists onboarding, and reloads through both Taur
   expect(await screen.findByText('0 Min · laut Steam')).toBeTruthy();
   expect(screen.queryByText(/in ICHI erfasst/)).toBeNull();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Quellen' }));
+  openSources();
   fireEvent.click(within(screen.getByRole('region', { name: 'Hinzugefügt' })).getByRole('button', { name: 'Erneut einlesen' }));
   expect(await screen.findByText(/Steam ist nicht als aktive Quelle eingerichtet/)).toBeTruthy();
   source = mockSource({ localEnabled: false });

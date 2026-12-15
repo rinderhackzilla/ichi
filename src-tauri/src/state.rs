@@ -26,6 +26,12 @@ pub struct AppState {
     epic_scan_pending: AtomicBool,
     gog_worker: Arc<ScanWorker>,
     gog_scan_pending: AtomicBool,
+    ubisoft_worker: Arc<ScanWorker>,
+    ubisoft_scan_pending: AtomicBool,
+    ea_worker: Arc<ScanWorker>,
+    ea_scan_pending: AtomicBool,
+    battlenet_worker: Arc<ScanWorker>,
+    battlenet_scan_pending: AtomicBool,
     pub tracker: Mutex<Tracker>,
     /// Serialize source mutations with scans, including startup, so a scan cannot apply an old configuration.
     pub source_operation: Mutex<()>,
@@ -55,6 +61,9 @@ impl AppState {
         let steam_scan_pending = AtomicBool::new(pending(Platform::Steam));
         let epic_scan_pending = AtomicBool::new(pending(Platform::Epic));
         let gog_scan_pending = AtomicBool::new(pending(Platform::Gog));
+        let ubisoft_scan_pending = AtomicBool::new(pending(Platform::Ubisoft));
+        let ea_scan_pending = AtomicBool::new(pending(Platform::Ea));
+        let battlenet_scan_pending = AtomicBool::new(pending(Platform::Battlenet));
         AppState {
             store: Arc::new(Mutex::new(store)),
             epic_covers: Default::default(),
@@ -65,6 +74,12 @@ impl AppState {
             epic_scan_pending,
             gog_worker: Arc::default(),
             gog_scan_pending,
+            ubisoft_worker: Arc::default(),
+            ubisoft_scan_pending,
+            ea_worker: Arc::default(),
+            ea_scan_pending,
+            battlenet_worker: Arc::default(),
+            battlenet_scan_pending,
             tracker: Mutex::new(Tracker::new(PROCESS_HINTS)),
             source_operation: Mutex::new(()),
             folder_picks: Mutex::default(),
@@ -86,6 +101,9 @@ impl AppState {
             Platform::Steam => &self.steam_scan_pending,
             Platform::Epic => &self.epic_scan_pending,
             Platform::Gog => &self.gog_scan_pending,
+            Platform::Ubisoft => &self.ubisoft_scan_pending,
+            Platform::Ea => &self.ea_scan_pending,
+            Platform::Battlenet => &self.battlenet_scan_pending,
             Platform::Local => unreachable!("only adapter platforms use scan workers"),
         }
     }
@@ -95,6 +113,9 @@ impl AppState {
             Platform::Steam => &self.steam_worker,
             Platform::Epic => &self.epic_worker,
             Platform::Gog => &self.gog_worker,
+            Platform::Ubisoft => &self.ubisoft_worker,
+            Platform::Ea => &self.ea_worker,
+            Platform::Battlenet => &self.battlenet_worker,
             Platform::Local => unreachable!("only adapter platforms use scan workers"),
         }
     }
