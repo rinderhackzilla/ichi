@@ -16,6 +16,10 @@ const codeOf = (error: unknown) => (error as { code?: ErrorCode } | null)?.code 
 // GOG games start through GOG Galaxy (S5), so texts name the launcher, not the store.
 export const launcherOf = (game: GameDto) => (game.platform === 'local' ? null : game.platform === 'gog' ? 'GOG Galaxy' : sourceName[game.platform]);
 
+/** Platforms whose launcher can show an owned game's page (S: "In … installieren"). ICHI never installs itself. */
+export const installablePlatforms: ReadonlySet<GameDto['platform']> = new Set(['steam', 'epic', 'gog']);
+export const canOpenInstallPage = (game: GameDto) => game.status === 'notInstalled' && !game.isTechnical && installablePlatforms.has(game.platform);
+
 /** What the primary button (and quick start) does for a game; null = no action. */
 export function primaryAction(game: GameDto): 'launch' | 'focus' | 'retry' | null {
   if (game.isTechnical) return null;
@@ -115,6 +119,25 @@ export function useGameActions(api: Api, games: GameDto[], reload: () => Promise
     [api, focusFailedText, toast],
   );
 
+  /** Not installed: opens the game's page in its launcher, where the user installs it. One attempt, errors as toast. */
+  const openInstallPage = useCallback(
+    async (game: GameDto) => {
+      setBusyFor(game.gameId, true);
+      try {
+        await api.gameOpenInstallPage(game.gameId);
+      } catch (error) {
+        const code = codeOf(error);
+        const launcher = launcherOf(game) ?? '';
+        if (code === 'LAUNCHER_NOT_FOUND') toast(launchErrorText(code, launcher));
+        else if (code === 'LAUNCH_NOT_SUPPORTED') toast(ui.installPageMissing(launcher));
+        else toast(ui.installPageFailed(launcher));
+      } finally {
+        setBusyFor(game.gameId, false);
+      }
+    },
+    [api, launchErrorText, toast, ui],
+  );
+
   /** The primary action from the context menu. */
   const run = useCallback(
     (game: GameDto) => {
@@ -188,6 +211,7 @@ export function useGameActions(api: Api, games: GameDto[], reload: () => Promise
     toast,
     launch,
     focus,
+    openInstallPage,
     run,
     quick,
     showDetails: select,

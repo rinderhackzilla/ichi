@@ -191,14 +191,16 @@ pub fn game_dtos(state: &AppState, only: Option<&str>) -> Result<Vec<GameDto>, I
                 .cover_id
                 .clone()
                 .or_else(|| media(Platform::Epic, "epic-cover"));
-            let hero_id = e
-                .hero_id
-                .clone()
-                .or_else(|| media(Platform::Steam, "steam-hero"));
-            let logo_id = e
-                .logo_id
-                .clone()
-                .or_else(|| media(Platform::Steam, "steam-logo"));
+            // Wide backdrops and wordmarks from the launcher itself (Steam's library cache, Epic's and GOG's public
+            // catalogs). Ubisoft, EA and Battle.net offer none; there only SteamGridDB or the cover remain.
+            let hero_id = e.hero_id.clone().or_else(|| {
+                media(Platform::Steam, "steam-hero")
+                    .or_else(|| media(Platform::Epic, "epic-hero"))
+                    .or_else(|| media(Platform::Gog, "gog-hero"))
+            });
+            let logo_id = e.logo_id.clone().or_else(|| {
+                media(Platform::Steam, "steam-logo").or_else(|| media(Platform::Epic, "epic-logo"))
+            });
             Some(GameDto {
                 install_state: InstallStateDto::from_core(e.state)?,
                 last_played_at: e.platform_last_played_at.max(e.last_session_at),
@@ -282,6 +284,51 @@ pub async fn game_launch(
         emit_status(&app, &state, &game_id);
     }
     result.map_err(IpcError::from)
+}
+
+/// "In … installieren" for an owned game that is not installed: opens the game's page or install dialog in its own
+/// launcher (Steam, Epic Games, GOG Galaxy). ICHI never installs anything itself. `LAUNCHER_NOT_FOUND` when the
+/// launcher's link type is not registered, `LAUNCH_NOT_SUPPORTED` for platforms without such a page.
+#[tauri::command]
+#[specta::specta]
+pub async fn game_open_install_page(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<(), IpcError> {
+    use ichi_core::domain::InstallState;
+    use ichi_core::launch::{
+        epic_store_spec, install_scheme_allowed, install_target, InstallTarget, LaunchSpec,
+    };
+    let row = {
+        let store = state.store.lock().map_err(|_| IpcError::internal())?;
+        repo::game_installations(store.conn(), Some(&game_id))
+            .map_err(|_| IpcError::internal())?
+            .into_iter()
+            .find(|row| row.state == InstallState::NotInstalled)
+            .ok_or(CoreErrorCode::NotFound)?
+    };
+    let target = install_target(&row)?;
+    // The Epic slug lookup and ShellExecuteW run on a blocking thread, like a launch.
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let spec = match target {
+            InstallTarget::Open(spec) => spec,
+            InstallTarget::EpicStore { namespace } => state
+                .launcher_art
+                .epic_store_slug(&namespace)
+                .as_deref()
+                .and_then(epic_store_spec)
+                .ok_or(CoreErrorCode::LaunchNotSupported)?,
+        };
+        if !matches!(&spec, LaunchSpec::Uri(uri) if install_scheme_allowed(uri)) {
+            return Err(CoreErrorCode::Internal);
+        }
+        spec.open(&*state.launcher)
+    })
+    .await
+    .unwrap_or(Err(CoreErrorCode::Internal))
+    .map_err(IpcError::from)
 }
 
 /// "Zum Spiel wechseln" (ADR-0007): one attempt; `FOCUS_WINDOW_FAILED` also when the game is not running.

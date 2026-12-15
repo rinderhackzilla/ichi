@@ -309,6 +309,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
       return data.sessions.filter(session => (gameId === null || session.gameId === gameId) && Date.parse(session.startedAt) >= since);
     },
     gameFocusWindow: async (_gameId: string) => {},
+    gameOpenInstallPage: async (gameId: string) => void calls.push(['gameOpenInstallPage', gameId]),
     onLibraryChanged: listen(library),
     onAdapterStatusChanged: listen(status),
     onGameStatusChanged: listen(game),

@@ -10,6 +10,7 @@ commands.allow = [
     "game_set_hidden",
     "play_history",
     "game_focus_window",
+    "game_open_install_page",
     "settings_get",
     "settings_set",
     "window_set_fullscreen",

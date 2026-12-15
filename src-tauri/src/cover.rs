@@ -52,9 +52,24 @@ pub fn handle(
 
 struct LauncherArtwork<'a> {
     game_id: &'a str,
-    platform: Platform,
-    kind: Kind,
+    source: Source,
     thumbnail: bool,
+}
+
+/// Steam artwork is read from the local library cache; Epic and GOG come from their public catalogs.
+#[derive(Clone, Copy)]
+enum Source {
+    Steam(Kind),
+    Remote(launcher::Remote),
+}
+
+impl Source {
+    fn platform(self) -> Platform {
+        match self {
+            Self::Steam(_) => Platform::Steam,
+            Self::Remote(remote) => remote.platform(),
+        }
+    }
 }
 
 impl<'a> LauncherArtwork<'a> {
@@ -65,17 +80,16 @@ impl<'a> LauncherArtwork<'a> {
             "original" => false,
             _ => return None,
         };
-        let (game_id, platform, kind) = if let Some(id) = id.strip_prefix("epic-cover-") {
-            (id, Platform::Epic, Kind::Cover)
+        let (game_id, source) = if let Some((remote, id)) = launcher::Remote::from_id(id) {
+            (id, Source::Remote(remote))
         } else if let Some(id) = id.strip_prefix("steam-hero-") {
-            (id, Platform::Steam, Kind::Hero)
+            (id, Source::Steam(Kind::Hero))
         } else {
-            (id.strip_prefix("steam-logo-")?, Platform::Steam, Kind::Logo)
+            (id.strip_prefix("steam-logo-")?, Source::Steam(Kind::Logo))
         };
         safe_component(game_id).then_some(Self {
             game_id,
-            platform,
-            kind,
+            source,
             thumbnail,
         })
     }
@@ -93,7 +107,7 @@ fn launcher_image(
             .ok()?
             .into_iter()
             .find(|row| {
-                row.platform == artwork.platform
+                row.platform == artwork.source.platform()
                     && row.classification != Classification::Technical
                     && row.state != InstallState::Removed
             })?;
@@ -107,23 +121,23 @@ fn launcher_image(
             .ok()?;
         (row, title?)
     };
-    match artwork.platform {
-        Platform::Epic => state.epic_covers.load(
-            &cache_dir?.join("epic-covers"),
+    match artwork.source {
+        Source::Remote(remote) => state.launcher_art.load(
+            cache_dir?,
             artwork.game_id,
             &row.external_id,
             &title,
+            remote,
             artwork.thumbnail,
         ),
-        Platform::Steam => {
+        Source::Steam(kind) => {
             let Availability::Available(root) =
                 SteamAdapter::with_root(row.source_root.map(Into::into)).detect()
             else {
                 return None;
             };
-            launcher::steam_artwork(&root, &row.external_id, artwork.kind)
+            launcher::steam_artwork(&root, &row.external_id, kind)
         }
-        _ => None,
     }
 }
 

@@ -14,7 +14,7 @@ use std::time::Duration;
 
 pub struct AppState {
     pub store: Arc<Mutex<Store>>,
-    pub epic_covers: ichi_core::artwork::launcher::EpicCovers,
+    pub launcher_art: ichi_core::artwork::launcher::LauncherArt,
     /// Test override; `None` = the adapter is built from the source configuration at each scan (ADR-0016).
     pub steam: Option<Arc<dyn PlatformAdapter>>,
     /// `scan_in_progress` (ADR-0006): reset only when the scan thread really ends.
@@ -66,7 +66,7 @@ impl AppState {
         let battlenet_scan_pending = AtomicBool::new(pending(Platform::Battlenet));
         AppState {
             store: Arc::new(Mutex::new(store)),
-            epic_covers: Default::default(),
+            launcher_art: Default::default(),
             steam,
             steam_worker: Arc::default(),
             steam_scan_pending,

@@ -46,6 +46,8 @@ export interface Api {
   /** ICHI sessions of the last `days` days (1–366), of one game or all, newest first. */
   playHistory(gameId: string | null, days: number): Promise<PlaySession[]>;
   gameFocusWindow(gameId: string): Promise<void>;
+  /** Opens the game's page in its own launcher (Steam, Epic Games, GOG Galaxy) so the user can install it there. */
+  gameOpenInstallPage(gameId: string): Promise<void>;
   sourceList(): Promise<SourceDto[]>;
   sourceSuggestions(): Promise<SourceSuggestionDto[]>;
   /** null = the user cancelled the dialog */
@@ -159,6 +161,7 @@ export const api: Api = {
   gameSetHidden: (gameId, hidden) => complete(commands.gameSetHidden(gameId, hidden)),
   playHistory: (gameId, days) => unwrap(commands.playHistory(gameId, days)),
   gameFocusWindow: (gameId) => complete(commands.gameFocusWindow(gameId)),
+  gameOpenInstallPage: (gameId) => complete(commands.gameOpenInstallPage(gameId)),
   sourceList: () => unwrap(commands.sourceList()),
   sourceSuggestions: () => unwrap(commands.sourceSuggestions()),
   sourcePickFolder: (platform) => unwrap(commands.sourcePickFolder(platform)),

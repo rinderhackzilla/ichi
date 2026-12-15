@@ -4,7 +4,7 @@ import type { GameDto } from '../shared/ipc/api';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { CoverArt, GameTitle, HeroArt } from './CoverArt';
 import { Icon } from './Icons';
-import { launcherOf, type useGameActions } from './useGameActions';
+import { canOpenInstallPage, launcherOf, type useGameActions } from './useGameActions';
 import { PlatformLogo } from './PlatformLogo';
 import { ContextMenu } from './Overlays';
 
@@ -104,6 +104,16 @@ export function GameDetails({ game, actions, onBack, onFavorite, onHidden, other
             )}
           </>
         )}
+      </>
+    );
+  } else if (canOpenInstallPage(game)) {
+    // ICHI never installs; the click opens the game's page in its launcher (Steam, Epic Games, GOG Galaxy).
+    primary = (
+      <>
+        <button type="button" className="primary" disabled={busy} onClick={() => void actions.openInstallPage(game)}>
+          {ui.installIn(launcher ?? sourceName[game.platform])}
+        </button>
+        <p className="sub">{ui.installHint(launcher ?? sourceName[game.platform])}</p>
       </>
     );
   } else if (game.status === 'notInstalled') {

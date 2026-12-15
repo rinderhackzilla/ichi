@@ -48,6 +48,9 @@ function Artwork({ id, kind, title, coverId }: { id: string | null; kind: 'cover
     <span data-title={src ? undefined : title} className={`${kind}-art${artClass}`} aria-hidden="true"
       style={hue === undefined ? undefined : { '--fallback-hue': hue } as CSSProperties}>
       {src && <img key={src} src={src} alt="" loading={kind === 'cover' ? 'lazy' : 'eager'} decoding="async" draggable={false} onError={() => setAttempt(attempt + 1)} />}
+      {/* No wide artwork: the 2:3 cover stands whole on its own blurred backdrop instead of a cut or stretched copy.
+          Only landscape cards show it (design.css); stages keep the calm backdrop. */}
+      {src && useCover && <img key={`${src}-inset`} className="hero-cover-inset" src={src} alt="" decoding="async" draggable={false} />}
     </span>
   );
 }

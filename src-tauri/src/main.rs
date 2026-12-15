@@ -39,6 +39,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::game_set_hidden,
             commands::play_history,
             commands::game_focus_window,
+            commands::game_open_install_page,
             settings::settings_get,
             settings::settings_set,
             settings::window_set_fullscreen,

@@ -210,6 +210,74 @@ pub fn prepare(row: &InstallationRow) -> Result<LaunchSpec, CoreErrorCode> {
     Ok(spec)
 }
 
+/// Where a game that is owned but not installed can be installed: always the platform's own app, on that game's page
+/// or install dialog (launcher rule 2026-12-10: ICHI never installs itself). `EpicStore` still needs the product's
+/// store slug, which only Epic's catalog knows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InstallTarget {
+    Open(LaunchSpec),
+    EpicStore { namespace: String },
+}
+
+/// URIs that open a game's page or install dialog in its launcher. Kept apart from the launch whitelist on purpose.
+pub fn install_schemes() -> &'static [&'static str] {
+    &[
+        "steam://nav/games/details/",
+        "com.epicgames.launcher://apps/",
+        "com.epicgames.launcher://store/p/",
+        "goggalaxy://openGameView/",
+    ]
+}
+
+pub fn install_scheme_allowed(uri: &str) -> bool {
+    install_schemes().iter().any(|s| uri.starts_with(s))
+}
+
+/// The launcher page for an owned game (Steam, Epic and GOG libraries come from the accounts). Other platforms only
+/// list installed games, so they have no such page in ICHI.
+pub fn install_target(row: &InstallationRow) -> Result<InstallTarget, CoreErrorCode> {
+    if row.classification == Classification::Technical {
+        return Err(CoreErrorCode::LaunchNotSupported);
+    }
+    let uri = match row.platform {
+        Platform::Steam => {
+            steam_spec(&row.external_id).ok_or(CoreErrorCode::Internal)?;
+            format!("steam://nav/games/details/{}", row.external_id)
+        }
+        Platform::Epic => match epic::local_id(&row.external_id) {
+            // Known from an earlier installation: Epic's install dialog for exactly this item.
+            Some((namespace, catalog, app)) => format!(
+                "com.epicgames.launcher://apps/{namespace}%3A{catalog}%3A{app}?action=install"
+            ),
+            None if epic::valid_id(&row.external_id) => {
+                return Ok(InstallTarget::EpicStore {
+                    namespace: row.external_id.clone(),
+                })
+            }
+            None => return Err(CoreErrorCode::Internal),
+        },
+        Platform::Gog => {
+            if !gog::valid_id(&row.external_id) {
+                return Err(CoreErrorCode::Internal);
+            }
+            format!("goggalaxy://openGameView/{}", row.external_id)
+        }
+        _ => return Err(CoreErrorCode::LaunchNotSupported),
+    };
+    debug_assert!(install_scheme_allowed(&uri));
+    Ok(InstallTarget::Open(LaunchSpec::Uri(uri)))
+}
+
+/// Epic's store page in the launcher, from a slug that Epic's catalog returned.
+pub fn epic_store_spec(slug: &str) -> Option<LaunchSpec> {
+    (!slug.is_empty()
+        && slug.len() <= 128
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'))
+    .then(|| LaunchSpec::Uri(format!("com.epicgames.launcher://store/p/{slug}")))
+}
+
 /// Dispatches launcher URIs and detached manual executables.
 pub trait Launcher: Send + Sync {
     fn open(&self, uri: &str) -> Result<(), CoreErrorCode>;
@@ -347,6 +415,64 @@ mod tests {
             source_active: true,
             source_root: None,
         }
+    }
+
+    #[test]
+    fn install_target_opens_the_launcher_page_of_owned_games() {
+        let owned = |platform, id: &str| InstallationRow {
+            external_id: id.into(),
+            state: InstallState::NotInstalled,
+            install_path: String::new(),
+            ..row(platform, "")
+        };
+        let uri = |target| match target {
+            Ok(InstallTarget::Open(LaunchSpec::Uri(uri))) => uri,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            uri(install_target(&owned(Platform::Steam, "440"))),
+            "steam://nav/games/details/440"
+        );
+        assert_eq!(
+            uri(install_target(&owned(Platform::Epic, "ns:cat:app"))),
+            "com.epicgames.launcher://apps/ns%3Acat%3Aapp?action=install"
+        );
+        assert_eq!(
+            install_target(&owned(Platform::Epic, "ns")),
+            Ok(InstallTarget::EpicStore {
+                namespace: "ns".into()
+            })
+        );
+        assert_eq!(
+            uri(install_target(&owned(Platform::Gog, "1207658924"))),
+            "goggalaxy://openGameView/1207658924"
+        );
+        for (platform, id) in [
+            (Platform::Steam, "44a"),
+            (Platform::Epic, "a?b"),
+            (Platform::Gog, "12/3"),
+        ] {
+            assert_eq!(
+                install_target(&owned(platform, id)),
+                Err(CoreErrorCode::Internal),
+                "{id}"
+            );
+        }
+        assert_eq!(
+            install_target(&owned(Platform::Ubisoft, "123")),
+            Err(CoreErrorCode::LaunchNotSupported)
+        );
+        assert_eq!(
+            epic_store_spec("fall-guys"),
+            Some(LaunchSpec::Uri(
+                "com.epicgames.launcher://store/p/fall-guys".into()
+            ))
+        );
+        for bad in ["", "Fall", "a/b", "a?b", "a b"] {
+            assert_eq!(epic_store_spec(bad), None, "{bad}");
+        }
+        assert!(!install_scheme_allowed("steam://rungameid/440"));
+        assert!(!scheme_allowed("goggalaxy://openGameView/1"));
     }
 
     #[test]

@@ -42,6 +42,26 @@ type View = 'library' | 'settings' | 'home' | 'store' | 'friends' | 'stats';
 /** Fullscreen sections in shoulder-button order (LB/RB). */
 const FULLSCREEN_TABS: View[] = ['home', 'library', 'friends', 'stats', 'store', 'settings'];
 
+/** Where the user is: everything the way back has to restore. */
+interface Place {
+  view: View; selectedId: string | null; storeApp: number | null; storeSection: StoreCategory | null;
+  libraryLanding: boolean; manualOnly: boolean; category: SettingsCategory; queryOverride: LibraryQuery | null;
+}
+/** One step of the way back (breadcrumbs): the place plus scroll position and the focused tile. */
+interface Crumb extends Place {
+  top: number;
+  focus: { attr: 'gameId' | 'appId'; id: string; index: number; railLeft: number } | null;
+  /** Other focused controls ("Alle anzeigen" …): their position among the page's controls. */
+  nth: number;
+}
+const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+const TRAIL_LIMIT = 50;
+const RAIL = '.game-rail, .discover-rail';
+const holders = (root: Element, attr: 'gameId' | 'appId', id: string) =>
+  Array.from(root.querySelectorAll<HTMLElement>(attr === 'gameId' ? '[data-game-id]' : '[data-app-id]')).filter(element => element.dataset[attr] === id && !element.closest('[hidden]'));
+const focusableIn = (element: HTMLElement) =>
+  element.matches('button, a[href], input, [tabindex]:not([tabindex="-1"])') ? element : element.querySelector<HTMLElement>('button, a[href], [tabindex]:not([tabindex="-1"])');
+
 /** Keys typed into a field never trigger app shortcuts. */
 const typingTarget = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'));
 
@@ -63,8 +83,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const [storeSection, setStoreSection] = useState<StoreCategory | null>(null);
   const [storeApp, setStoreApp] = useState<number | null>(null);
   const [discoverPick, setDiscoverPick] = useState<string | null>(null);
-  const storeReturn = useRef<{ appId: number; top: number } | null>(null);
-  const detailReturn = useRef<View | null>(null);
   const [libraryLanding, setLibraryLanding] = useState(true);
   const [category, setCategory] = useState<SettingsCategory>('general');
   const [fullscreen, setFullscreen] = useState(false);
@@ -80,58 +98,137 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const main = useRef<HTMLElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const [ambientId, setAmbientId] = useState<string | null>(null);
-  const returnPosition = useRef<{ top: number; railLeft: number; id: string; index: number } | null>(null);
+  // M1: one way back for every drill-down (button, Escape, mouse back button, controller B), like breadcrumbs.
+  const trail = useRef<Crumb[]>([]);
+  const place = useRef<Place>(null!);
+  place.current = { view, selectedId, storeApp, storeSection, libraryLanding, manualOnly, category, queryOverride };
+  const restoring = useRef<Crumb | null>(null);
+  const restoreFrame = useRef(0);
+  const [restoreTick, setRestoreTick] = useState(0);
+  const historyDepth = useRef(0);
+  const lastBack = useRef(0);
   const selected = view !== 'settings' && selectedId && data
     ? selectVisibleGames(data.games, preferences, fullscreen ? 'fullscreen' : 'desktop', language).find(game => game.gameId === selectedId)
     : undefined;
   const detailId = selected?.gameId;
   const previousDetail = useRef<string | undefined>(undefined);
-  const openGame = (id: string) => {
-    if (!selectedId && main.current) {
-      const triggers = Array.from(main.current.querySelectorAll<HTMLButtonElement>('button[data-game-id]'))
-        .filter(button => button.dataset.gameId === id);
-      const index = triggers.indexOf(document.activeElement as HTMLButtonElement);
-      returnPosition.current = {
-        top: main.current.scrollTop, railLeft: triggers[index]?.closest('.game-rail')?.scrollLeft ?? 0, id, index,
-      };
+  /** The current place, with scroll position and the focused tile, as a step of the way back. */
+  const capture = (): Crumb => {
+    const content = main.current;
+    const active = document.activeElement instanceof HTMLElement && content?.contains(document.activeElement) ? document.activeElement : null;
+    const holder = active?.closest<HTMLElement>('[data-game-id], [data-app-id]') ?? null;
+    let focus: Crumb['focus'] = null;
+    if (holder && content) {
+      const attr = holder.dataset.gameId !== undefined ? 'gameId' : 'appId';
+      const id = holder.dataset[attr]!;
+      focus = { attr, id, index: Math.max(0, holders(content, attr, id).indexOf(holder)), railLeft: holder.closest(RAIL)?.scrollLeft ?? 0 };
     }
+    const nth = active && content && !focus ? Array.from(content.querySelectorAll<HTMLElement>(FOCUSABLE)).indexOf(active) : -1;
+    return { ...place.current, top: content?.scrollTop ?? 0, focus, nth };
+  };
+  const stopRestore = () => {
+    cancelAnimationFrame(restoreFrame.current);
+    restoring.current = null;
+  };
+  /** Before a drill-down (game page, store page, "Alle anzeigen" …): remember where the user is. */
+  const remember = () => {
+    stopRestore();
+    trail.current = [...trail.current, capture()].slice(-TRAIL_LIMIT);
+    // The webview's own history gets an entry too, so a mouse back button that navigates instead of firing an event still lands here.
+    try {
+      window.history.pushState({ ichiDepth: trail.current.length }, '');
+      historyDepth.current = trail.current.length;
+    } catch { /* no history in this environment */ }
+  };
+  /** One step back along the trail; false when there is none (a top-level page). */
+  const goBack = () => {
+    const crumb = trail.current.pop();
+    if (!crumb) return false;
+    stopRestore();
+    restoring.current = crumb;
+    setView(crumb.view);
+    setSelectedId(crumb.selectedId);
+    setStoreApp(crumb.storeApp);
+    setStoreSection(crumb.storeSection);
+    setLibraryLanding(crumb.libraryLanding);
+    setManualOnly(crumb.manualOnly);
+    setCategory(crumb.category);
+    setQueryOverride(crumb.queryOverride);
+    setRestoreTick(tick => tick + 1);
+    return true;
+  };
+  /** Puts scroll position and focus back; pages that load (Discover) get up to about two seconds. */
+  const restore = (crumb: Crumb) => {
+    const started = document.activeElement;
+    let tries = 0;
+    const attempt = () => {
+      const content = main.current;
+      if (!content) return;
+      // The user moved on in the meantime: leave the focus alone.
+      if (tries > 0 && document.activeElement !== started && document.activeElement !== document.body) return;
+      content.scrollTop = crumb.top;
+      let target: HTMLElement | null = null;
+      if (crumb.focus) {
+        const found = holders(content, crumb.focus.attr, crumb.focus.id);
+        const holder = found[crumb.focus.index] ?? found[0];
+        if (holder) {
+          const rail = holder.closest(RAIL);
+          if (rail) rail.scrollLeft = crumb.focus.railLeft;
+          target = focusableIn(holder);
+        }
+      } else if (crumb.selectedId) target = content.querySelector<HTMLElement>('.detail-back');
+      else if (crumb.nth >= 0) target = content.querySelectorAll<HTMLElement>(FOCUSABLE)[crumb.nth] ?? null;
+      const reached = Math.abs(content.scrollTop - crumb.top) < 2;
+      if (target) {
+        target.focus({ preventScroll: true });
+        content.scrollTop = crumb.top;
+      }
+      if ((target && reached) || ++tries > 120) {
+        if (!target) content.previousElementSibling?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus({ preventScroll: true });
+        return;
+      }
+      restoreFrame.current = requestAnimationFrame(attempt);
+    };
+    attempt();
+  };
+  const openGame = (id: string) => {
+    if (id !== selectedId) remember();
     setSelectedId(id);
-    // A game opened from Discover returns there when its page closes.
-    if (view === 'store' && !selectedId) detailReturn.current = 'store';
+    setStoreApp(null);
     if (view === 'settings' || view === 'friends' || view === 'stats' || view === 'store') setView('library');
   };
   const closeGame = () => {
-    setSelectedId(null);
-    if (detailReturn.current) setView(detailReturn.current);
-    detailReturn.current = null;
+    if (!goBack()) setSelectedId(null);
   };
-  const navigate = (next: View) => {
-    returnPosition.current = null;
-    closeGame();
+  /** Top-level navigation (navigation bar, palette commands, LB/RB) starts a new trail; `keep` is for drill-downs. */
+  const navigate = (next: View, keep = false) => {
+    stopRestore();
+    if (!keep) trail.current = [];
+    setSelectedId(null);
     setStoreApp(null);
     setView(next);
     if (main.current) main.current.scrollTop = 0;
   };
   useLayoutEffect(() => {
     const content = main.current;
-    if (!content) return;
-    if (!detailId && previousDetail.current === selectedId) closeGame();
+    const before = previousDetail.current;
     previousDetail.current = detailId;
-    if (detailId) {
+    if (!content) return;
+    // The open game disappeared (hidden, removed): step back.
+    if (!detailId && before !== undefined && before === selectedId) {
+      closeGame();
+      return;
+    }
+    const crumb = restoring.current;
+    if (crumb) {
+      restoring.current = null;
+      restore(crumb);
+    } else if (detailId && detailId !== before) {
       content.scrollTop = 0;
       content.querySelector<HTMLElement>('.detail-back')?.focus({ preventScroll: true });
-    } else if (returnPosition.current && selectedId === null) {
-      const { id, index, top, railLeft } = returnPosition.current;
-      returnPosition.current = null;
-      const triggers = Array.from(content.querySelectorAll<HTMLButtonElement>('button[data-game-id]'))
-        .filter(button => button.dataset.gameId === id);
-      const trigger = triggers[index] ?? triggers[0];
-      const rail = trigger?.closest('.game-rail');
-      if (rail) rail.scrollLeft = railLeft;
-      (trigger ?? content.previousElementSibling?.querySelector<HTMLButtonElement>('[aria-current="page"]'))?.focus({ preventScroll: true });
-      content.scrollTop = top;
     }
-  }, [detailId, selectedId]);
+  }, [detailId, selectedId, view, storeApp, storeSection, libraryLanding, manualOnly, category, restoreTick]);
+  useEffect(() => () => cancelAnimationFrame(restoreFrame.current), []);
   const managingSources = view === 'settings' && category === 'sources';
   const actions = useGameActions(api, data?.games ?? [], reload, openGame, detailId ?? null);
   const canEditSources = appStatus?.dbReadOnly === false;
@@ -168,47 +265,53 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     if (selectedId) playUiSound('open');
   }, [selectedId]);
   const gamepad = useGamepadConnected();
-  const openSettings = (next: SettingsCategory) => {
+  const openSettings = (next: SettingsCategory, keep = false) => {
     setCategory(next);
-    navigate('settings');
+    navigate('settings', keep);
   };
   const openSources = () => openSettings('sources');
+  /** "Konten verwalten", "Quellen öffnen" inside a page: a drill-down, so back returns to that page. */
+  const visitSources = () => {
+    remember();
+    openSettings('sources', true);
+  };
   const openStart = () => {
     setLibraryLanding(true);
     setManualOnly(false);
     navigate('library');
   };
-  const openLibrary = (manual = false) => {
+  const openLibrary = (manual = false, keep = false) => {
     setLibraryLanding(false);
     setManualOnly(manual);
     if (manual) setQueryOverride({ ...defaultLibraryQuery, sort: query.sort });
-    navigate('library');
+    navigate('library', keep);
   };
   const discoverEnabled = preferences.showStore || preferences.freeGames;
-  const openStore = (section: StoreCategory | null = null) => {
-    navigate('store');
+  const openStore = (section: StoreCategory | null = null, keep = false) => {
+    navigate('store', keep);
     setStoreSection(section);
   };
+  /** Start's "Alle anzeigen": back returns to Start, not to the store's main page. */
+  const visitStore = (section: StoreCategory | null = null) => {
+    remember();
+    openStore(section, true);
+  };
   const openStoreApp = (appId: number) => {
-    // From Discover itself: remember the tile and the scroll position for the way back.
-    storeReturn.current = view === 'store' && storeApp === null && !selectedId && main.current ? { appId, top: main.current.scrollTop } : null;
-    navigate('store');
+    if (appId === storeApp) return;
+    remember();
+    navigate('store', true);
     setStoreApp(appId);
   };
-  const closeStoreApp = () => setStoreApp(null);
-  useLayoutEffect(() => {
-    const back = storeReturn.current;
-    if (storeApp !== null || view !== 'store' || !back || !main.current) return;
-    storeReturn.current = null;
-    main.current.scrollTop = back.top;
-    main.current.querySelector<HTMLElement>(`.discover-page [data-app-id="${back.appId}"]`)?.focus({ preventScroll: true });
-  }, [storeApp, view]);
+  const closeStoreApp = () => {
+    if (!goBack()) setStoreApp(null);
+  };
   const visitGame = (gameId: string) => {
     setManualOpen(false);
     if (!data?.games.some(game => game.gameId === gameId)) {
       actions.toast(t('Der vorhandene Eintrag ist ausgeblendet. Prüfe seine Quelle.', 'The existing entry is hidden. Check its source.'));
       return;
     }
+    if (gameId !== selectedId) remember();
     setManualOnly(false);
     setQueryOverride({ ...defaultLibraryQuery, sort: query.sort });
     setView('library');
@@ -308,17 +411,27 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     ...(!fullscreen && canEditSources ? [{ id: 'manual', label: t('Manuelles Spiel hinzufügen', 'Add a game manually'), keywords: 'exe', run: () => setManualOpen(true) }] : []),
     fullscreen ? { id: 'mode', label: ui.toDesktop, run: () => exitFullscreen() } : { id: 'mode', label: ui.fullscreen, keywords: 'big picture vollbild', run: () => openHome() },
   ];
+  /**
+   * One step back from wherever it comes (Escape, controller B, mouse back button, Alt+←):
+   * along the trail first; without one, close the open game or store page.
+   */
+  const back = (source: 'escape' | 'pad' | 'mouse') => {
+    lastBack.current = Date.now();
+    if (goBack()) return;
+    if (detailId || selectedId) setSelectedId(null);
+    else if (storeApp !== null) setStoreApp(null);
+    // B (and the mouse in the fullscreen mode) never leaves the fullscreen mode; it steps back to the home page.
+    else if (fullscreen && source !== 'escape' && view !== 'home') navigate('home');
+    else if (fullscreen && source === 'escape') exitFullscreen();
+  };
   const padAction = (action: PadAction) => {
     const keys: Partial<Record<PadAction, string>> = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
     const key = keys[action];
     if (key) sendKey(key);
     else if (action === 'confirm') (document.activeElement instanceof HTMLElement ? document.activeElement : null)?.click();
     else if (action === 'back') {
-      // B never leaves the fullscreen mode; it steps back to the home page.
       if (document.querySelector('dialog[open], [role=dialog], [role=menu]')) sendKey('Escape');
-      else if (detailId) closeGame();
-      else if (storeApp !== null) closeStoreApp();
-      else if (view !== 'home') navigate('home');
+      else back('pad');
     } else if (action === 'previousTab' || action === 'nextTab') {
       const tabs = FULLSCREEN_TABS.filter(tab => tab !== 'store' || discoverEnabled);
       const index = Math.max(0, tabs.indexOf(view));
@@ -334,6 +447,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     const subscription = api.onWindowModeChanged(next => {
       modeKnown.current = true;
       setFullscreen(next);
+      trail.current = [];
       if (!next) setView(previous => previous === 'home' ? 'library' : previous);
     });
     return () => { void subscription.then(unlisten => unlisten(), () => {}); };
@@ -371,20 +485,61 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !(event.target instanceof Element && event.target.closest('select, dialog, [role="dialog"], [role="menu"]'))) {
-        if (detailId) closeGame();
-        else if (storeApp !== null) closeStoreApp();
-        else if (fullscreen) exitFullscreen();
+        back('escape');
       }
     };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
+  });
+
+  // The mouse's back button (and the keyboard's Browser Back, Alt+←) walk the same trail.
+  useEffect(() => {
+    const backButton = (event: MouseEvent) => event.button === 3;
+    const stepBack = () => {
+      if (document.querySelector('dialog[open], [role=dialog], [role=menu]')) sendKey('Escape');
+      else back('mouse');
+    };
+    const press = (event: MouseEvent) => {
+      if (backButton(event)) event.preventDefault();
+    };
+    const release = (event: MouseEvent) => {
+      if (!backButton(event)) return;
+      event.preventDefault();
+      stepBack();
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.key === 'BrowserBack' || (event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowLeft' && !typingTarget(event.target))) {
+        event.preventDefault();
+        stepBack();
+      }
+    };
+    // Fallback: the webview turned the button into a history step (only backwards; forward is ignored).
+    const pop = (event: PopStateEvent) => {
+      const depth = typeof event.state?.ichiDepth === 'number' ? event.state.ichiDepth : 0;
+      const backwards = depth < historyDepth.current;
+      historyDepth.current = depth;
+      if (backwards && Date.now() - lastBack.current > 600) stepBack();
+    };
+    window.addEventListener('mousedown', press);
+    window.addEventListener('mouseup', release);
+    window.addEventListener('auxclick', press);
+    window.addEventListener('keydown', key);
+    window.addEventListener('popstate', pop);
+    return () => {
+      window.removeEventListener('mousedown', press);
+      window.removeEventListener('mouseup', release);
+      window.removeEventListener('auxclick', press);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('popstate', pop);
+    };
   });
   const toast = actions.toast;
   useEffect(() => {
     const subscription = api.manual.onOverlap(({ manualGameId }) => {
       toast(t('Eine Plattform hat die EXE eines manuellen Spiels erkannt.', 'A platform detected a manually added game’s executable.'), 'info', undefined, {
         label: t('Zum manuellen Eintrag', 'Go to manual entry'),
-        run: () => { setManualOnly(false); setView('library'); setSelectedId(manualGameId); },
+        run: () => { remember(); setManualOnly(false); setView('library'); setSelectedId(manualGameId); },
       });
     });
     return () => { void subscription.then(unlisten => unlisten(), () => {}); };
@@ -517,7 +672,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         )}
         {view === 'settings' ? (
           <Settings category={category} onCategory={setCategory} model={settings} writable={canEditSources}
-            sources={data ? <SourcesPage api={api} sources={data.sources} games={data.games} actions={sourceActions} onRetry={() => void reload()} onShowManual={() => openLibrary(true)} /> : <Loading text={t('Quellen werden geladen …', 'Loading sources…')} />}
+            sources={data ? <SourcesPage api={api} sources={data.sources} games={data.games} actions={sourceActions} onRetry={() => void reload()} onShowManual={() => { remember(); openLibrary(true, true); }} /> : <Loading text={t('Quellen werden geladen …', 'Loading sources…')} />}
             artwork={<SteamGridDbSettings sgdb={api.sgdb} canEdit={canEditSources} />}
             collections={<CollectionManager api={api} collections={collections} writable={canEditSources} />}
             sounds={<SoundSettings api={api} preferences={preferences} onChange={settings.update} />}
@@ -526,7 +681,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         ) : view === 'stats' ? (
           data ? <StatsPage api={api} games={data.games} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
         ) : view === 'friends' ? (
-          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={openSources} />
+          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={visitSources} />
         ) : view === 'store' ? (
           <>
             {data && (
@@ -545,12 +700,12 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         ) : !fullscreen && onboardingSources && !selectedId ? (
           <>
             <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>
-            <Onboarding sources={onboardingSources} games={data.games} actions={sourceActions} onDone={() => void finishOnboarding()} onOpenSources={openSources} completionError={completionError ? onboardingText.saveFailed : null} />
+            <Onboarding sources={onboardingSources} games={data.games} actions={sourceActions} onDone={() => void finishOnboarding()} onOpenSources={visitSources} completionError={completionError ? onboardingText.saveFailed : null} />
           </>
         ) : libraryLanding && !fullscreen && onboardingDone === true && selectVisibleGames(data.games, preferences, 'desktop', language).length > 0 ? (
-          <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={openStore} />
+          <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={visitStore} />
         ) : (
-          <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={openSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
+          <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={visitSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
             onSearch={openPalette} onSurprise={onboardingDone === true ? surprise : undefined}
             addManual={<>{onboardingDone === true && <button className="surprise" type="button" onClick={surprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}{addManual}</>} />
         ) : (

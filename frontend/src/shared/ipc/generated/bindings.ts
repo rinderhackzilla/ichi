@@ -29,6 +29,12 @@ export const commands = {
 	playHistory: (gameId: string | null, days: number, options?: InvokeOptions) => typedError<PlaySessionDto_Serialize[], IpcError_Serialize>(__TAURI_INVOKE("play_history", { gameId, days }, options)),
 	/**  "Zum Spiel wechseln" (ADR-0007): one attempt; `FOCUS_WINDOW_FAILED` also when the game is not running. */
 	gameFocusWindow: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_focus_window", { gameId }, options)),
+	/**
+	 *  "In … installieren" for an owned game that is not installed: opens the game's page or install dialog in its own
+	 *  launcher (Steam, Epic Games, GOG Galaxy). ICHI never installs anything itself. `LAUNCHER_NOT_FOUND` when the
+	 *  launcher's link type is not registered, `LAUNCH_NOT_SUPPORTED` for platforms without such a page.
+	 */
+	gameOpenInstallPage: (gameId: string, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("game_open_install_page", { gameId }, options)),
 	settingsGet: (options?: InvokeOptions) => typedError<SettingsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("settings_get", undefined, options)),
 	settingsSet: (preferences: UserPreferences_Deserialize, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("settings_set", { preferences }, options)),
 	windowSetFullscreen: (fullscreen: boolean, options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("window_set_fullscreen", { fullscreen }, options)),

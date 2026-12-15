@@ -591,6 +591,15 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .recent-rail .card-media > .hero-art img { object-position: center 30%; }
 .recent-rail .card-media > .hero-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--color-stage-shadow) 0%, transparent 58%); }
 .recent-rail .card-media > .hero-from-cover img { filter: blur(18px) saturate(1.2); transform: scale(1.2); opacity: 0.8; }
+/* A game without a wide backdrop (Ubisoft, EA, Battle.net, some Epic and GOG titles): its cover stands whole in the
+   middle of the 16:9 card, over a blurred copy of itself. The cover carries the title art, so the wordmark steps back. */
+.hero-cover-inset { display: none; }
+.recent-rail .card-media > .hero-from-cover img.hero-cover-inset {
+  display: block; position: absolute; z-index: 1; inset: 9% auto 9% 50%; width: auto; height: 82%; aspect-ratio: 2 / 3;
+  transform: translateX(-50%); filter: none; opacity: 1; object-fit: cover; border-radius: var(--radius-sm);
+  box-shadow: 0 10px 28px var(--color-stage-shadow);
+}
+.recent-rail .card-media:has(> .hero-from-cover) .card-logo { display: none; }
 .card-logo { position: absolute; z-index: 1; left: 16px; bottom: 14px; max-width: 58%; max-height: 42%; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 10px var(--color-stage-shadow)); pointer-events: none; }
 .recent-rail .card-meta { padding-top: 12px; }
 .recent-rail .card-meta .source { font-size: 12.5px; }
