@@ -20,6 +20,10 @@ Hier stehen die Quellen, deren Wissen oder Daten in ICHI eingeflossen sind, mit 
 | TabMaster (Decky-Plugin) | GPL-3.0 | nur Idee: eigene Sammlungen als Reiter; nichts übernommen |
 | Deck-Shelves (Decky-Plugin) | BSD-3-Clause | nur Idee: Regale je Sammlung; kein Code übernommen |
 | GamerPower API | Nutzungsbedingungen (frei, Nennung mit Link) | Daten der Gratis-Spiele; Hinweis „Daten von GamerPower.com“ auf der Startseite |
+| SDH-AudioLoader (Paketformat) | MIT | ICHI liest das Paketformat (`pack.json`, Steam-Deck-Dateinamen, `menu_music.mp3`) eigener Pakete im Soundordner; kein Code übernommen, keine Klangdateien gebündelt (ADR-0022) |
+| hltb-for-deck (Decky-Plugin) | MIT | nur Idee: Spieldauer auf der Spielseite; keine Abfrage von HowLongToBeat, kein Code übernommen (ADR-0022) |
+| HowLongToBeat | Nutzungsbedingungen | keine automatisierten Abfragen; ICHI öffnet nur die Website, Zeiten trägt man selbst ein |
+| simple-icons/simple-icons | CC0-1.0 (Pfaddaten); Logos sind Marken ihrer Inhaber | Pfaddaten der Zeichen für Steam, Epic Games, GOG, Ubisoft, EA und Battle.net in `desktop/PlatformLogo.tsx`, unverändert; nur zur Benennung der Plattform (ADR-0022) |
 
 ## FriendsOfGalaxy/galaxy-integration-uplay
 
@@ -130,3 +134,8 @@ SOFTWARE.
 ## GamerPower API
 
 Laut den Nutzungsbedingungen von GamerPower ist die API für private und gewerbliche Nutzung frei, verlangt aber eine Nennung mit aktivem Link auf GamerPower.com, verbietet, die Daten als eigene auszugeben oder zu verkaufen, und erlaubt höchstens 10 Anfragen pro Sekunde. ICHI fragt höchstens einmal pro Stunde ab, nennt die Quelle auf der Startseite und öffnet beim Klick die Aktionsseite auf gamerpower.com.
+
+## Simple Icons
+
+Die SVG-Pfaddaten von Simple Icons stehen unter CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+Die dargestellten Logos sind Marken ihrer jeweiligen Inhaber (Valve, Epic Games, CD PROJEKT, Ubisoft, Electronic Arts, Blizzard Entertainment). ICHI nutzt sie unverändert und einfarbig, nur um anzuzeigen, von welcher Plattform ein Spiel stammt; ICHI ist mit keinem der Inhaber verbunden und wird nicht von ihnen unterstützt. Simple Icons weist darauf hin, dass für die Marken die Richtlinien der Inhaber gelten.
