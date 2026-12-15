@@ -2,6 +2,7 @@ import { useI18n } from '../shared/i18n';
 import type { Collection, GameDto } from '../shared/ipc/api';
 import { useTranslation } from '../shared/locale';
 import type { LibraryQuery } from '../shared/library/select';
+import { PlatformLogo } from './PlatformLogo';
 
 export function LibraryControls({ games, collections = [], query, onChange }: { games: GameDto[]; collections?: Collection[]; query: LibraryQuery; onChange: (query: LibraryQuery) => void }) {
   const { sourceName, status, ui } = useI18n();
@@ -16,7 +17,7 @@ export function LibraryControls({ games, collections = [], query, onChange }: { 
             return (
               <button key={platform} type="button" aria-pressed={checked} onClick={() => onChange({
                 ...query, platforms: checked ? query.platforms.filter(item => item !== platform) : [...query.platforms, platform],
-              })}>{sourceName[platform]}</button>
+              })}><PlatformLogo platform={platform} />{sourceName[platform]}</button>
             );
           })}
         </div>

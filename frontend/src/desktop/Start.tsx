@@ -10,6 +10,7 @@ import { Icon } from './Icons';
 import { CollectionShelves, FreeGames } from './Modules';
 import { DealTiles, StoreRail, useFeatured, useStoreDetails, type StoreCategory } from './Store';
 import { primaryAction, type useGameActions } from './useGameActions';
+import { PlatformLogo } from './PlatformLogo';
 
 type Actions = ReturnType<typeof useGameActions>;
 
@@ -91,7 +92,7 @@ function StartHero({ api, games, actions, onSelect }: { api: Api; games: GameDto
         <span className="tag">{game.lastPlayedAt ? ui.lastPlayed : t('Aus deiner Bibliothek', 'From your library')}</span>
         <GameTitle as="h2" title={game.displayTitle} logoId={game.logoId} />
         {details?.shortDescription && <p className="start-hero-quote">{details.shortDescription}</p>}
-        <p className="stage-meta">{meta}</p>
+        <p className="stage-meta"><PlatformLogo platform={game.platform} size={16} />{meta}</p>
         <div className="stage-actions">
           {(action || launching) && (
             <button type="button" className="primary" disabled={launching || actions.busy.has(game.gameId)} onClick={() => actions.run(game)}>

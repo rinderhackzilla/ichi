@@ -100,3 +100,19 @@ export function homeGames(games: GameDto[], settings: VisibilitySettings = defau
 
   return { allGames, continuePlaying: recentGames(allGames, continuePlayingLimit, language), favorites: allGames.filter(game => game.favorite).sort(compareTitle) };
 }
+
+/** A title reduced for matching the same game across platforms: case, accents, ™/®, punctuation and spacing ignored. */
+export function titleKey(title: string): string {
+  return title.replace(/[™®©]/g, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** The same game from other platforms in the library (same title after `titleKey`), installed ones first. */
+export function otherVersions(game: GameDto, games: GameDto[]): GameDto[] {
+  if (game.isTechnical) return [];
+  const key = titleKey(game.displayTitle);
+  if (!key) return [];
+  return games
+    .filter(other => other.gameId !== game.gameId && other.platform !== game.platform && !other.isTechnical && titleKey(other.displayTitle) === key)
+    .sort((a, b) => Number(b.installState === 'installed') - Number(a.installState === 'installed') || a.platform.localeCompare(b.platform));
+}

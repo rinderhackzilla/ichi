@@ -179,3 +179,8 @@
 .fullscreen-shell .stats-ranking button:focus-visible, .fullscreen-shell .stats-list button:focus-visible { background: var(--color-state-selected); transform: scale(1.02); }
 .fullscreen-shell .palette { width: min(820px, calc(100vw - 64px)); }
 .fullscreen-shell .palette-input { min-height: 76px; font-size: 24px; }
+/* Platform logos (ADR-0022): larger marks for the couch, also on the "Weiterspielen" rail, whose tiles are full covers here. */
+.fullscreen-shell .platform-badge { width: 34px; height: 34px; inset: 12px auto auto 12px; }
+.fullscreen-shell .platform-badge .platform-logo { width: 18px; height: 18px; }
+:root:not([data-badges=off]) .fullscreen-shell .recent-rail .platform-badge { display: grid; }
+.fullscreen-shell .favorite-mark, .fullscreen-shell .recent-rail .favorite-mark { width: 34px; height: 34px; inset: 12px 12px auto auto; font-size: 15px; }

@@ -4,6 +4,7 @@ import type { GameDto } from '../shared/ipc/api';
 import { GameTitle, HeroArt } from './CoverArt';
 import { Icon } from './Icons';
 import { primaryAction, type useGameActions } from './useGameActions';
+import { PlatformLogo } from './PlatformLogo';
 
 export function LibraryHero({ game, actions, onSelect }: {
   game: GameDto;
@@ -25,7 +26,7 @@ export function LibraryHero({ game, actions, onSelect }: {
       <div className="hero-copy">
         {lastPlayed && <p className="hero-context">{ui.lastPlayed}</p>}
         <GameTitle as="h2" title={game.displayTitle} logoId={game.logoId} />
-        <p className="stage-meta">{metadata}</p>
+        <p className="stage-meta"><PlatformLogo platform={game.platform} size={16} />{metadata}</p>
         <div className="stage-actions">
           {(action || launching) && (
             <button type="button" className="primary" disabled={launching || actions.busy.has(game.gameId)} onClick={() => actions.run(game)}>

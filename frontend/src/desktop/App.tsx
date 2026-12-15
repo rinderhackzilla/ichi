@@ -2,7 +2,7 @@ import { Icon } from './Icons';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { Api, Collection, GameDto, UserPreferences } from '../shared/ipc/api';
-import { countInvisible, defaultLibraryQuery, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
+import { countInvisible, defaultLibraryQuery, otherVersions, preferredQuery, queryLibrary, selectVisibleGames, type LibraryQuery } from '../shared/library/select';
 import { useLibrary, type LibraryData } from '../shared/library/useLibrary';
 import { LanguageProvider, useLanguage, useTranslation } from '../shared/locale';
 import { useSettings } from '../shared/settings';
@@ -238,7 +238,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           console.error(error);
           actions.toast(t('Die Sichtbarkeit konnte nicht gespeichert werden.', 'The visibility could not be saved.'));
         }
-      } : undefined} />
+      } : undefined} otherVersions={data ? otherVersions(game, data.games) : []} onOpenVersion={openGame} />
       {gameSections.map(id => <Fragment key={id}>{renderSection(game, id)}</Fragment>)}
     </div>
   );

@@ -5,6 +5,7 @@ import { formatDuration, useI18n } from '../shared/i18n';
 import { backlogEstimate, libraryStats } from '../shared/library/insights';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { CoverArt } from './CoverArt';
+import { PlatformLogo } from './PlatformLogo';
 
 /** "1.234 h" from minutes; below ten hours with minutes. */
 export function formatHours(minutes: number, language = 'de'): string {
@@ -47,7 +48,7 @@ export function StatsPage({ games, history, mainStory, onOpenGame, onRandom }: {
           <ul className="stats-bars">
             {stats.platforms.map(item => (
               <li key={item.platform}>
-                <span className="stats-bar-label">{sourceName[item.platform]}</span>
+                <span className="stats-bar-label"><PlatformLogo platform={item.platform} size={14} /> {sourceName[item.platform]}</span>
                 <span className="stats-bar" data-platform={item.platform} aria-hidden="true"><span style={{ width: share(item.minutes, topMinutes) }} /></span>
                 <span className="stats-bar-value">{formatHours(item.minutes, language)} · {(item.games === 1 ? t('1 Spiel', '1 game') : t(`${item.games} Spiele`, `${item.games} games`))}</span>
               </li>
@@ -65,7 +66,7 @@ export function StatsPage({ games, history, mainStory, onOpenGame, onRandom }: {
                 <button type="button" data-game-id={game.gameId} onClick={() => onOpenGame(game.gameId)}>
                   <span className="stats-rank">{index + 1}</span>
                   <span className="stats-thumb"><CoverArt coverId={game.coverId} title={game.displayTitle} /></span>
-                  <span className="stats-name">{game.displayTitle}<small>{sourceName[game.platform]}</small></span>
+                  <span className="stats-name">{game.displayTitle}<small><PlatformLogo platform={game.platform} size={12} /> {sourceName[game.platform]}</small></span>
                   <span className="stats-bar" aria-hidden="true"><span style={{ width: share(game.playtimeMinutes ?? 0, topGame) }} /></span>
                   <span className="stats-bar-value">{formatHours(game.playtimeMinutes ?? 0, language)}</span>
                 </button>

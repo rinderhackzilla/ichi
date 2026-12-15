@@ -1078,6 +1078,8 @@ export type UserPreferences_Deserialize = {
 	menuMusic: boolean,
 	musicVolume: number,
 	pageLayouts: PageLayouts_Deserialize,
+	/**  The platform's logo on every cover, so the version is clear at a glance. */
+	platformBadges: boolean,
 };
 
 export type UserPreferences_Serialize = {
@@ -1128,6 +1130,8 @@ export type UserPreferences_Serialize = {
 	menuMusic: boolean,
 	musicVolume: number,
 	pageLayouts: PageLayouts_Serialize,
+	/**  The platform's logo on every cover, so the version is clear at a glance. */
+	platformBadges: boolean,
 };
 
 export type WindowModeChanged = {

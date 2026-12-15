@@ -48,7 +48,7 @@ it('charts the last 28 days on the statistics page', async () => {
   await screen.findAllByRole('listitem');
   fireEvent.click(screen.getByRole('button', { name: 'Statistik' }));
   const activity = await screen.findByRole('region', { name: 'Letzte 28 Tage' });
-  expect(within(activity).getByText(/^2 h 0 min an 2 Tagen/)).toBeTruthy();
+  expect(within(activity).getByText(/^2 h an 2 Tagen/)).toBeTruthy();
   expect(activity.querySelectorAll('.activity-chart li')).toHaveLength(28);
   expect(activity.querySelectorAll('.activity-bar:not([data-empty])')).toHaveLength(2);
 });

@@ -4,6 +4,7 @@ import type { GameDto } from '../shared/ipc/api';
 import { useI18n } from '../shared/i18n';
 import { useTranslation } from '../shared/locale';
 import { CoverArt } from './CoverArt';
+import { PlatformLogo } from './PlatformLogo';
 
 export interface PaletteCommand {
   id: string;
@@ -110,7 +111,7 @@ export function CommandPalette({ games, commands, onOpenGame, onPlayGame, onClos
               {entry.kind === 'game' ? (
                 <>
                   <span className="palette-thumb"><CoverArt coverId={entry.game.coverId} title={entry.game.displayTitle} /></span>
-                  <span className="palette-label">{entry.game.displayTitle}<small>{sourceName[entry.game.platform]}</small></span>
+                  <span className="palette-label">{entry.game.displayTitle}<small><PlatformLogo platform={entry.game.platform} size={12} /> {sourceName[entry.game.platform]}</small></span>
                   <span className="palette-hint">{entry.game.installState === 'installed' ? t('Strg+Enter startet', 'Ctrl+Enter plays') : ''}</span>
                 </>
               ) : (

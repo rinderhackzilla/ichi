@@ -5,6 +5,7 @@ import { useTranslation } from '../shared/locale';
 import { CoverArt, GameTitle, HeroArt } from './CoverArt';
 import { Icon } from './Icons';
 import { launcherOf, type useGameActions } from './useGameActions';
+import { PlatformLogo } from './PlatformLogo';
 
 type Actions = ReturnType<typeof useGameActions>;
 
@@ -18,7 +19,11 @@ function useNow() {
   return now;
 }
 
-export function GameDetails({ game, actions, onBack, onFavorite, onHidden }: { game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void>; onHidden?: (hidden: boolean) => Promise<void> }) {
+export function GameDetails({ game, actions, onBack, onFavorite, onHidden, otherVersions = [], onOpenVersion }: {
+  game: GameDto; actions: Actions; onBack?: () => void; onFavorite?: (favorite: boolean) => Promise<void>; onHidden?: (hidden: boolean) => Promise<void>;
+  /** The same game from other platforms in the library (matched by title). */
+  otherVersions?: GameDto[]; onOpenVersion?: (gameId: string) => void;
+}) {
   const t = useTranslation();
   const { focusFailedText, formatClock, formatDateTime, launchErrorText, missingText, playtimeText, sourceName, status, ui } = useI18n();
   const now = useNow();
@@ -118,11 +123,22 @@ export function GameDetails({ game, actions, onBack, onFavorite, onHidden }: { g
             <div>
               <GameTitle as="h1" title={game.displayTitle} logoId={game.logoId} />
               <p className="stage-meta">
-                {sourceName[game.platform]}
+                <span className="platform-pill" data-platform={game.platform}><PlatformLogo platform={game.platform} size={16} />{game.platform === 'local' ? t('Manuell hinzugefügt', 'Added manually') : t(`${sourceName[game.platform]}-Version`, `${sourceName[game.platform]} version`)}</span>
                 {game.installState === 'installed' && game.status !== 'notInstalled' && game.status !== 'missing' && (
                   <> · <span className="installation">{status.installed}</span></>
                 )}
               </p>
+              {otherVersions.length > 0 && onOpenVersion && (
+                <p className="other-versions">
+                  <span>{t('Auch in deiner Bibliothek:', 'Also in your library:')}</span>
+                  {otherVersions.map(other => (
+                    <button key={other.gameId} type="button" className="platform-pill" data-platform={other.platform} onClick={() => onOpenVersion(other.gameId)}
+                      aria-label={t(`${sourceName[other.platform]}-Version öffnen`, `Open the ${sourceName[other.platform]} version`)}>
+                      <PlatformLogo platform={other.platform} size={14} />{sourceName[other.platform]}{other.installState === 'installed' && <span className="other-installed"> · {t('installiert', 'installed')}</span>}
+                    </button>
+                  ))}
+                </p>
+              )}
             </div>
           </div>
           <div className="detail-actions">

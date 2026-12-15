@@ -3,6 +3,7 @@ import { useI18n } from '../shared/i18n';
 import type { GameDto } from '../shared/ipc/api';
 import { isNotInstalled } from '../shared/library/select';
 import { CoverArt } from './CoverArt';
+import { PlatformLogo } from './PlatformLogo';
 import { ContextMenu } from './Overlays';
 import { primaryAction, type useGameActions } from './useGameActions';
 
@@ -136,6 +137,7 @@ export function GameGrid({ games, actions, onSelect, recent = false, shelf = fal
                 <CoverArt coverId={game.coverId} title={game.displayTitle} />
                 <span className="card-glare" aria-hidden="true" />
                 {game.favorite && <span className="favorite-mark" role="img" aria-label={ui.favorite}>★</span>}
+                {!game.isTechnical && <span className="platform-badge" data-platform={game.platform} aria-hidden="true"><PlatformLogo platform={game.platform} size={14} /></span>}
                 {game.status === 'launching' && <span className="progress card-progress" aria-hidden="true" />}
               </span>
               <span className="card-meta">
@@ -144,7 +146,7 @@ export function GameGrid({ games, actions, onSelect, recent = false, shelf = fal
                   <span className="missing"><span aria-hidden="true">⚠</span> {missingText}</span>
                 )}
                 <GameState game={game} />
-                <span className="source">{recent && game.lastPlayedAt ? `${sourceName[game.platform]} · ${formatAgo(game.lastPlayedAt)}` : sourceName[game.platform]}</span>
+                <span className="source" data-platform={game.platform}><PlatformLogo platform={game.platform} size={12} />{recent && game.lastPlayedAt ? `${sourceName[game.platform]} · ${formatAgo(game.lastPlayedAt)}` : sourceName[game.platform]}</span>
               </span>
             </button>
             {/* Hover play button (creative-foundation.md §4.3), ready only. A pointer shortcut: keyboard and screen readers

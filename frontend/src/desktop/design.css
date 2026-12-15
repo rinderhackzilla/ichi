@@ -179,16 +179,9 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 .friends-tools input { width: min(280px, 40vw); }
 .friend-sources { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; padding: 0; list-style: none; }
 .friend-sources li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--glass-line); border-radius: var(--radius-pill); background: var(--glass-bg); color: var(--color-text-secondary); font-size: 12.5px; }
-.friend-sources li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--color-platform-local); }
 .friend-sources li[data-state=ok] { color: var(--color-text-primary); }
 .friend-sources li[data-state=failed] { border-color: var(--color-status-danger); }
 .friend-sources li[data-state=unsupported], .friend-sources li[data-state=notConnected] { opacity: 0.7; }
-:where(.friend-sources li, .friend-platform)[data-platform=steam]::before { background: var(--color-platform-steam); }
-:where(.friend-sources li, .friend-platform)[data-platform=epic]::before { background: var(--color-platform-epic); }
-:where(.friend-sources li, .friend-platform)[data-platform=gog]::before { background: var(--color-platform-gog); }
-:where(.friend-sources li, .friend-platform)[data-platform=ubisoft]::before { background: var(--color-platform-ubisoft); }
-:where(.friend-sources li, .friend-platform)[data-platform=ea]::before { background: var(--color-platform-ea); }
-:where(.friend-sources li, .friend-platform)[data-platform=battlenet]::before { background: var(--color-platform-battlenet); }
 .friend-group { margin-bottom: 28px; }
 .friend-group > h2 { font: 650 20px/1.2 var(--font-display); }
 .friend-group > h2 span { color: var(--color-text-secondary); font-weight: 400; font-size: 14px; }
@@ -211,7 +204,6 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 .friend-card .friend-status { overflow: hidden; color: var(--color-text-secondary); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .friend-card[data-presence=inGame] .friend-status { color: var(--color-presence-ingame); }
 .friend-platform { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-tertiary); font-size: 12px; }
-.friend-platform::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--color-platform-local); }
 .friend-card .stage-button { flex: none; min-height: 34px; padding: 0 12px; font-size: 12.5px; }
 
 /* ---------- Covers: rounded tiles with focus lift, parallax and glare ---------- */
@@ -591,3 +583,55 @@ main:not(:has(> .banner)) .library-hero { margin-top: 0; }
 .page-section-move button { min-width: 36px; padding: 6px 10px; }
 .link-button { padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; }
 .fullscreen-shell .length-values dd { font-size: 28px; }
+
+/* ---------- Platform logos (ADR-0022): which store's version a game is ---------- */
+.platform-logo { display: inline-block; flex: none; vertical-align: -0.15em; color: var(--color-platform-local); }
+.platform-logo[data-platform=steam] { color: var(--color-platform-steam); }
+.platform-logo[data-platform=epic] { color: var(--color-platform-epic); }
+.platform-logo[data-platform=gog] { color: var(--color-platform-gog); }
+.platform-logo[data-platform=ubisoft] { color: var(--color-platform-ubisoft); }
+.platform-logo[data-platform=ea] { color: var(--color-platform-ea); }
+.platform-logo[data-platform=battlenet] { color: var(--color-platform-battlenet); }
+/* On a cover the mark sits on a dark glass disc in white, so it reads on any artwork. */
+.platform-badge {
+  position: absolute;
+  z-index: 2;
+  inset: 8px auto auto 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  background: var(--color-cover-shade);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: 0 0 0 1px var(--glass-line);
+  pointer-events: none;
+}
+.platform-badge .platform-logo { color: var(--color-stage-text); }
+[data-badges=off] .platform-badge { display: none; }
+.game-list .platform-badge, .recent-rail .platform-badge { display: none; }
+.card-meta .source { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.platform-filters button, .settings-filter-platforms label, .platform-name { display: inline-flex; align-items: center; gap: 7px; }
+.platform-filters button[aria-pressed=false] .platform-logo { opacity: 0.75; }
+.source-row .name .platform-logo, .friend-sources li .platform-logo { margin-right: -2px; }
+.stage-meta > .platform-logo { margin-right: 8px; }
+.stage-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.platform-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  backdrop-filter: var(--glass-filter);
+  color: var(--color-stage-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+button.platform-pill { cursor: pointer; transition: background 160ms var(--ease), border-color 160ms var(--ease); }
+button.platform-pill:hover { border-color: var(--color-accent-line); background: var(--color-accent-soft); }
+.other-versions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--color-stage-text); font-size: 13px; }
+.other-versions .other-installed { color: var(--color-text-secondary); font-weight: 400; }
+.detail-heading .stage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }

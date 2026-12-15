@@ -224,6 +224,8 @@ pub struct UserPreferences {
     pub menu_music: bool,
     pub music_volume: u8,
     pub page_layouts: PageLayouts,
+    /// The platform's logo on every cover, so the version is clear at a glance.
+    pub platform_badges: bool,
 }
 
 impl Default for UserPreferences {
@@ -263,6 +265,7 @@ impl Default for UserPreferences {
             menu_music: false,
             music_volume: 40,
             page_layouts: PageLayouts::default(),
+            platform_badges: true,
         }
     }
 }
@@ -485,6 +488,7 @@ mod tests {
                     PageSection { id: "market".into(), visible: false },
                 ],
             },
+            platform_badges: false,
         };
         assert!(!preferences.starts_fullscreen(&store));
         ichi_core::sources::complete_onboarding(store.conn(), "now").unwrap();

@@ -3,6 +3,7 @@ import { useI18n } from '../shared/i18n';
 import type { Api, Friend, FriendSource, Friends } from '../shared/ipc/api';
 import { useTranslation } from '../shared/locale';
 import { Icon } from './Icons';
+import { PlatformLogo } from './PlatformLogo';
 
 /** Refresh interval of the friends list while ICHI runs (ADR-0020); Steam's Web API is asked twice per refresh. */
 export const FRIENDS_REFRESH_MS = 90_000;
@@ -111,7 +112,7 @@ export function FriendsPage({ friends, onOpenGame, onOpenAccounts }: {
       {data && (
         <ul className="friend-sources" aria-label={t('Plattformen', 'Platforms')}>
           {data.sources.filter(source => source.state !== 'unsupported').map(source => (
-            <li key={source.platform} data-platform={source.platform} data-state={source.state}>{sourceText(source, sourceName[source.platform], t)}</li>
+            <li key={source.platform} data-platform={source.platform} data-state={source.state}><PlatformLogo platform={source.platform} size={14} />{sourceText(source, sourceName[source.platform], t)}</li>
           ))}
           {/* Platforms without a friends connector share one quiet note instead of a chip each. */}
           {(() => {
@@ -142,7 +143,7 @@ export function FriendsPage({ friends, onOpenGame, onOpenAccounts }: {
                     <span className="friend-copy">
                       <strong dir="auto">{friend.name}</strong>
                       <span className="friend-status">{presenceText(friend, t, formatAgo)}</span>
-                      <span className="friend-platform" data-platform={friend.platform}>{sourceName[friend.platform]}</span>
+                      <span className="friend-platform" data-platform={friend.platform}><PlatformLogo platform={friend.platform} size={12} />{sourceName[friend.platform]}</span>
                     </span>
                     {friend.libraryGameId && (
                       <button type="button" className="stage-button" onClick={() => onOpenGame(friend.libraryGameId!)}>

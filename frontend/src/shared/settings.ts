@@ -9,7 +9,7 @@ export const defaultPreferences: UserPreferences = {
   reduceMotion: false, textScale: 'normal', startView: 'home', friendAlerts: true, showStore: true,
   freeGames: true, uiSounds: false, suggestMode: 'mixed', collectionShelves: true, corners: 'standard', coverGlow: false,
   howLongToBeat: true, soundPack: 'builtin:ichi', uiVolume: 60, menuMusic: false, musicVolume: 40,
-  pageLayouts: { start: [], home: [], game: [] },
+  pageLayouts: { start: [], home: [], game: [] }, platformBadges: true,
 };
 
 export function useSettings(api: Api) {

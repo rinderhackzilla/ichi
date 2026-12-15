@@ -4,6 +4,7 @@ import type { GameDto, UserPreferences } from '../shared/ipc/api';
 import { languages, useTranslation } from '../shared/locale';
 import type { useSettings } from '../shared/settings';
 import { PageLayoutSettings } from './PageLayoutSettings';
+import { PlatformLogo } from './PlatformLogo';
 
 export type SettingsCategory = 'general' | 'appearance' | 'library' | 'pages' | 'modules' | 'sources' | 'artwork' | 'controls';
 
@@ -134,6 +135,8 @@ function Appearance({ preferences: p, onChange }: SectionProps) {
         <Choice label={t('Ecken', 'Corners')} value={p.corners} options={[['standard', t('Standard', 'Standard')], ['square', t('Eckig', 'Square')], ['round', t('Rund', 'Round')]]} onChange={corners => onChange({ corners })} />
         <Toggle label={t('Leuchtender Fokus', 'Glowing focus')} hint={t('Cover und Store-Kacheln leuchten in der Akzentfarbe, wenn sie den Fokus haben.', 'Covers and store tiles glow in the accent color when focused.')}
           value={p.coverGlow} onChange={coverGlow => onChange({ coverGlow })} />
+        <Toggle label={t('Plattform-Logo auf Covern', 'Platform logo on covers')} hint={t('Zeigt oben links auf jedem Cover, von welcher Plattform die Version stammt. In der Zeile unter dem Cover und auf der Spielseite steht die Plattform immer.', 'Shows in the top left of every cover which platform the version comes from. The line below the cover and the game page always name the platform.')}
+          value={p.platformBadges} onChange={platformBadges => onChange({ platformBadges })} />
       </Group>
     </>
   );
@@ -157,7 +160,7 @@ function Library({ preferences: p, onChange }: SectionProps) {
             <label key={platform}><input type="checkbox" checked={p.defaultPlatforms.includes(platform)} onChange={event => {
               const defaultPlatforms = event.target.checked ? [...p.defaultPlatforms, platform] : p.defaultPlatforms.filter(item => item !== platform);
               onChange({ defaultPlatforms });
-            }} /> {sourceName[platform]}</label>
+            }} /> <PlatformLogo platform={platform} />{sourceName[platform]}</label>
           ))}
         </fieldset>
         <Toggle label={t('Nur installierte Spiele', 'Installed games only')} value={p.installedOnly} onChange={installedOnly => onChange({ installedOnly })} />
