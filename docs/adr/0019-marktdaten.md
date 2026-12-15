@@ -19,4 +19,4 @@ SteamDB hat keine öffentliche API und untersagt Scraping. Dieselben Zahlen gibt
 - CheapShark kennt keine Euro-Preise; eine Umrechnung ist bewusst nicht eingebaut.
 - Live-Abrufe sind in dieser Umgebung nicht geprüft (Proxy blockiert), nur Parser-Tests mit Beispielantworten.
 - Offen beim PO: Standard an oder aus.
-- Standard bleibt **an** (Entscheidung 2026-12-15 im Rahmen der PO-Freigabe); abschaltbar unter Einstellungen → Online & Hinweise → Marktdaten.
+- Standard bleibt **an** (Entscheidung 2026-12-15 im Rahmen der PO-Freigabe); abschaltbar unter Einstellungen → Module → Marktdaten.

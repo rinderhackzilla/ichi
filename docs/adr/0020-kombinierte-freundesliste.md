@@ -16,4 +16,4 @@
 - Die Liste ist zurzeit eine Steam-Freundesliste mit Platz für weitere Plattformen.
 - Für weitere Plattformen braucht es offizielle Schnittstellen mit eigenen Zugangsdaten.
 - **Nachtrag 2026-12-15:** Der PO hat die Blocker aufgehoben („baue alles so wie du es brauchst“). GOG und Epic bleiben trotzdem draußen: Die Wege über Legendary/Heroic bzw. GOG-Galaxy-Plugins nutzen die in den offiziellen Launchern eingebetteten Client-IDs und -Secrets. Diese gehören Epic und GOG, nicht dem Nutzer; ihre Nutzung würde eine Zugangskontrolle eines Dritten umgehen, die der PO nicht freigeben kann. Sobald Epic oder GOG eine offizielle Schnittstelle mit eigenen Zugangsdaten anbieten, lässt sich die Plattform ohne Umbau ergänzen (Zustand `unsupported` → `ok`).
-- Freunde-Hinweise lassen sich unter Einstellungen → Online & Hinweise abschalten (`friendAlerts`, Standard an).
+- Freunde-Hinweise lassen sich unter Einstellungen → Module abschalten (bis 2026-12-15 „Online & Hinweise“) (`friendAlerts`, Standard an).
