@@ -20,7 +20,7 @@ import { GameMedia, GameStoreInfo, StoreAppPage, type StoreCategory } from './St
 import { DiscoverPage, ownedByTitle } from './Discover';
 import { titleKey } from '../shared/library/select';
 import { GameAchievements } from './Achievements';
-import { LibraryControls, TvLibraryControls } from './LibraryControls';
+import { LibrarySidebar, LibraryToolbar, TvLibraryControls } from './LibraryControls';
 import { isBuiltinPack, playUiSound, useMenuMusic, useUiSounds } from '../shared/sounds';
 import { visibleSections, type SectionId } from '../shared/layout';
 import { SoundSettings, useSoundPacks } from './SoundSettings';
@@ -390,6 +390,10 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const paletteCommands: PaletteCommand[] = [
     ...(fullscreen ? [{ id: 'home', label: ui.home, run: () => navigate('home') }] : [{ id: 'start', label: 'Start', run: openStart }]),
     { id: 'library', label: t('Bibliothek', 'Library'), keywords: 'alle spiele all games', run: () => openLibrary() },
+    { id: 'installed', label: t('Installierte Spiele', 'Installed games'), keywords: 'installiert installed bibliothek library', run: () => {
+      openLibrary();
+      setQueryOverride({ ...query, installedOnly: true, favoritesOnly: false, collection: null, unplayedOnly: false, platforms: [], search: '' });
+    } },
     { id: 'stats', label: t('Statistik', 'Statistics'), keywords: 'spielzeit playtime', run: openStats },
     ...(discoverEnabled ? [{ id: 'store', label: t('Entdecken', 'Discover'), keywords: 'store steam angebote deals neuerscheinungen topseller gratis free', run: () => openStore() }] : []),
     { id: 'surprise', label: t('Überrasch mich (Zufallsspiel)', 'Surprise me (random game)'), keywords: 'zufall random', run: surprise },
@@ -785,9 +789,10 @@ function Library({ games, adapters, sources, collections, preferences, actions, 
         {!fullscreen && <div className="heading-actions">{addManual}</div>}
       </div>
       {manualOnly && <button className="library-scope" type="button" aria-pressed="true" onClick={onClearManual}>{sourceText.groupManual} ×</button>}
-      {allVisible.length > 0 && (fullscreen
-        ? <TvLibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} onSearch={onSearch} onSurprise={onSurprise} />
-        : <LibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} />)}
+      {allVisible.length > 0 && fullscreen && <TvLibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} onSearch={onSearch} onSurprise={onSurprise} />}
+      {/* Monitor: filters in a side column, the grid on the right (Joe, 2026-12-16: "links-rechts teilen", "so wie bei Steam"). */}
+      <LibraryLayout side={!fullscreen && allVisible.length > 0 && <LibrarySidebar games={scoped} collections={collections} query={query} onChange={onQueryChange} />}>
+      {!fullscreen && allVisible.length > 0 && <LibraryToolbar query={query} onChange={onQueryChange} />}
       {visible.length > 0 ? (
         // Two layouts (Joe, 2026-12-15): the monitor keeps the chosen grid or list and the cover size; the TV always
         // shows large covers in a grid, the one layout the controller walks well.
@@ -810,7 +815,19 @@ function Library({ games, adapters, sources, collections, preferences, actions, 
       ) : (
         <Empty games={games} adapters={adapters} sources={sources} scanningText={scanningText} actions={sourceActions} onOpenSources={onOpenSources} />
       )}
+      </LibraryLayout>
     </>
+  );
+}
+
+/** Side column and main area when there is a side column; otherwise just the content. */
+function LibraryLayout({ side, children }: { side: ReactNode; children: ReactNode }) {
+  if (!side) return <>{children}</>;
+  return (
+    <div className="library-layout">
+      {side}
+      <div className="library-main">{children}</div>
+    </div>
   );
 }
 

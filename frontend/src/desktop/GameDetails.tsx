@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatDuration, useI18n } from '../shared/i18n';
 import type { GameDto } from '../shared/ipc/api';
 import { useLanguage, useTranslation } from '../shared/locale';
-import { CoverArt, CoverGlow, GameTitle, glowSource, HeroArt } from './CoverArt';
+import { CoverGlow, GameTitle, glowSource, HeroArt } from './CoverArt';
 import { Icon } from './Icons';
 import { canOpenInstallPage, launcherOf, type useGameActions } from './useGameActions';
 import { PlatformLogo } from './PlatformLogo';
@@ -125,41 +125,42 @@ export function GameDetails({ game, actions, onBack, onFavorite, onHidden, other
   return (
     <section className="details" data-game-id={game.gameId} aria-label={game.displayTitle}>
       <CoverGlow src={glowSource(game)} />
-      <div className="game-stage detail-stage">
+      {/* Same stage as the Start hero (Joe, 2026-12-16: "eine gemeinsame Sprache"): artwork across the window with its
+          gradient, a context line, the wordmark, one fact line and the actions. */}
+      <div className="start-hero detail-stage" data-status={game.status}>
         <HeroArt heroId={game.heroId} coverId={game.coverId} />
         {onBack && (
           <button type="button" className="stage-button detail-back" onClick={onBack}>
             <Icon name="back" />{t('Zurück', 'Back')}
           </button>
         )}
-        <div className="stage-content">
-          <div className="detail-heading">
-            <CoverArt coverId={game.coverId} />
-            <div>
-              <GameTitle as="h1" title={game.displayTitle} logoId={game.logoId} />
-              <p className="stage-meta">
-                <span className="platform-pill" data-platform={game.platform}><PlatformLogo platform={game.platform} size={16} />{game.platform === 'local' ? t('Manuell hinzugefügt', 'Added manually') : t(`${sourceName[game.platform]}-Version`, `${sourceName[game.platform]} version`)}</span>
-                {/* Identity line: where it comes from, whether it can start, and how much it was played. */}
-                {game.status === 'running' ? <span className="installation running"><span className="live-dot" aria-hidden="true" />{ui.running}</span>
-                  : game.status === 'notInstalled' ? <span className="installation owned">{status.notInstalled}</span>
-                    : game.installState === 'installed' && game.status !== 'missing' && <span className="installation">{status.installed}</span>}
-                {!game.isTechnical && game.playtimeMinutes != null && game.playtimeMinutes > 0 && <span>{t(`${formatDuration(game.playtimeMinutes)} gespielt`, `${formatDuration(game.playtimeMinutes)} played`)}</span>}
-                {game.lastPlayedAt && <span>{t(`zuletzt ${formatAgo(game.lastPlayedAt)}`, `last played ${formatAgo(game.lastPlayedAt)}`)}</span>}
-              </p>
-              {otherVersions.length > 0 && onOpenVersion && (
-                <p className="other-versions">
-                  <span>{t('Auch in deiner Bibliothek:', 'Also in your library:')}</span>
-                  {otherVersions.map(other => (
-                    <button key={other.gameId} type="button" className="platform-pill" data-platform={other.platform} onClick={() => onOpenVersion(other.gameId)}
-                      aria-label={t(`${sourceName[other.platform]}-Version öffnen`, `Open the ${sourceName[other.platform]} version`)}>
-                      <PlatformLogo platform={other.platform} size={14} />{sourceName[other.platform]}{other.installState === 'installed' && <span className="other-installed"> · {t('installiert', 'installed')}</span>}
-                    </button>
-                  ))}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="detail-actions">
+        <div className="start-hero-copy">
+          <p className="hero-context">
+            {game.status === 'running' && <span className="live-dot" aria-hidden="true" />}
+            <PlatformLogo platform={game.platform} size={16} />
+            {game.platform === 'local' ? t('Manuell hinzugefügt', 'Added manually') : t(`${sourceName[game.platform]}-Version`, `${sourceName[game.platform]} version`)}
+          </p>
+          <GameTitle as="h1" title={game.displayTitle} logoId={game.logoId} />
+          <p className="stage-meta detail-meta">
+            {/* Identity line: whether it can start, and how much it was played. */}
+            {game.status === 'running' ? <span className="installation running">{ui.running}</span>
+              : game.status === 'notInstalled' ? <span className="installation owned">{status.notInstalled}</span>
+                : game.installState === 'installed' && game.status !== 'missing' && <span className="installation">{status.installed}</span>}
+            {!game.isTechnical && game.playtimeMinutes != null && game.playtimeMinutes > 0 && <span>{t(`${formatDuration(game.playtimeMinutes)} gespielt`, `${formatDuration(game.playtimeMinutes)} played`)}</span>}
+            {game.lastPlayedAt && <span>{t(`zuletzt ${formatAgo(game.lastPlayedAt)}`, `last played ${formatAgo(game.lastPlayedAt)}`)}</span>}
+          </p>
+          {otherVersions.length > 0 && onOpenVersion && (
+            <p className="other-versions">
+              <span>{t('Auch in deiner Bibliothek:', 'Also in your library:')}</span>
+              {otherVersions.map(other => (
+                <button key={other.gameId} type="button" className="platform-pill" data-platform={other.platform} onClick={() => onOpenVersion(other.gameId)}
+                  aria-label={t(`${sourceName[other.platform]}-Version öffnen`, `Open the ${sourceName[other.platform]} version`)}>
+                  <PlatformLogo platform={other.platform} size={14} />{sourceName[other.platform]}{other.installState === 'installed' && <span className="other-installed"> · {t('installiert', 'installed')}</span>}
+                </button>
+              ))}
+            </p>
+          )}
+          <div className="stage-actions detail-actions">
             <div className="detail-primary">{primary}</div>
             {!game.isTechnical && (
               <button type="button" className="stage-button round-action favorite-action" aria-label={ui.favorite} aria-pressed={game.favorite} disabled={!onFavorite || savingFavorite} onClick={async () => {

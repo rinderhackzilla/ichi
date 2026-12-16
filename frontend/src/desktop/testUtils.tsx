@@ -9,8 +9,10 @@ export function openSources() {
 }
 
 /** The platform filter sits behind the "Plattform" menu of the library controls. */
+/** The platforms sit in the library's side column on the monitor; the TV has no menu either. Kept for older tests. */
 export function openPlatformFilter() {
-  fireEvent.click(screen.getByRole('button', { name: /^Plattform/ }));
+  const menu = screen.queryByRole('button', { name: /^Plattform/ });
+  if (menu && !screen.queryByRole('group', { name: 'Plattformen' })) fireEvent.click(menu);
 }
 
 export function renderLibrary(ui: ReactElement) {

@@ -7,7 +7,6 @@ import { useLanguage, useTranslation } from '../shared/locale';
 import { GameShelf } from './GameGrid';
 import { Icon } from './Icons';
 import { PlatformLogo } from './PlatformLogo';
-import { Rail } from './Rail';
 import { useStoreValue } from './Store';
 import type { useGameActions } from './useGameActions';
 
@@ -82,7 +81,11 @@ export function giveawayTitle(title: string): string {
   return title.replace(/\s*\((?:steam|epic games|epic|gog|ubisoft|ea|battle\.net|itch\.io|drm-free)\)\s*/i, ' ').replace(/\s+giveaway$/i, '').trim() || title;
 }
 
-/** The giveaway cards of "Gerade gratis" (Start and Discover share them), one scrolling row per store. */
+/**
+ * The giveaways of "Gerade gratis" (Start and Discover share them). Joe, 2026-12-16: the cards looked like
+ * "AI slop", so this is a plain list: one column per store side by side, one quiet row per game
+ * (title left, end date right, the usual price struck under the title). No pills, glows or gradients.
+ */
 export function FreeGameList({ items, onOpen }: { items: Giveaway[]; onOpen: (id: number) => void }) {
   const t = useTranslation();
   const language = useLanguage();
@@ -95,34 +98,37 @@ export function FreeGameList({ items, onOpen }: { items: Giveaway[]; onOpen: (id
         return (
           <section key={group.platform ?? 'other'} className="free-group" data-platform={group.platform ?? 'other'} aria-label={name}>
             <h4 className="free-group-head">
-              {group.platform && <PlatformLogo platform={group.platform} size={18} />}
+              {group.platform && <PlatformLogo platform={group.platform} size={16} />}
               <span>{name}</span>
-              <span className="free-group-count">{group.items.length}</span>
             </h4>
-            <Rail className="free-list" label={t(`Gratis bei ${name}`, `Free on ${name}`)}>
+            <ul className="free-list">
               {group.items.map(item => {
                 const left = item.endsAt ? daysLeft(item.endsAt) : null;
+                const soon = left !== null && left <= 2;
                 return (
                   <li key={item.id}>
-                    <button type="button" className="free-game" data-platform={group.platform ?? 'other'} onClick={() => onOpen(item.id)}>
-                      <strong>{giveawayTitle(item.title)}</strong>
-                      <span className="free-game-meta">
-                        <span className="free-game-price">{t('Gratis', 'Free')}</span>
-                        {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
+                    <button type="button" className="free-game" onClick={() => onOpen(item.id)}>
+                      <span className="free-game-title">
+                        <strong>{giveawayTitle(item.title)}</strong>
+                        {(item.worth || (group.platform === null && item.stores.length > 0)) && (
+                          <span className="free-game-meta">
+                            {item.worth && <s aria-label={t(`Sonst ${item.worth}`, `Usually ${item.worth}`)}>{item.worth}</s>}
+                            {group.platform === null && item.stores.length > 0 && <span>{item.stores.join(', ')}</span>}
+                          </span>
+                        )}
                       </span>
-                      <span className="free-game-end" data-soon={left !== null && left <= 2 || undefined}>
+                      <span className="free-game-end" data-soon={soon || undefined}>
                         {item.endsAt
-                          ? left !== null && left <= 2
+                          ? soon
                             ? t(left <= 0 ? 'endet heute' : left === 1 ? 'endet morgen' : 'noch 2 Tage', left <= 0 ? 'ends today' : left === 1 ? 'ends tomorrow' : '2 days left')
                             : t(`bis ${date.format(new Date(item.endsAt))}`, `until ${date.format(new Date(item.endsAt))}`)
                           : t('ohne Enddatum', 'no end date')}
                       </span>
-                      {group.platform === null && item.stores.length > 0 && <span className="free-game-store">{item.stores.join(', ')}</span>}
                     </button>
                   </li>
                 );
               })}
-            </Rail>
+            </ul>
           </section>
         );
       })}

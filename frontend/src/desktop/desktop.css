@@ -658,7 +658,7 @@ main:not(:has(> .banner)) .start-hero { margin-top: calc(-1 * (var(--nav-height)
 .store-features li { padding: 3px 10px; border: 1px solid var(--color-line-strong); color: var(--color-text-secondary); font-size: 12px; }
 .store-side .stage-button { justify-self: start; border-radius: 0; }
 .store-header { width: clamp(180px, 22vw, 320px); aspect-ratio: 460 / 215; object-fit: cover; }
-.store-app .game-stage > .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.store-app .detail-stage > .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* ---------- Motion and responsive ---------- */
 @media (prefers-reduced-motion: reduce) {

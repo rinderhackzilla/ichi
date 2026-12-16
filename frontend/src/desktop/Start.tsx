@@ -86,12 +86,15 @@ function Discover({ api, store, freeGames, onOpen, onAll }: {
           </nav>
         )}
       </div>
-      {store && (featured === undefined
-        ? <p className="store-note">{t('Steam Store wird geladen …', 'Loading Steam Store…')}</p>
-        : featured === null
-          ? <p className="store-note">{t('Der Steam Store ist gerade nicht erreichbar. Deine Bibliothek ist davon nicht betroffen.', 'The Steam Store is not reachable right now. Your library is not affected.')}</p>
-          : featured.specials.length > 0 && <StoreShelf title={t('Angebote', 'Specials')} items={featured.specials.slice(0, 12)} onOpen={onOpen} onAll={() => onAll('specials')} />)}
-      {freeGames && <FreeGames api={api} enabled />}
+      {/* Deals on the left, the free games as a quiet list on the right (Joe, 2026-12-16: "links-rechts teilen"). */}
+      <div className="discover-split">
+        {store && (featured === undefined
+          ? <p className="store-note">{t('Steam Store wird geladen …', 'Loading Steam Store…')}</p>
+          : featured === null
+            ? <p className="store-note">{t('Der Steam Store ist gerade nicht erreichbar. Deine Bibliothek ist davon nicht betroffen.', 'The Steam Store is not reachable right now. Your library is not affected.')}</p>
+            : featured.specials.length > 0 && <StoreShelf title={t('Angebote', 'Specials')} items={featured.specials.slice(0, 12)} onOpen={onOpen} onAll={() => onAll('specials')} />)}
+        {freeGames && <FreeGames api={api} enabled />}
+      </div>
     </section>
   );
 }

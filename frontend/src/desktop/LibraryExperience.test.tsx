@@ -27,7 +27,7 @@ it('combines platform, installed and favorite filters and preserves the query in
   fireEvent.click(platforms.getByRole('button', { name: 'Epic Games' }));
   fireEvent.click(platforms.getByRole('button', { name: 'Manuell' }));
   expect(titles(grid())).toEqual(['Zeta', 'Beta', 'Gamma']);
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Installiert' }));
+  fireEvent.click(within(screen.getByRole('group', { name: 'Anzeigen' })).getByRole('button', { name: 'Installiert' }));
   fireEvent.click(screen.getByRole('button', { name: 'Favoriten' }));
   expect(titles(grid())).toEqual(['Gamma']);
   expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
@@ -49,9 +49,8 @@ it('shares artwork, launch and persistent favorite actions between the library a
   const images = screen.getByRole('region', { name: 'Eigenes Spiel' }).querySelectorAll('img:not(.cover-glow img)');
   // The page's colour wash is made from the small cover.
   expect(document.querySelector('.cover-glow img')?.getAttribute('src')).toBe('http://ichi-img.localhost/cover-local/w300');
-  expect(Array.from(images, img => img.getAttribute('src'))).toEqual([
-    'http://ichi-img.localhost/hero-local/original', 'http://ichi-img.localhost/cover-local/w300',
-  ]);
+  // The page opens with the same hero header as Home: hero art, no separate cover.
+  expect(Array.from(images, img => img.getAttribute('src'))).toEqual(['http://ichi-img.localhost/hero-local/original']);
   expect(detail.getByText('Installiert')).toBeTruthy();
   expect(detail.getByText('45 min · in ICHI erfasst')).toBeTruthy();
   fireEvent.click(detail.getByRole('button', { name: 'Favorit' }));
@@ -179,4 +178,35 @@ it('searches titles, sorts by playtime or date added and shows a clear empty sta
   fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
   await waitFor(() => expect(titles(grid())).toHaveLength(3));
   expect((search as HTMLInputElement).value).toBe('');
+});
+
+it('shows the installed games directly from the side column and from the quick search, like Steam', async () => {
+  const api = createMockApi({ games: [
+    mockGame({ gameId: 'a', displayTitle: 'Alpha', installState: 'installed' }),
+    mockGame({ gameId: 'b', displayTitle: 'Beta', status: 'notInstalled', installState: 'notInstalled' }),
+  ] });
+  renderLibrary(<App api={api} />);
+  await screen.findByRole('list', { name: 'Alle Spiele' });
+  const scope = within(screen.getByRole('group', { name: 'Anzeigen' }));
+  expect(scope.getByRole('button', { name: 'Alle' }).textContent).toBe('Alle2');
+  expect(scope.getByRole('button', { name: 'Installiert' }).textContent).toBe('Installiert1');
+  fireEvent.click(scope.getByRole('button', { name: 'Installiert' }));
+  expect(titles(grid())).toEqual(['Alpha']);
+  fireEvent.click(scope.getByRole('button', { name: 'Alle' }));
+  expect(titles(grid())).toEqual(['Alpha', 'Beta']);
+
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+  fireEvent.click(await screen.findByRole('option', { name: /Installierte Spiele/ }));
+  await waitFor(() => expect(titles(grid())).toEqual(['Alpha']));
+  expect(within(screen.getByRole('group', { name: 'Anzeigen' })).getByRole('button', { name: 'Installiert' }).getAttribute('aria-pressed')).toBe('true');
+});
+
+it('opens a game page with the same hero header as Start: context line with the platform, wordmark or title', async () => {
+  renderLibrary(<App api={createMockApi({ games: [mockGame({ gameId: 's', displayTitle: 'Hades', platform: 'steam', heroId: 'hero-s' })] })} />);
+  fireEvent.click(await screen.findByRole('button', { name: /Hades/ }));
+  const page = screen.getByRole('region', { name: 'Hades' });
+  const stage = page.querySelector('.start-hero.detail-stage');
+  expect(stage).toBeTruthy();
+  expect(stage?.querySelector('.hero-context')?.textContent).toContain('Steam-Version');
+  expect(within(page).getByRole('heading', { level: 1, name: 'Hades' })).toBeTruthy();
 });

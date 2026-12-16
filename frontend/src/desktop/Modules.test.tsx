@@ -20,9 +20,11 @@ it('lists free games on Start with the GamerPower credit and opens an offer', as
     settings: { preferences: { ...defaultPreferences, freeGames: true }, version: '0.1.0', fullscreen: false } });
   render(<App api={api} />);
   const section = within(await screen.findByRole('region', { name: 'Gerade gratis' }));
-  // Grouped by store: the Epic group carries its name and how many offers it has.
+  // Grouped by store, each store a plain list (no scrolling card rail; Joe, 2026-12-16).
   const epic = section.getByRole('heading', { name: /Epic/ });
   expect(epic.closest('[data-platform]')?.getAttribute('data-platform')).toBe('epic');
+  expect(epic.closest('section')?.querySelector('ul.free-list')).toBeTruthy();
+  expect(epic.closest('section')?.querySelector('.rail-arrow, .free-game-price')).toBeNull();
   expect(section.getByText('$19.99').tagName).toBe('S');
   expect(section.getByText(/GamerPower\.com/)).toBeTruthy();
   fireEvent.click(section.getByRole('button', { name: /Gratis Abenteuer/ }));
@@ -61,8 +63,8 @@ it('puts a game into a new collection, shows it as a shelf on Start and filters 
   expect(await screen.findByText('Eine Sammlung mit diesem Namen gibt es schon.')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Bibliothek' }));
-  // Collections are views of the library next to "Alle Spiele" and "Favoriten".
-  fireEvent.click(within(await screen.findByRole('group', { name: 'Ansicht' })).getByRole('button', { name: 'Koop' }));
+  // Collections are views of the library, listed in its side column under "Sammlungen".
+  fireEvent.click(within(await screen.findByRole('group', { name: 'Sammlungen' })).getByRole('button', { name: 'Koop' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: /Beta/ })).toBeNull());
   expect(screen.getByRole('button', { name: /Alpha/ })).toBeTruthy();
 

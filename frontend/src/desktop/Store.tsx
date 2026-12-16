@@ -4,6 +4,7 @@ import { useI18n } from '../shared/i18n';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { CoverGlow } from './CoverArt';
 import { Icon } from './Icons';
+import { PlatformLogo } from './PlatformLogo';
 import { MarketPanel } from './Market';
 import { Rail } from './Rail';
 
@@ -185,22 +186,17 @@ export function StoreAppPage({ api, appId, findOwned, onBack, onOpenGame, onErro
   return (
     <section className="details store-app" aria-label={details?.name ?? 'Steam Store'}>
       <CoverGlow src={details?.headerImage ?? art} />
-      <div className="game-stage detail-stage">
+      <div className="start-hero detail-stage">
         <span className="hero-art" aria-hidden="true">{art && <img src={art} alt="" decoding="async" />}</span>
         <button type="button" className="stage-button detail-back" onClick={onBack}><Icon name="back" />{t('Zurück', 'Back')}</button>
-        <div className="stage-content">
-          <div className="detail-heading">
-            {details?.headerImage && <img className="store-header" src={details.headerImage} alt="" decoding="async" />}
-            <div>
-              <p className="hero-context">{t('Aus dem Steam Store', 'From the Steam Store')}</p>
-              <h1 className="stage-title">{details?.name ?? (details === null ? t('Nicht verfügbar', 'Not available') : t('Wird geladen …', 'Loading…'))}</h1>
-              <p className="stage-meta">
-                {details?.isFree ? t('Kostenlos', 'Free') : details?.price && (details.discountPercent ? `${details.price} (−${details.discountPercent} %)` : details.price)}
-                {owned && <span className="owned-mark"><span className="signet" aria-hidden="true" />{t(`In deiner Bibliothek (${sourceName[owned.platform]})`, `In your library (${sourceName[owned.platform]})`)}</span>}
-              </p>
-            </div>
-          </div>
-          <div className="detail-actions">
+        <div className="start-hero-copy">
+          <p className="hero-context"><PlatformLogo platform="steam" size={16} />{t('Aus dem Steam Store', 'From the Steam Store')}</p>
+          <h1 className="stage-title">{details?.name ?? (details === null ? t('Nicht verfügbar', 'Not available') : t('Wird geladen …', 'Loading…'))}</h1>
+          <p className="stage-meta">
+            {details?.isFree ? t('Kostenlos', 'Free') : details?.price && (details.discountPercent ? `${details.price} (−${details.discountPercent} %)` : details.price)}
+            {owned && <span className="owned-mark"><span className="signet" aria-hidden="true" />{t(`In deiner Bibliothek (${sourceName[owned.platform]})`, `In your library (${sourceName[owned.platform]})`)}</span>}
+          </p>
+          <div className="stage-actions">
             {owned && onOpenGame && <button type="button" className="primary" onClick={() => onOpenGame(owned.gameId)}>{t('Zur Spielseite', 'Go to game page')}</button>}
             <button type="button" className={owned && onOpenGame ? 'stage-button' : 'primary'} onClick={openSteam}>
               {owned && onOpenGame && <Icon name="external" />}{t('Im Steam Store öffnen', 'Open in Steam Store')}

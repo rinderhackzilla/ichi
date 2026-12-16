@@ -218,8 +218,10 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
           <div className="discover-title"><h1>{t('Entdecken', 'Discover')}</h1></div>
         </header>
         <p className="discover-off">{t('Persönliche Empfehlungen brauchen den Steam Store. Er ist in den Einstellungen ausgeschaltet.', 'Personal recommendations need the Steam Store. It is switched off in Settings.')}</p>
-        {freeSection}
-        {pick}
+        <div className="discover-split">
+          {freeSection}
+          {pick}
+        </div>
       </div>
     );
   }
@@ -276,8 +278,11 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
         </DiscoverSection>
       )}
 
-      {freeSection}
-      {pick}
+      {/* Left and right instead of one more full-width band (Joe, 2026-12-16): the free games beside the library pick. */}
+      <div className="discover-split">
+        {freeSection}
+        {pick}
+      </div>
 
       {folds > 0 && (
         <div className="discover-more">

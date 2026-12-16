@@ -391,34 +391,22 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 /* Modules (ADR-0021): free games, collections */
 .free-games { margin: 8px 0 32px; }
 .free-games > h2 { margin: 0 0 12px; font: 700 22px/1.2 var(--font-display); }
-/* Round 3: one row per store, the store's logo and colour on its heading and cards. */
-.free-groups { display: grid; gap: 18px; }
-.free-group { --store-color: var(--color-text-secondary); }
-.free-group[data-platform=steam] { --store-color: var(--color-platform-steam); }
-.free-group[data-platform=epic] { --store-color: var(--color-platform-epic); }
-.free-group[data-platform=gog] { --store-color: var(--color-platform-gog); }
-.free-group[data-platform=ubisoft] { --store-color: var(--color-platform-ubisoft); }
-.free-group[data-platform=ea] { --store-color: var(--color-platform-ea); }
-.free-group[data-platform=battlenet] { --store-color: var(--color-platform-battlenet); }
-.free-group-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--color-text-primary); font: 650 14px/1.2 var(--font); }
-.free-group-head .platform-logo { color: var(--store-color); }
-.free-group-count { min-width: 20px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--color-state-hover); color: var(--color-text-secondary); font-size: 11.5px; text-align: center; font-variant-numeric: tabular-nums; }
-.free-list > li { flex: 0 0 clamp(220px, 17vw, 270px); }
+/* Round 5: plain list, stores side by side in columns (Joe: the cards looked like "AI slop"). */
+.free-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px clamp(28px, 4vw, 56px); align-items: start; }
+.free-group-head { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 0 10px; border-bottom: 1px solid var(--color-line-subtle); color: var(--color-text-secondary); font: 600 13px/1.2 var(--font); }
+.free-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.free-list > li + li { border-top: 1px solid var(--color-line-subtle); }
 .free-game {
-  display: grid; align-content: start; justify-items: start; gap: 8px; width: 100%; height: 100%; min-height: 112px; padding: 14px 16px;
-  border: 1px solid var(--glass-line); border-radius: var(--radius-lg);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--store-color) 18%, var(--color-bg-surface)), var(--color-bg-surface) 70%);
-  box-shadow: inset 3px 0 var(--store-color); color: var(--color-text-primary); font-weight: 400; text-align: start;
-  transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
+  display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-height: 0; padding: 12px 8px; margin: 0 -8px; width: calc(100% + 16px);
+  border: 0; border-radius: var(--radius-md); background: transparent; box-shadow: none; color: var(--color-text-primary); font-weight: 400; text-align: start;
 }
-.free-game:hover:not(:disabled), .free-game:focus-visible { background: linear-gradient(150deg, color-mix(in srgb, var(--store-color) 26%, var(--color-bg-surface)), var(--color-bg-surface) 70%); transform: translateY(-2px); box-shadow: inset 3px 0 var(--store-color), var(--lift-shadow); }
-.free-game strong { display: -webkit-box; overflow: hidden; font: 650 15px/1.3 var(--font); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.free-game-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; color: var(--color-text-secondary); font-size: 13px; }
-.free-game-meta s { color: var(--color-text-tertiary); }
-.free-game-price { padding: 2px 9px; border-radius: var(--radius-pill); background: var(--color-primary-bg); color: var(--color-primary-text); font-weight: 650; }
-.free-game-end { color: var(--color-text-tertiary); font-size: 12px; }
+.free-game:hover:not(:disabled), .free-game:focus-visible { background: var(--color-state-hover); transform: none; box-shadow: none; }
+.free-game-title { display: grid; gap: 3px; min-width: 0; }
+.free-game strong { overflow: hidden; font: 550 15px/1.35 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.free-game-meta { display: flex; gap: 10px; color: var(--color-text-tertiary); font-size: 12.5px; }
+.free-game-meta s { color: inherit; }
+.free-game-end { flex: none; color: var(--color-text-tertiary); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .free-game-end[data-soon] { color: var(--color-status-warning); font-weight: 600; }
-.free-game-store { color: var(--color-text-tertiary); font-size: 12px; }
 .free-games-credit { margin: 10px 0 0; color: var(--color-text-tertiary); font-size: 12px; }
 .collection-picker { margin: 0 0 24px; }
 .collection-picker > summary {
@@ -576,14 +564,6 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
     radial-gradient(120% 70% at 70% 0%, transparent, color-mix(in srgb, var(--color-bg-canvas) 45%, transparent) 70%),
     linear-gradient(to bottom, color-mix(in srgb, var(--color-bg-canvas) 15%, transparent), var(--color-bg-canvas) 92%);
 }
-/* Over the wash the stage is see-through, so the artwork's colours run on below it instead of stopping at a band. */
-.details:has(> .cover-glow[data-ready]) > .detail-stage { background: transparent; }
-.details:has(> .cover-glow[data-ready]) > .detail-stage > .hero-art { background: transparent; }
-.details:has(> .cover-glow[data-ready]) > .detail-stage > .hero-art::after {
-  background:
-    linear-gradient(90deg, var(--color-stage-shadow), var(--color-stage-translucent) 32%, transparent 78%),
-    linear-gradient(0deg, color-mix(in srgb, var(--color-bg-canvas) 40%, transparent) 0%, transparent 59%);
-}
 [data-transparency=reduced] .cover-glow img { filter: blur(60px) saturate(1.2); opacity: 0.35; }
 .fullscreen-shell .cover-glow { display: none; }
 @media (prefers-reduced-motion: reduce) { .cover-glow { transition: none; } }
@@ -653,9 +633,6 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .text-menu select { min-height: 32px; padding: 0 22px 0 2px; border: 0; background: transparent; color: var(--color-text-primary); font-weight: 600; }
 .chevron { width: 7px; height: 7px; margin: -3px 2px 0 2px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); }
 .filter-menu { position: relative; }
-.filter-menu .platform-filters { position: absolute; z-index: 20; top: calc(100% + 8px); left: -8px; display: grid; min-width: 220px; }
-.filter-menu .platform-filters button { justify-content: flex-start; gap: 10px; }
-.filter-menu .platform-filters .check { margin-left: auto; color: var(--color-text-primary); }
 
 /* Page heading actions are quiet text buttons, not pills. */
 .heading-actions button, .surprise, .manual-add { min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: var(--color-text-secondary); font-weight: 600; }
@@ -718,12 +695,6 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 /* ---------- Library (2026-12-15): the continuation of Home ----------
    Views as underlined tabs (all games, favorites, collections), then one toolbar: search, installed, platform, sort.
    The grid keeps the Home covers; large libraries render in steps while scrolling (GameGrid `incremental`). */
-.library-controls { display: grid; gap: 18px; margin: 16px 0 30px; }
-.library-views { display: flex; gap: 26px; overflow-x: auto; border-bottom: 1px solid var(--color-line-subtle); scrollbar-width: none; }
-.library-views button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 1px; border: 0; border-radius: 0; background: none; color: var(--color-text-secondary); font-size: 15px; font-weight: 600; white-space: nowrap; }
-.library-views button:hover:not(:disabled) { background: none; color: var(--color-text-primary); }
-.library-views button[aria-pressed=true] { color: var(--color-text-primary); box-shadow: inset 0 -2px var(--color-text-primary); }
-.library-views button:focus-visible { outline-offset: -2px; }
 .view-star { color: var(--color-status-warning); font-size: 13px; }
 .library-search { position: relative; display: flex; flex: 1 1 300px; align-items: center; gap: 10px; max-width: 440px; min-height: 40px; padding: 0 12px; border-radius: var(--radius-md); background: var(--color-state-hover); color: var(--color-text-tertiary); }
 .library-search:focus-within { background: var(--color-state-selected); color: var(--color-text-secondary); box-shadow: 0 0 0 2px var(--color-focus); }
@@ -1118,3 +1089,56 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .settings-more[open] > summary .icon { transform: rotate(180deg); }
 .settings-more-hint { color: var(--color-text-tertiary); font-weight: 500; font-size: 12.5px; }
 .settings-note { max-width: 72ch; }
+
+/* Game pages share the Start hero (Joe, 2026-12-16): same artwork bleed, gradient, context line, wordmark, fact line
+   and buttons. Only the height differs, because no shelf rises into the foot of a game page. */
+.details > .start-hero.detail-stage { grid-column: 1 / -1; min-height: clamp(420px, 66dvh, 760px); margin-bottom: clamp(36px, 5dvh, 56px); padding-bottom: clamp(44px, 7dvh, 80px); }
+.details > .start-hero.detail-stage:has(> .hero-fallback) { min-height: clamp(300px, 42dvh, 460px); }
+.details > .start-hero .start-hero-copy { max-width: min(640px, 56vw); }
+.details > .start-hero .stage-logo:not([hidden]) { max-width: min(520px, 100%); max-height: clamp(96px, 20dvh, 200px); }
+.detail-meta > * + *::before { content: '·'; margin-right: 8px; color: var(--color-text-tertiary); }
+.start-hero .detail-actions { align-items: center; }
+.start-hero .detail-primary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.start-hero .stage-actions .round-action { width: 42px; min-width: 0; padding: 0; font-size: 19px; border-radius: var(--radius-pill); }
+.start-hero .hero-context .platform-logo { opacity: 0.9; }
+.start-hero .other-versions { margin: 0; }
+/* Over the cover's colour wash the stage stays see-through, so the colours run on instead of stopping at a band;
+   the left shadow keeps the text readable, the image itself fades out at its foot. */
+.details:has(> .cover-glow[data-ready]) > .start-hero > .hero-art { background: transparent; }
+.details:has(> .cover-glow[data-ready]) > .start-hero > .hero-art::after {
+  background: linear-gradient(90deg, var(--color-stage-shadow) 0%, var(--color-stage-translucent) 38%, transparent 72%);
+}
+.start-hero .detail-back { min-height: 36px; padding: 0 10px 0 6px; border: 0; background: transparent; backdrop-filter: none; }
+
+/* Round 5: the library as two columns (Joe: "links-rechts teilen", installed games "so wie bei Steam"). */
+.library-layout { display: grid; grid-template-columns: clamp(200px, 15vw, 240px) minmax(0, 1fr); gap: clamp(28px, 3.4vw, 52px); align-items: start; margin-top: 20px; }
+.library-side { position: sticky; top: calc(var(--nav-height, 64px) + 16px); display: grid; gap: 26px; max-height: calc(100dvh - var(--nav-height, 64px) - 32px); overflow-y: auto; scrollbar-width: thin; }
+.side-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border-radius: var(--radius-md); background: var(--color-state-hover); }
+.side-scope button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 0; padding: 8px 12px; border: 0; border-radius: calc(var(--radius-md) - 3px); background: transparent; color: var(--color-text-secondary); font: 600 14px/1.2 var(--font); }
+.side-scope button:hover:not(:disabled) { background: transparent; color: var(--color-text-primary); }
+.side-scope button[aria-pressed=true] { background: var(--color-state-selected); color: var(--color-text-primary); box-shadow: inset 0 1px 0 var(--glass-rim); }
+.side-scope .side-count { margin: 0; color: var(--color-text-tertiary); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; }
+.side-group { display: grid; gap: 1px; }
+.side-head { margin: 0 0 6px; padding: 0 10px; color: var(--color-text-tertiary); font: 600 12px/1.2 var(--font); letter-spacing: 0.02em; }
+.side-group button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); font: 500 14px/1.2 var(--font); text-align: start; }
+.side-group button:hover:not(:disabled) { background: var(--color-state-hover); color: var(--color-text-primary); }
+.side-group button[aria-pressed=true] { background: var(--color-state-selected); color: var(--color-text-primary); }
+.side-group .side-count { margin-left: auto; color: var(--color-text-tertiary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.library-main { min-width: 0; }
+.library-main > .library-filters { margin: 0 0 24px; }
+@media (max-width: 880px) {
+  .library-layout { grid-template-columns: minmax(0, 1fr); }
+  .library-side { position: static; max-height: none; grid-auto-flow: row; }
+}
+
+/* Round 5: two areas side by side where they are of different kinds (deals | free games, free games | library pick). */
+.discover-split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: clamp(28px, 4vw, 64px); align-items: start; margin-bottom: clamp(40px, 6dvh, 64px); }
+.discover-split:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
+.discover-split:empty { display: none; }
+.discover-split > *, .discover .discover-split > *, .discover-page .discover-split > * { min-width: 0; margin-bottom: 0; }
+.discover-split:has(> :nth-child(2)) > .free-games .free-groups { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (min-width: 1101px) { .discover-split:has(> :nth-child(2)) > .discover-pick { grid-template-columns: minmax(0, 1fr); align-self: start; gap: 14px; margin: 0; padding: 14px; }
+.discover-split:has(> :nth-child(2)) > .discover-pick .pick-actions { justify-content: flex-start; } }
+@media (max-width: 1100px) {
+  .discover-split { grid-template-columns: minmax(0, 1fr); }
+}

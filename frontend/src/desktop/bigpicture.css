@@ -248,10 +248,11 @@
 .fullscreen-shell .pick-copy h2 { font-size: clamp(24px, 2vw, 32px); }
 .fullscreen-shell .pick-label, .fullscreen-shell .pick-meta { font-size: 15px; }
 .fullscreen-shell .pick-actions button { min-height: 52px; padding: 0 22px; font-size: 16px; }
-.fullscreen-shell .free-list > li { flex-basis: clamp(300px, 22vw, 380px); }
-.fullscreen-shell .free-game { min-height: 132px; padding: 18px 20px; }
-.fullscreen-shell .free-game strong { font-size: 18px; }
-.fullscreen-shell .free-game:focus-visible { transform: scale(1.04); outline: 4px solid var(--color-focus); outline-offset: 4px; }
+.fullscreen-shell .free-groups { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.fullscreen-shell .free-game { padding: 18px 12px; }
+.fullscreen-shell .free-game strong { font-size: 20px; }
+.fullscreen-shell .free-game-end, .fullscreen-shell .free-game-meta { font-size: 15px; }
+.fullscreen-shell .free-game:focus-visible { outline: 4px solid var(--color-focus); outline-offset: 2px; }
 .fullscreen-shell .free-group-head { font-size: 17px; }
 .fullscreen-shell .discover-credit { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {

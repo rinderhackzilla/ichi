@@ -212,7 +212,7 @@ describe('onboarding and sources', () => {
     expect(screen.getByText('0 Min · laut Steam')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Spielen' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Installiert' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Anzeigen' })).getByRole('button', { name: 'Installiert' }));
     expect(screen.queryByText('Gekauftes Spiel')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Filter zurücksetzen' }));
     expect(screen.getByRole('button', { name: /Gekauftes Spiel/ })).toBeTruthy();
