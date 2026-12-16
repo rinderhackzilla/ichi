@@ -212,11 +212,6 @@ function Modules({ preferences: p, onChange, sounds }: SectionProps & { sounds?:
           hint={t('Steam, Epic, GOG und andere Shops; „Ansehen“ öffnet die Aktion im Browser.', 'Steam, Epic, GOG and other stores; “View” opens the offer in your browser.')}
           value={p.freeGames} onChange={freeGames => onChange({ freeGames })} />
       </Group>
-      <Group title={t('Freunde', 'Friends')}>
-        <Toggle label={t('Hinweis, wenn Freunde online kommen oder ein Spiel starten', 'Notice when friends come online or start a game')}
-          hint={t('Höchstens drei Hinweise auf einmal.', 'At most three notices at a time.')}
-          value={p.friendAlerts} onChange={friendAlerts => onChange({ friendAlerts })} />
-      </Group>
       <Group title={t('Sammlungen', 'Collections')} note={t('Idee aus TabMaster und Deck-Shelves. Sammlungen bleiben lokal in ICHI.', 'Idea from TabMaster and Deck-Shelves. Collections stay local in ICHI.')}>
         <Toggle label={t('Sammlungen als Regale auf Start und im Vollbild', 'Collections as shelves on Start and in fullscreen')}
           value={p.collectionShelves} onChange={collectionShelves => onChange({ collectionShelves })} />

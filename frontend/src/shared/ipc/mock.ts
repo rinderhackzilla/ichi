@@ -1,4 +1,4 @@
-import type { Achievement, Api, Collection, CollectionSave, FreeGames, SoundPacks, Friends, MarketInfo, SettingsDto, SteamWishEntry, StoreDetails, StoreFeatured, StoreTarget } from './api';
+import type { Achievement, Api, Collection, CollectionSave, FreeGames, SoundPacks, MarketInfo, SettingsDto, SteamWishEntry, StoreDetails, StoreFeatured, StoreTarget } from './api';
 import { defaultPreferences } from '../settings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform } from './types';
 
@@ -75,7 +75,6 @@ export interface MockData {
   market: MarketInfo;
   /** The Steam wishlist; `null`: no Steam account; an Error: reading fails. */
   steamWishlist: SteamWishEntry[] | null | Error;
-  friends: Friends;
   sessions: PlaySession[];
   freeGames: FreeGames;
   collections: Collection[];
@@ -102,7 +101,6 @@ export function createMockApi(initial: Partial<MockData> = {}) {
     storeCatalog: {},
     market: { enabled: true, steamAppId: null, currentPlayers: null, prices: null },
     steamWishlist: null,
-    friends: { friends: [], sources: [] },
     sessions: [],
     freeGames: { enabled: true, items: [] },
     collections: [],
@@ -180,8 +178,6 @@ export function createMockApi(initial: Partial<MockData> = {}) {
       soundPacks: async () => (calls.push(['soundPacks']), data.soundPacks),
       openSoundFolder: async () => void calls.push(['openSoundFolder']),
     },
-    friendsList: async () => data.friends,
-    steamPrivacyOpen: async () => void calls.push(['steamPrivacyOpen']),
     store: {
       featured: async () => data.featured,
       details: async (target: StoreTarget) => {

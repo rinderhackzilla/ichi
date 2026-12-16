@@ -78,7 +78,7 @@ it('groups the modules in settings and renames and deletes collections there', a
   await screen.findByRole('region', { name: 'Weiterspielen' });
   fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }));
   fireEvent.click(within(screen.getByRole('navigation', { name: 'Einstellungskategorien' })).getByRole('button', { name: 'Module' }));
-  for (const name of ['Marktdaten', 'Gratis-Spiele', 'Sammlungen', 'Spielvorschläge', 'Klänge im Vollbild', 'Freunde', 'Store']) {
+  for (const name of ['Marktdaten', 'Gratis-Spiele', 'Sammlungen', 'Spielvorschläge', 'Klänge im Vollbild', 'Store']) {
     expect(screen.getByRole('region', { name })).toBeTruthy();
   }
   const suggest = screen.getByRole('combobox', { name: 'Vorschlagsart' });

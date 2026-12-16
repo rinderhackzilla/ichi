@@ -50,7 +50,6 @@
 .fullscreen-shell .nav-item .icon { display: none; }
 .fullscreen-shell .nav-item[aria-current] { box-shadow: none; background: var(--color-state-selected); color: var(--color-text-primary); }
 .fullscreen-shell .nav-item:focus-visible { outline: none; background: var(--color-primary-bg); color: var(--color-primary-text); transform: scale(1.06); box-shadow: var(--lift-shadow); }
-.fullscreen-shell .nav-count { margin-left: 6px; }
 .fullscreen-shell .mode-action .icon { display: block; }
 .fullscreen-shell .mode-action .label { display: none; }
 .fullscreen-shell .mode-action { width: 48px; padding: 0; }
@@ -100,9 +99,6 @@
 .fullscreen-shell :where(button, select, input, a, [tabindex]):focus-visible { outline-width: 3px; outline-offset: 3px; box-shadow: 0 0 0 8px var(--color-accent-glow); }
 .fullscreen-shell .page-heading h1 { font-size: clamp(30px, 2.8vw, 44px); }
 .fullscreen-shell .settings-row { min-height: 64px; }
-.fullscreen-shell .friend-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
-.fullscreen-shell .friend-card { padding: 18px 20px; }
-.fullscreen-shell .friend-card:focus-within { transform: scale(1.03); box-shadow: var(--lift-shadow); }
 .fullscreen-shell .market-value { font-size: 34px; }
 .fullscreen-shell .game-stage { min-height: clamp(420px, 64dvh, 760px); }
 .fullscreen-shell main:not(:has(> .banner)) .game-stage { margin-top: calc(-1 * (var(--nav-height) + var(--page-top))); padding-top: calc(var(--nav-height) + var(--page-top) + 24px); }
@@ -147,7 +143,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bp-ambient img { animation: none; }
-  .fullscreen-shell .nav-item:focus-visible, .fullscreen-shell .friend-card:focus-within, .fullscreen-shell .recent-rail .game-card:focus-visible .card-media { transform: none; }
+  .fullscreen-shell .nav-item:focus-visible, .fullscreen-shell .recent-rail .game-card:focus-visible .card-media { transform: none; }
   .fullscreen-shell .game-rail { scroll-behavior: auto; }
 }
 .fullscreen-shell .search-action { width: 48px; padding: 0; justify-content: center; }
@@ -197,8 +193,8 @@
 /* Statistics at couch distance: larger totals and rows; cards keep the shared edge. */
 .fullscreen-shell .stats-totals dd { font-size: clamp(34px, 2.8vw, 46px); }
 .fullscreen-shell .stats-totals > div[data-weight=lead] dd { font-size: clamp(60px, 5.4vw, 92px); }
-.fullscreen-shell .stats-more > summary, .fullscreen-shell .friend-offline > summary { min-height: 56px; padding: 0 26px; font-size: 18px; }
-.fullscreen-shell .stats-more > summary:focus-visible, .fullscreen-shell .friend-offline > summary:focus-visible { outline-width: 4px; }
+.fullscreen-shell .stats-more > summary { min-height: 56px; padding: 0 26px; font-size: 18px; }
+.fullscreen-shell .stats-more > summary:focus-visible { outline-width: 4px; }
 .fullscreen-shell .stats-days button, .fullscreen-shell .stats-game-progress button { min-height: 68px; padding: 8px 0; font-size: 16px; }
 .fullscreen-shell .stats-covers button, .fullscreen-shell .stats-feature { min-height: 0; padding: 0; }
 .fullscreen-shell .stats-feature { min-height: 340px; padding: 28px; }

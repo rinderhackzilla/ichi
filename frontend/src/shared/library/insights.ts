@@ -1,6 +1,5 @@
 // Library statistics, the random pick and friend changes (pure functions; the views live in desktop/).
 import type { GameDto, Platform } from '../ipc/api';
-import type { Friend } from '../ipc/api';
 
 const DAY_MS = 86_400_000;
 
@@ -86,23 +85,3 @@ export function pickRandomGame(all: GameDto[], random: () => number = Math.rando
 
 const FORGOTTEN_DAYS = 30;
 
-export interface FriendChange {
-  friend: Friend;
-  kind: 'online' | 'startedGame';
-}
-
-const friendKey = (friend: Friend) => `${friend.platform}:${friend.id}`;
-const isOn = (friend: Friend) => friend.presence !== 'offline';
-
-/** What changed between two refreshes worth a quiet note: someone came online or started a game. */
-export function friendChanges(before: Friend[], after: Friend[]): FriendChange[] {
-  const previous = new Map(before.map(friend => [friendKey(friend), friend]));
-  const changes: FriendChange[] = [];
-  for (const friend of after) {
-    const old = previous.get(friendKey(friend));
-    if (!old) continue; // new in the list: no news, e.g. after connecting an account
-    if (friend.presence === 'inGame' && friend.game && (old.presence !== 'inGame' || old.game !== friend.game)) changes.push({ friend, kind: 'startedGame' });
-    else if (isOn(friend) && !isOn(old)) changes.push({ friend, kind: 'online' });
-  }
-  return changes;
-}

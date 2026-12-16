@@ -154,3 +154,12 @@ it('shows everyday settings first and folds rarely changed ones', async () => {
   expect(within(effects).getByRole('combobox', { name: 'Ecken' })).toBeTruthy();
   expect(screen.getByRole('combobox', { name: 'Farbschema' }).closest('details')).toBeNull();
 });
+
+it('has no friends page or friends settings', async () => {
+  renderLibrary(<App api={createMockApi()} />);
+  await screen.findByText('Beispielspiel', { selector: 'strong' });
+  expect(navigation().queryByRole('button', { name: /Freunde/ })).toBeNull();
+  openSettings();
+  openCategory(/^Module$/);
+  expect(screen.queryByRole('region', { name: 'Freunde' })).toBeNull();
+});

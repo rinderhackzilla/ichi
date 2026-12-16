@@ -1,5 +1,5 @@
 import { commands, events } from './generated/bindings';
-import type { AchievementDto_Serialize, AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, FriendsDto_Serialize, PageLayouts_Serialize, WishlistEntryDto_Serialize, SoundPacksDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
+import type { AchievementDto_Serialize, AddInput_Deserialize, CollectionDto, CollectionSaveDto_Serialize, FolderKind, FreeGamesDto_Serialize, PageLayouts_Serialize, WishlistEntryDto_Serialize, SoundPacksDto_Serialize, Language, ManualOverlapDetected, MarketInfoDto_Serialize, SettingsDto, StoreDetailsDto_Serialize, StoreFeaturedDto_Serialize, StoreItemDto_Serialize, UserPreferences } from './generated/bindings';
 import type { AccountStatusChanged, AccountStatusDto, AdapterStatusDto, AppStatusDto, GameDto, PickedFolder, Platform, PlaySession, SessionEnded, SourceDto, SourceMode, SourcePart, SourcePlatform, SourceSuggestionDto } from './types';
 
 export type * from './types';
@@ -9,7 +9,6 @@ export type Achievement = AchievementDto_Serialize;
 export type StoreFeatured = StoreFeaturedDto_Serialize;
 export type StoreDetails = StoreDetailsDto_Serialize;
 export type MarketInfo = MarketInfoDto_Serialize;
-export type Friends = FriendsDto_Serialize;
 export type SteamWishEntry = WishlistEntryDto_Serialize;
 export type FreeGames = FreeGamesDto_Serialize;
 export type Giveaway = FreeGames['items'][number];
@@ -18,8 +17,6 @@ export type CollectionSave = CollectionSaveDto_Serialize;
 export type SoundPacks = SoundPacksDto_Serialize;
 export type SoundPack = SoundPacks['packs'][number];
 export type PageLayouts = PageLayouts_Serialize;
-export type Friend = Friends['friends'][number];
-export type FriendSource = Friends['sources'][number];
 /** Exactly one of both: a library game or a Steam store app. */
 export type StoreTarget = { gameId: string } | { appId: number };
 
@@ -30,10 +27,6 @@ export interface Api {
   manual: typeof manualApi;
   store: typeof storeApi;
   modules: typeof modulesApi;
-  /** ADR-0020: combined friends list of all connected accounts that allow it. */
-  friendsList(): Promise<Friends>;
-  /** Opens Steam's privacy settings in the Steam client (fixed page), e.g. to make the friends list visible. */
-  steamPrivacyOpen(): Promise<void>;
   libraryList(): Promise<GameDto[]>;
   adapterStatusList(): Promise<AdapterStatusDto[]>;
   appStatus(): Promise<AppStatusDto>;
@@ -152,8 +145,6 @@ export const api: Api = {
   modules: modulesApi,
   manual: manualApi,
   store: storeApi,
-  friendsList: () => unwrap(commands.friendsList()),
-  steamPrivacyOpen: () => complete(commands.steamPrivacyOpen()),
   libraryList: () => unwrap(commands.libraryList()),
   adapterStatusList: () => unwrap(commands.adapterStatusList()),
   appStatus: () => unwrap(commands.appStatus()),

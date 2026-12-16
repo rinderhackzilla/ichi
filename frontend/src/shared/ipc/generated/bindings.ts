@@ -109,8 +109,6 @@ export const commands = {
 	/**  Shows the sound folder in Explorer. */
 	soundFolderOpen: (options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("sound_folder_open", undefined, options)),
 	friendsList: (options?: InvokeOptions) => typedError<FriendsDto_Serialize, IpcError_Serialize>(__TAURI_INVOKE("friends_list", undefined, options)),
-	/**  Opens Steam's privacy settings so the user can make their friends list visible (2026-12-16). */
-	steamPrivacyOpen: (options?: InvokeOptions) => typedError<null, IpcError_Serialize>(__TAURI_INVOKE("steam_privacy_open", undefined, options)),
 };
 
 /** Events */

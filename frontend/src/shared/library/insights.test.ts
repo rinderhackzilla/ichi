@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Friend } from '../ipc/api';
 import { mockGame } from '../ipc/mock';
-import { friendChanges, libraryStats, pickRandomGame } from './insights';
+import { libraryStats, pickRandomGame } from './insights';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const daysAgo = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
@@ -65,16 +64,5 @@ describe('pickRandomGame', () => {
     expect(pickRandomGame(pool, () => 0.5, NOW, undefined, 'random')?.gameId).toBe('yesterday');
     // no backlog left: falls back to every candidate
     expect(pickRandomGame(pool.slice(1), () => 0.01, NOW, undefined, 'backlog')?.gameId).toBe('yesterday');
-  });
-});
-
-describe('friendChanges', () => {
-  const friend = (id: string, presence: Friend['presence'], game: string | null = null): Friend =>
-    ({ platform: 'steam', id, name: id, avatar: null, presence, game, libraryGameId: null, lastOnlineAt: null });
-
-  it('reports friends who came online or started a game', () => {
-    const before = [friend('a', 'offline'), friend('b', 'online'), friend('c', 'inGame', 'X'), friend('d', 'online')];
-    const after = [friend('a', 'online'), friend('b', 'inGame', 'Y'), friend('c', 'inGame', 'X'), friend('d', 'offline'), friend('new', 'online')];
-    expect(friendChanges(before, after).map(c => [c.friend.id, c.kind])).toEqual([['a', 'online'], ['b', 'startedGame']]);
   });
 });

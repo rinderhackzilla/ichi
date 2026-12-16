@@ -96,8 +96,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             module_commands::collection_set_game,
             module_commands::sound_packs_list,
             module_commands::sound_folder_open,
-            friends_commands::friends_list,
-            friends_commands::steam_privacy_open
+            friends_commands::friends_list
         ])
         .events(collect_events![
             ipc::LibraryChanged,

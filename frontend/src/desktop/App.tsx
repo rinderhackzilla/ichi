@@ -8,13 +8,11 @@ import { LanguageProvider, useLanguage, useTranslation } from '../shared/locale'
 import { useSettings } from '../shared/settings';
 import { useAppearance } from '../shared/appearance';
 import { Ambient, Clock, HintBar, useGamepadConnected } from './BigPicture';
-import { FriendsPage, isOnline, useFriends } from './Friends';
 import { MarketPanel } from './Market';
 import { GameHistoryPanel } from './History';
 import { CommandPalette, usePaletteShortcut, type PaletteCommand } from './Palette';
 import { StatsPage } from './Stats';
-import { friendChanges, pickRandomGame } from '../shared/library/insights';
-import type { Friend } from '../shared/ipc/api';
+import { pickRandomGame } from '../shared/library/insights';
 import { sendKey, useGamepad, useSpatialNavigation, type PadAction } from './spatial';
 import { GameGrid } from './GameGrid';
 import { Start } from './Start';
@@ -38,9 +36,9 @@ import { useGameActions } from './useGameActions';
 import { useSourceActions, type SourceActions } from './useSourceActions';
 
 type Actions = ReturnType<typeof useGameActions>;
-type View = 'library' | 'settings' | 'home' | 'store' | 'friends' | 'stats';
+type View = 'library' | 'settings' | 'home' | 'store' | 'stats';
 /** Fullscreen sections in shoulder-button order (LB/RB). */
-const FULLSCREEN_TABS: View[] = ['home', 'library', 'friends', 'stats', 'store', 'settings'];
+const FULLSCREEN_TABS: View[] = ['home', 'library', 'stats', 'store', 'settings'];
 
 /** Where the user is: everything the way back has to restore. */
 interface Place {
@@ -197,7 +195,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     if (id !== selectedId) remember();
     setSelectedId(id);
     setStoreApp(null);
-    if (view === 'settings' || view === 'friends' || view === 'stats' || view === 'store') setView('library');
+    if (view === 'settings' || view === 'stats' || view === 'store') setView('library');
   };
   const closeGame = () => {
     if (!goBack()) setSelectedId(null);
@@ -238,22 +236,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const sourceProblem = data?.adapters.some((a) => a.state !== 'ok') ?? false; // ES-4: only added platforms have a status
   // ES-1: the core decides; never in read-only mode, because nothing could be saved.
   const onboardingSources = onboardingDone === false && canEditSources ? data?.sources : null;
-  const friends = useFriends(api, onboardingDone === true);
-  const onlineFriends = friends.data?.friends.filter(isOnline).length ?? 0;
-  const friendsKnown = friends.data?.sources.some(source => source.state === 'ok') ?? false;
-  const knownFriends = useRef<Friend[] | null>(null);
-  useEffect(() => {
-    const list = friends.data?.friends;
-    if (!list) return;
-    const before = knownFriends.current;
-    knownFriends.current = list;
-    if (!before || !preferences.friendAlerts) return;
-    friendChanges(before, list).slice(0, 3).forEach(({ friend, kind }) => {
-      const game = friend.game ?? '';
-      actions.toast(kind === 'startedGame' ? t(`${friend.name} spielt jetzt ${game}.`, `${friend.name} is now playing ${game}.`) : t(`${friend.name} ist online.`, `${friend.name} is online.`), 'info', undefined,
-        friend.libraryGameId ? { label: t('Zum Spiel', 'Go to game'), run: () => openGame(friend.libraryGameId!) } : undefined);
-    });
-  }, [friends.data]);
   useAppearance(preferences, fullscreen);
   useSpatialNavigation(shell, fullscreen);
   // ADR-0022: sound packs and menu music in the fullscreen mode.
@@ -393,7 +375,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   };
   const exitFullscreen = () => void changeMode(false);
   const openHome = () => void changeMode(true);
-  const openFriends = () => navigate('friends');
   const openStats = () => navigate('stats');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
@@ -409,7 +390,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   const paletteCommands: PaletteCommand[] = [
     ...(fullscreen ? [{ id: 'home', label: ui.home, run: () => navigate('home') }] : [{ id: 'start', label: 'Start', run: openStart }]),
     { id: 'library', label: t('Bibliothek', 'Library'), keywords: 'alle spiele all games', run: () => openLibrary() },
-    { id: 'friends', label: t('Freunde', 'Friends'), keywords: 'online', run: openFriends },
     { id: 'stats', label: t('Statistik', 'Statistics'), keywords: 'spielzeit playtime', run: openStats },
     ...(discoverEnabled ? [{ id: 'store', label: t('Entdecken', 'Discover'), keywords: 'store steam angebote deals neuerscheinungen topseller gratis free', run: () => openStore() }] : []),
     { id: 'surprise', label: t('Überrasch mich (Zufallsspiel)', 'Surprise me (random game)'), keywords: 'zufall random', run: surprise },
@@ -605,12 +585,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
               <Icon name="store" /><span className="label">{t('Entdecken', 'Discover')}</span>
             </button>
           )}
-          {onboardingDone === true && (
-            <button type="button" className="nav-item" aria-current={view === 'friends' ? 'page' : undefined} title={t('Freunde', 'Friends')} onClick={openFriends}>
-              <Icon name="friends" /><span className="label">{t('Freunde', 'Friends')}</span>
-              {friendsKnown && onlineFriends > 0 && <span className="nav-count" aria-label={t(`${onlineFriends} online`, `${onlineFriends} online`)}>{onlineFriends}</span>}
-            </button>
-          )}
           {fullscreen && onboardingDone === true && (
             <button type="button" className="nav-item" aria-current={view === 'stats' ? 'page' : undefined} title={t('Statistik', 'Statistics')} onClick={openStats}>
               <Icon name="stats" /><span className="label">{t('Statistik', 'Statistics')}</span>
@@ -689,9 +663,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           />
         ) : view === 'stats' ? (
           data ? <StatsPage api={api} games={data.games} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
-        ) : view === 'friends' ? (
-          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={visitSources}
-            onOpenSteamPrivacy={() => void api.steamPrivacyOpen().catch(() => actions.toast(t('Steam konnte nicht geöffnet werden.', 'Steam could not be opened.')))} />
         ) : view === 'store' ? (
           <>
             {data && (
