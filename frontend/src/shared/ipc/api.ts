@@ -32,6 +32,8 @@ export interface Api {
   modules: typeof modulesApi;
   /** ADR-0020: combined friends list of all connected accounts that allow it. */
   friendsList(): Promise<Friends>;
+  /** Opens Steam's privacy settings in the Steam client (fixed page), e.g. to make the friends list visible. */
+  steamPrivacyOpen(): Promise<void>;
   libraryList(): Promise<GameDto[]>;
   adapterStatusList(): Promise<AdapterStatusDto[]>;
   appStatus(): Promise<AppStatusDto>;
@@ -151,6 +153,7 @@ export const api: Api = {
   manual: manualApi,
   store: storeApi,
   friendsList: () => unwrap(commands.friendsList()),
+  steamPrivacyOpen: () => complete(commands.steamPrivacyOpen()),
   libraryList: () => unwrap(commands.libraryList()),
   adapterStatusList: () => unwrap(commands.adapterStatusList()),
   appStatus: () => unwrap(commands.appStatus()),

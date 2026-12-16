@@ -10,6 +10,7 @@ import { AchievementOverview } from './Achievements';
 import { CoverArt, HeroArt } from './CoverArt';
 import { artworkUrl } from '../shared/ipc/artwork';
 import { ActivityOverview, useRecentSessions, type ActivityRange } from './History';
+import { Icon } from './Icons';
 import { PlatformLogo } from './PlatformLogo';
 
 /** "1.234 h" from minutes; below ten hours with minutes. */
@@ -30,8 +31,10 @@ function perGame(sessions: PlaySession[]) {
   return [...rows.values()];
 }
 
-/** Days shown in "Verlauf" before "Älteren Verlauf anzeigen". */
-const HISTORY_DAYS = 7;
+/** Days shown in "Verlauf" before "Älteren Verlauf anzeigen"; the rest of the history waits folded. */
+const HISTORY_DAYS = 3;
+/** Most played games shown next to the leading one. */
+const TOP_COVERS = 5;
 
 export function StatsPage({ api, games, onOpenGame, onRandom }: { api: Api; games: GameDto[]; onOpenGame: (gameId: string) => void; onRandom: () => void }) {
   const t = useTranslation();
@@ -67,13 +70,13 @@ export function StatsPage({ api, games, onOpenGame, onRandom }: { api: Api; game
             <h1 id="stats-title">{t('Statistik', 'Statistics')}</h1>
             <button type="button" className="stage-button" onClick={onRandom}>{t('Überrasch mich', 'Surprise me')}</button>
           </div>
+          {/* One number leads (the total), two follow smaller; installed and favorites are a quiet line. */}
           <dl className="stats-totals">
-            <div><dt>{t('Gespielt insgesamt', 'Total playtime')}</dt><dd>{formatHours(stats.totalMinutes, language)}</dd></div>
+            <div data-weight="lead"><dt>{t('Gespielt insgesamt', 'Total playtime')}</dt><dd>{formatHours(stats.totalMinutes, language)}</dd></div>
             <div><dt>{t('Angespielt', 'Played')}</dt><dd>{played.toLocaleString(language)}</dd><small>{t(`von ${stats.games.toLocaleString(language)} Spielen`, `of ${stats.games.toLocaleString(language)} games`)}</small></div>
-            <div><dt>{t('Installiert', 'Installed')}</dt><dd>{stats.installed.toLocaleString(language)}</dd></div>
             <div><dt>{t('Nie gespielt', 'Never played')}</dt><dd>{stats.neverPlayed.toLocaleString(language)}</dd><small>{stats.games ? t(`${Math.round((stats.neverPlayed / stats.games) * 100)} % der Bibliothek`, `${Math.round((stats.neverPlayed / stats.games) * 100)} % of the library`) : ''}</small></div>
-            <div><dt>{t('Favoriten', 'Favorites')}</dt><dd>{stats.favorites.toLocaleString(language)}</dd></div>
           </dl>
+          <p className="stats-facts">{t(`${stats.installed.toLocaleString(language)} installiert · ${stats.favorites.toLocaleString(language)} ${stats.favorites === 1 ? 'Favorit' : 'Favoriten'}`, `${stats.installed.toLocaleString(language)} installed · ${stats.favorites.toLocaleString(language)} ${stats.favorites === 1 ? 'favorite' : 'favorites'}`)}</p>
         </div>
       </section>
 
@@ -92,7 +95,7 @@ export function StatsPage({ api, games, onOpenGame, onRandom }: { api: Api; game
               </span>
             </button>
             <ol className="stats-covers" start={2}>
-              {stats.mostPlayed.slice(1).map((game, index) => (
+              {stats.mostPlayed.slice(1, 1 + TOP_COVERS).map((game, index) => (
                 <li key={game.gameId}>
                   <button type="button" data-game-id={game.gameId} onClick={() => onOpenGame(game.gameId)}>
                     <span className="stats-cover"><CoverArt coverId={game.coverId} title={game.displayTitle} /><span className="stats-rank">{index + 2}</span></span>
@@ -142,28 +145,32 @@ export function StatsPage({ api, games, onOpenGame, onRandom }: { api: Api; game
 
       <AchievementOverview api={api} games={stats.mostPlayed} onOpenGame={onOpenGame} />
 
-      {stats.platforms.length > 0 && (
-        <section className="stats-section" aria-labelledby="stats-platforms">
-          <div className="section-head"><h2 id="stats-platforms">{t('Nach Plattform', 'By platform')}</h2></div>
-          <ul className="stats-bars">
-            {stats.platforms.map(item => (
-              <li key={item.platform}>
-                <span className="stats-bar-label"><PlatformLogo platform={item.platform} size={14} /> {sourceName[item.platform]}</span>
-                <span className="stats-bar" data-platform={item.platform} aria-hidden="true"><span style={{ width: share(item.minutes, topPlatform) }} /></span>
-                <span className="stats-bar-value">{formatHours(item.minutes, language)} · {(item.games === 1 ? t('1 Spiel', '1 game') : t(`${item.games} Spiele`, `${item.games} games`))}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* Secondary views wait behind one quiet row, like "Mehr zum Spiel" on the game page. */}
+      <details className="stats-more">
+        <summary>{t('Mehr Statistik', 'More statistics')}<span className="game-more-hint">{t('Plattformen, lange nicht gespielt, neu', 'Platforms, not played in a while, new')}</span><Icon name="chevron" /></summary>
+        {stats.platforms.length > 0 && (
+          <section className="stats-section" aria-labelledby="stats-platforms">
+            <div className="section-head"><h2 id="stats-platforms">{t('Nach Plattform', 'By platform')}</h2></div>
+            <ul className="stats-bars">
+              {stats.platforms.map(item => (
+                <li key={item.platform}>
+                  <span className="stats-bar-label"><PlatformLogo platform={item.platform} size={14} /> {sourceName[item.platform]}</span>
+                  <span className="stats-bar" data-platform={item.platform} aria-hidden="true"><span style={{ width: share(item.minutes, topPlatform) }} /></span>
+                  <span className="stats-bar-value">{formatHours(item.minutes, language)} · {(item.games === 1 ? t('1 Spiel', '1 game') : t(`${item.games} Spiele`, `${item.games} games`))}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      <div className="stats-columns">
-        <CoverShelf title={t('Lange nicht gespielt', 'Not played in a while')} empty={t('Alles in letzter Zeit gespielt.', 'Everything was played recently.')}
-          games={stats.forgotten} note={game => game.lastPlayedAt ? formatAgo(game.lastPlayedAt) : ''} onOpenGame={onOpenGame} />
-        <CoverShelf title={t('Neu in der Bibliothek', 'New in the library')} empty={t('In den letzten 30 Tagen kam nichts dazu.', 'Nothing was added in the last 30 days.')}
-          games={stats.recentlyAdded} note={game => formatAgo(game.addedAt)} onOpenGame={onOpenGame} />
-      </div>
-      <p className="stats-note">{t('Spielzeit laut Plattform, sonst von ICHI erfasst. Ausgeblendete Spiele und technische Komponenten zählen nicht mit.', 'Playtime from the platform, otherwise tracked by ICHI. Hidden games and technical components are not counted.')}</p>
+        <div className="stats-columns">
+          <CoverShelf title={t('Lange nicht gespielt', 'Not played in a while')} empty={t('Alles in letzter Zeit gespielt.', 'Everything was played recently.')}
+            games={stats.forgotten} note={game => game.lastPlayedAt ? formatAgo(game.lastPlayedAt) : ''} onOpenGame={onOpenGame} />
+          <CoverShelf title={t('Neu in der Bibliothek', 'New in the library')} empty={t('In den letzten 30 Tagen kam nichts dazu.', 'Nothing was added in the last 30 days.')}
+            games={stats.recentlyAdded} note={game => formatAgo(game.addedAt)} onOpenGame={onOpenGame} />
+        </div>
+        <p className="stats-note">{t('Spielzeit laut Plattform, sonst von ICHI erfasst. Ausgeblendete Spiele und technische Komponenten zählen nicht mit.', 'Playtime from the platform, otherwise tracked by ICHI. Hidden games and technical components are not counted.')}</p>
+      </details>
     </div>
   );
 }

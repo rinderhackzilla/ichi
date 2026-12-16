@@ -4,6 +4,7 @@ import type { GameDto, UserPreferences } from '../shared/ipc/api';
 import { languages, useTranslation } from '../shared/locale';
 import type { useSettings } from '../shared/settings';
 import { PageLayoutSettings } from './PageLayoutSettings';
+import { Icon } from './Icons';
 import { PlatformLogo } from './PlatformLogo';
 
 export type SettingsCategory = 'general' | 'appearance' | 'library' | 'pages' | 'modules' | 'sources' | 'artwork' | 'controls';
@@ -83,6 +84,16 @@ function Group({ title, note, children }: { title: string; note?: string; childr
   );
 }
 
+/** Rarely changed settings of a category wait behind one quiet row, so the first view shows what matters. */
+function More({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <details className="settings-more">
+      <summary>{title}<span className="settings-more-hint">{hint}</span><Icon name="chevron" /></summary>
+      <div className="settings-groups">{children}</div>
+    </details>
+  );
+}
+
 function General({ preferences: p, onChange }: SectionProps) {
   const t = useTranslation();
   return (
@@ -125,19 +136,21 @@ function Appearance({ preferences: p, onChange }: SectionProps) {
         ]} onChange={textScale => onChange({ textScale })} />
         <Choice label={t('Covergröße', 'Cover size')} value={p.coverSize} options={[[ 'comfortable', t('Normal', 'Regular')], ['compact', t('Kompakt', 'Compact')]]} onChange={coverSize => onChange({ coverSize })} />
       </Group>
-      <Group title={t('Effekte', 'Effects')}>
-        <Toggle label={t('Transparenz reduzieren', 'Reduce transparency')} hint={t('Ersetzt Glasflächen durch feste Flächen; spart Leistung auf schwachen Grafikkarten.', 'Replaces glass surfaces with solid ones; saves performance on weak graphics.')}
-          value={p.reduceTransparency} onChange={reduceTransparency => onChange({ reduceTransparency })} />
-        <Toggle label={t('Bewegung reduzieren', 'Reduce motion')} hint={t('Keine Animationen und Übergänge, auch wenn Windows sie erlaubt.', 'No animations or transitions, even when Windows allows them.')}
-          value={p.reduceMotion} onChange={reduceMotion => onChange({ reduceMotion })} />
-      </Group>
-      <Group title={t('Stil-Patches', 'Style patches')} note={t('Kleine Anpassungen nach dem Vorbild der CSS-Loader-Patches; Catppuccin und Rosé Pine stehen unter MIT-Lizenz.', 'Small tweaks modelled on CSS Loader patches; Catppuccin and Rosé Pine are MIT licensed.')}>
-        <Choice label={t('Ecken', 'Corners')} value={p.corners} options={[['standard', t('Standard', 'Standard')], ['square', t('Eckig', 'Square')], ['round', t('Rund', 'Round')]]} onChange={corners => onChange({ corners })} />
-        <Toggle label={t('Leuchtender Fokus', 'Glowing focus')} hint={t('Cover und Store-Kacheln leuchten in der Akzentfarbe, wenn sie den Fokus haben.', 'Covers and store tiles glow in the accent color when focused.')}
-          value={p.coverGlow} onChange={coverGlow => onChange({ coverGlow })} />
-        <Toggle label={t('Plattform-Logo auf Covern', 'Platform logo on covers')} hint={t('Zeigt oben links auf jedem Cover, von welcher Plattform die Version stammt. Ist es aus, steht die Plattform in der Zeile unter dem Cover; die Spielseite nennt sie immer.', 'Shows in the top left of every cover which platform the version comes from. When off, the line below the cover names the platform; the game page always does.')}
-          value={p.platformBadges} onChange={platformBadges => onChange({ platformBadges })} />
-      </Group>
+      <More title={t('Effekte und Stil-Patches', 'Effects and style patches')} hint={t('Transparenz, Bewegung, Ecken, Logos', 'Transparency, motion, corners, logos')}>
+        <Group title={t('Effekte', 'Effects')}>
+          <Toggle label={t('Transparenz reduzieren', 'Reduce transparency')} hint={t('Ersetzt Glasflächen durch feste Flächen; spart Leistung auf schwachen Grafikkarten.', 'Replaces glass surfaces with solid ones; saves performance on weak graphics.')}
+            value={p.reduceTransparency} onChange={reduceTransparency => onChange({ reduceTransparency })} />
+          <Toggle label={t('Bewegung reduzieren', 'Reduce motion')} hint={t('Keine Animationen und Übergänge, auch wenn Windows sie erlaubt.', 'No animations or transitions, even when Windows allows them.')}
+            value={p.reduceMotion} onChange={reduceMotion => onChange({ reduceMotion })} />
+        </Group>
+        <Group title={t('Stil-Patches', 'Style patches')} note={t('Kleine Anpassungen nach dem Vorbild der CSS-Loader-Patches; Catppuccin und Rosé Pine stehen unter MIT-Lizenz.', 'Small tweaks modelled on CSS Loader patches; Catppuccin and Rosé Pine are MIT licensed.')}>
+          <Choice label={t('Ecken', 'Corners')} value={p.corners} options={[['standard', t('Standard', 'Standard')], ['square', t('Eckig', 'Square')], ['round', t('Rund', 'Round')]]} onChange={corners => onChange({ corners })} />
+          <Toggle label={t('Leuchtender Fokus', 'Glowing focus')} hint={t('Cover und Store-Kacheln leuchten in der Akzentfarbe, wenn sie den Fokus haben.', 'Covers and store tiles glow in the accent color when focused.')}
+            value={p.coverGlow} onChange={coverGlow => onChange({ coverGlow })} />
+          <Toggle label={t('Plattform-Logo auf Covern', 'Platform logo on covers')} hint={t('Zeigt oben links auf jedem Cover, von welcher Plattform die Version stammt. Ist es aus, steht die Plattform in der Zeile unter dem Cover; die Spielseite nennt sie immer.', 'Shows in the top left of every cover which platform the version comes from. When off, the line below the cover names the platform; the game page always does.')}
+            value={p.platformBadges} onChange={platformBadges => onChange({ platformBadges })} />
+        </Group>
+      </More>
     </>
   );
 }
@@ -174,10 +187,12 @@ function Library({ preferences: p, onChange }: SectionProps) {
           </select>
         </label>
       </Group>
-      <Group title={t('Ausgeblendetes', 'Hidden entries')}>
-        <Toggle label={t('Ausgeblendete Spiele anzeigen', 'Show hidden games')} value={p.showHidden} onChange={showHidden => onChange({ showHidden })} />
-        <Toggle label={t('Technische Komponenten im Desktop anzeigen', 'Show technical components in desktop mode')} value={p.showTechnicalComponents} onChange={showTechnicalComponents => onChange({ showTechnicalComponents })} />
-      </Group>
+      <More title={t('Ausgeblendetes', 'Hidden entries')} hint={t('Versteckte Spiele, technische Komponenten', 'Hidden games, technical components')}>
+        <Group title={t('Ausgeblendetes', 'Hidden entries')}>
+          <Toggle label={t('Ausgeblendete Spiele anzeigen', 'Show hidden games')} value={p.showHidden} onChange={showHidden => onChange({ showHidden })} />
+          <Toggle label={t('Technische Komponenten im Desktop anzeigen', 'Show technical components in desktop mode')} value={p.showTechnicalComponents} onChange={showTechnicalComponents => onChange({ showTechnicalComponents })} />
+        </Group>
+      </More>
     </>
   );
 }
@@ -187,44 +202,46 @@ function Modules({ preferences: p, onChange, sounds }: SectionProps & { sounds?:
   const t = useTranslation();
   return (
     <>
-      <Group title={t('Marktdaten', 'Market data')} note={t('Ohne Konto und ohne Schlüssel. Abgefragt wird nur, wenn du eine Spielseite öffnest.', 'No account and no key. Only requested when you open a game page.')}>
-        <Toggle label={t('Marktdaten laden (Spielerzahl, beste Preise)', 'Load market data (player count, best prices)')}
-          hint={t('Fragt Steam und CheapShark ohne Konto ab; dabei erfahren beide, welches Spiel du ansiehst.', 'Asks Steam and CheapShark without an account; both learn which game you are viewing.')}
-          value={p.marketData} onChange={marketData => onChange({ marketData })} />
+      <Group title="Store">
+        <Toggle label={t('Steam Store in Entdecken und auf Start anzeigen', 'Show the Steam Store in Discover and on Start')}
+          hint={t('Neuerscheinungen, Topseller und Angebote aus dem Steam Store. Gekauft wird im Steam-Client.', 'New releases, top sellers and deals from the Steam Store. Purchases happen in the Steam client.')}
+          value={p.showStore} onChange={showStore => onChange({ showStore })} />
       </Group>
       <Group title={t('Gratis-Spiele', 'Free games')} note={t('Idee aus dem Decky-Plugin Free Loader (BSD-3). Daten von GamerPower.com, höchstens einmal pro Stunde abgefragt.', 'Idea from the Free Loader Decky plugin (BSD-3). Data from GamerPower.com, requested at most once an hour.')}>
         <Toggle label={t('Aktuelle Gratis-Spiele auf der Startseite', 'Current free games on the start page')}
           hint={t('Steam, Epic, GOG und andere Shops; „Ansehen“ öffnet die Aktion im Browser.', 'Steam, Epic, GOG and other stores; “View” opens the offer in your browser.')}
           value={p.freeGames} onChange={freeGames => onChange({ freeGames })} />
       </Group>
-      <Group title={t('Sammlungen', 'Collections')} note={t('Idee aus TabMaster und Deck-Shelves. Sammlungen bleiben lokal in ICHI.', 'Idea from TabMaster and Deck-Shelves. Collections stay local in ICHI.')}>
-        <Toggle label={t('Sammlungen als Regale auf Start und im Vollbild', 'Collections as shelves on Start and in fullscreen')}
-          value={p.collectionShelves} onChange={collectionShelves => onChange({ collectionShelves })} />
-      </Group>
-      <Group title={t('Spielvorschläge', 'Game suggestions')} note={t('Idee aus dem Decky-Plugin SuggestMe (BSD-3). Gilt für „Überrasch mich“. Backlog: nie oder kaum gespielt. Vergessen: 30 Tage und länger nicht gespielt. Gemischt: länger nicht gespielte Spiele kommen öfter.', 'Idea from the SuggestMe Decky plugin (BSD-3). Applies to “Surprise me”. Backlog: never or barely played. Forgotten: not played for 30 days or more. Mixed: games not played for a while come up more often.')}>
-        <Choice label={t('Vorschlagsart', 'Suggestion mode')} value={p.suggestMode} options={[
-          ['mixed', t('Gemischt', 'Mixed')],
-          ['backlog', 'Backlog'],
-          ['forgotten', t('Vergessen', 'Forgotten')],
-          ['random', t('Reiner Zufall', 'Pure chance')],
-        ]} onChange={suggestMode => onChange({ suggestMode })} />
-      </Group>
-      {sounds ?? (
-        <Group title={t('Klänge im Vollbild', 'Sounds in fullscreen')}>
-          <Toggle label={t('Klänge beim Bewegen, Auswählen, Zurück und Starten', 'Sounds when moving, selecting, going back and launching')}
-            value={p.uiSounds} onChange={uiSounds => onChange({ uiSounds })} />
-        </Group>
-      )}
       <Group title={t('Freunde', 'Friends')}>
         <Toggle label={t('Hinweis, wenn Freunde online kommen oder ein Spiel starten', 'Notice when friends come online or start a game')}
           hint={t('Höchstens drei Hinweise auf einmal.', 'At most three notices at a time.')}
           value={p.friendAlerts} onChange={friendAlerts => onChange({ friendAlerts })} />
       </Group>
-      <Group title="Store">
-        <Toggle label={t('Steam Store in Entdecken und auf Start anzeigen', 'Show the Steam Store in Discover and on Start')}
-          hint={t('Neuerscheinungen, Topseller und Angebote aus dem Steam Store. Gekauft wird im Steam-Client.', 'New releases, top sellers and deals from the Steam Store. Purchases happen in the Steam client.')}
-          value={p.showStore} onChange={showStore => onChange({ showStore })} />
+      <Group title={t('Sammlungen', 'Collections')} note={t('Idee aus TabMaster und Deck-Shelves. Sammlungen bleiben lokal in ICHI.', 'Idea from TabMaster and Deck-Shelves. Collections stay local in ICHI.')}>
+        <Toggle label={t('Sammlungen als Regale auf Start und im Vollbild', 'Collections as shelves on Start and in fullscreen')}
+          value={p.collectionShelves} onChange={collectionShelves => onChange({ collectionShelves })} />
       </Group>
+      <More title={t('Weitere Module', 'More modules')} hint={t('Marktdaten, Spielvorschläge, Klänge', 'Market data, suggestions, sounds')}>
+        <Group title={t('Marktdaten', 'Market data')} note={t('Ohne Konto und ohne Schlüssel. Abgefragt wird nur, wenn du eine Spielseite öffnest.', 'No account and no key. Only requested when you open a game page.')}>
+          <Toggle label={t('Marktdaten laden (Spielerzahl, beste Preise)', 'Load market data (player count, best prices)')}
+            hint={t('Fragt Steam und CheapShark ohne Konto ab; dabei erfahren beide, welches Spiel du ansiehst.', 'Asks Steam and CheapShark without an account; both learn which game you are viewing.')}
+            value={p.marketData} onChange={marketData => onChange({ marketData })} />
+        </Group>
+        <Group title={t('Spielvorschläge', 'Game suggestions')} note={t('Idee aus dem Decky-Plugin SuggestMe (BSD-3). Gilt für „Überrasch mich“. Backlog: nie oder kaum gespielt. Vergessen: 30 Tage und länger nicht gespielt. Gemischt: länger nicht gespielte Spiele kommen öfter.', 'Idea from the SuggestMe Decky plugin (BSD-3). Applies to “Surprise me”. Backlog: never or barely played. Forgotten: not played for 30 days or more. Mixed: games not played for a while come up more often.')}>
+          <Choice label={t('Vorschlagsart', 'Suggestion mode')} value={p.suggestMode} options={[
+            ['mixed', t('Gemischt', 'Mixed')],
+            ['backlog', 'Backlog'],
+            ['forgotten', t('Vergessen', 'Forgotten')],
+            ['random', t('Reiner Zufall', 'Pure chance')],
+          ]} onChange={suggestMode => onChange({ suggestMode })} />
+        </Group>
+        {sounds ?? (
+          <Group title={t('Klänge im Vollbild', 'Sounds in fullscreen')}>
+            <Toggle label={t('Klänge beim Bewegen, Auswählen, Zurück und Starten', 'Sounds when moving, selecting, going back and launching')}
+              value={p.uiSounds} onChange={uiSounds => onChange({ uiSounds })} />
+          </Group>
+        )}
+      </More>
     </>
   );
 }

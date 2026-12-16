@@ -137,3 +137,18 @@ it('merges several sessions of one game on one day into a single history row', a
   expect(rows.length).toBeLessThanOrEqual(2);
   expect(rows.some(row => /\d Sitzungen/.test(row.textContent ?? ''))).toBe(true);
 });
+
+it('leads the statistics with the total and folds the secondary views', async () => {
+  const api = createMockApi({
+    games: [mockGame({ gameId: 'a', displayTitle: 'Alpha', playtimeMinutes: 600, favorite: true })],
+  });
+  renderLibrary(<App api={api} />);
+  await screen.findAllByRole('listitem');
+  fireEvent.click(screen.getByRole('button', { name: 'Statistik' }));
+  const total = await screen.findByText('Gespielt insgesamt');
+  expect(total.parentElement?.getAttribute('data-weight')).toBe('lead');
+  expect(screen.getByText(/installiert · 1 Favorit$/)).toBeTruthy();
+  const more = screen.getByText('Mehr Statistik', { selector: 'summary' }).closest('details')!;
+  expect(more.open).toBe(false);
+  expect(within(more).getByRole('heading', { name: 'Nach Plattform' })).toBeTruthy();
+});

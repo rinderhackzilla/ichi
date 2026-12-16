@@ -139,3 +139,18 @@ it('opens the desktop mode on the library when that is the chosen first page', a
   expect(navigation().getByRole('button', { name: /Bibliothek/ }).getAttribute('aria-current')).toBe('page');
   expect(navigation().getByRole('button', { name: 'Start' }).getAttribute('aria-current')).toBeNull();
 });
+
+it('shows everyday settings first and folds rarely changed ones', async () => {
+  renderLibrary(<App api={createMockApi()} />);
+  await screen.findByText('Beispielspiel', { selector: 'strong' });
+  openSettings();
+  openCategory(/^Module$/);
+  const more = screen.getByText('Weitere Module', { selector: 'summary' }).closest('details')!;
+  expect(more.open).toBe(false);
+  expect(within(more).getByRole('switch', { name: /Marktdaten laden/ })).toBeTruthy();
+  expect(screen.getByRole('switch', { name: /Steam Store in Entdecken/ }).closest('details')).toBeNull();
+  openCategory(/Darstellung/);
+  const effects = screen.getByText('Effekte und Stil-Patches', { selector: 'summary' }).closest('details')!;
+  expect(within(effects).getByRole('combobox', { name: 'Ecken' })).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Farbschema' }).closest('details')).toBeNull();
+});

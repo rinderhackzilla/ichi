@@ -690,7 +690,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         ) : view === 'stats' ? (
           data ? <StatsPage api={api} games={data.games} onOpenGame={openGame} onRandom={surprise} /> : <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />
         ) : view === 'friends' ? (
-          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={visitSources} />
+          <FriendsPage friends={friends} onOpenGame={openGame} onOpenAccounts={visitSources}
+            onOpenSteamPrivacy={() => void api.steamPrivacyOpen().catch(() => actions.toast(t('Steam konnte nicht geöffnet werden.', 'Steam could not be opened.')))} />
         ) : view === 'store' ? (
           <>
             {data && (

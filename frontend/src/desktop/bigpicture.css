@@ -195,7 +195,10 @@
 .fullscreen-shell .achievement-copy strong, .fullscreen-shell .history-sessions li { font-size: 16px; }
 .fullscreen-shell .achievement-copy span { font-size: 15px; }
 /* Statistics at couch distance: larger totals and rows; cards keep the shared edge. */
-.fullscreen-shell .stats-totals dd { font-size: clamp(40px, 3.6vw, 60px); }
+.fullscreen-shell .stats-totals dd { font-size: clamp(34px, 2.8vw, 46px); }
+.fullscreen-shell .stats-totals > div[data-weight=lead] dd { font-size: clamp(60px, 5.4vw, 92px); }
+.fullscreen-shell .stats-more > summary, .fullscreen-shell .friend-offline > summary { min-height: 56px; padding: 0 26px; font-size: 18px; }
+.fullscreen-shell .stats-more > summary:focus-visible, .fullscreen-shell .friend-offline > summary:focus-visible { outline-width: 4px; }
 .fullscreen-shell .stats-days button, .fullscreen-shell .stats-game-progress button { min-height: 68px; padding: 8px 0; font-size: 16px; }
 .fullscreen-shell .stats-covers button, .fullscreen-shell .stats-feature { min-height: 0; padding: 0; }
 .fullscreen-shell .stats-feature { min-height: 340px; padding: 28px; }
@@ -259,3 +262,5 @@
   .fullscreen-shell .tv-pills button:focus-visible, .fullscreen-shell .rec-open:focus-visible .rec-art, .fullscreen-shell .pick-art:focus-visible,
   .fullscreen-shell .discover-chart-tv .chart-row:focus-visible .store-capsule, .fullscreen-shell .free-game:focus-visible { transform: none; }
 }
+.fullscreen-shell .settings-more > summary { min-height: 56px; padding: 0 26px; font-size: 18px; }
+.fullscreen-shell .settings-more > summary:focus-visible { outline-width: 4px; }

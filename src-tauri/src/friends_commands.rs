@@ -4,6 +4,7 @@ use crate::ipc::{IpcError, PlatformDto};
 use crate::state::AppState;
 use ichi_core::accounts::{Accounts, Friend, Presence};
 use ichi_core::domain::{CoreErrorCode, Platform};
+use ichi_core::launch::LaunchSpec;
 use ichi_core::store::repo;
 use serde::Serialize;
 use specta::Type;
@@ -189,9 +190,31 @@ pub async fn friends_list(
     .map_err(|_| IpcError::internal())?
 }
 
+/// Fixed target: the privacy page of the signed-in Steam profile, opened in the Steam client. A private
+/// friends list (`ACCOUNT_PROFILE_PRIVATE`) is only changed there by the user; ICHI passes no data along.
+pub const STEAM_PRIVACY_URI: &str = "steam://openurl/https://steamcommunity.com/my/edit/settings";
+
+/// Opens Steam's privacy settings so the user can make their friends list visible (2026-12-16).
+#[tauri::command]
+#[specta::specta]
+pub async fn steam_privacy_open(app: AppHandle) -> Result<(), IpcError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        LaunchSpec::Uri(STEAM_PRIVACY_URI.to_owned())
+            .open(&*app.state::<AppState>().launcher)
+            .map_err(IpcError::from)
+    })
+    .await
+    .map_err(|_| IpcError::internal())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steam_privacy_uri_is_on_the_scheme_whitelist() {
+        assert!(ichi_core::launch::scheme_allowed(STEAM_PRIVACY_URI));
+    }
 
     fn friend(name: &str, presence: Presence, game_id: Option<&str>) -> Friend {
         Friend {

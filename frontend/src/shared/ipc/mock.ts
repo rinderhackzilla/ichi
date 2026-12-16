@@ -181,6 +181,7 @@ export function createMockApi(initial: Partial<MockData> = {}) {
       openSoundFolder: async () => void calls.push(['openSoundFolder']),
     },
     friendsList: async () => data.friends,
+    steamPrivacyOpen: async () => void calls.push(['steamPrivacyOpen']),
     store: {
       featured: async () => data.featured,
       details: async (target: StoreTarget) => {

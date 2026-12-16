@@ -51,6 +51,7 @@ commands.allow = [
     "sound_packs_list",
     "sound_folder_open",
     "friends_list",
+    "steam_privacy_open",
     "sgdb_status",
     "sgdb_set_enabled",
     "sgdb_key_set",
