@@ -104,7 +104,7 @@ function General({ preferences: p, onChange }: SectionProps) {
       </Group>
       <Group title={t('Start und Fenster', 'Startup and window')}>
         <Choice label={t('Beim nächsten Start', 'On next launch')} value={p.startupMode} options={[[ 'windowed', t('Normales Fenster', 'Normal window')], ['fullscreen', 'Fullscreen']]} onChange={startupMode => onChange({ startupMode })} />
-        <Choice label={t('Erste Seite im Desktop-Modus', 'First page in desktop mode')} value={p.startView} options={[[ 'home', 'Start'], ['library', t('Bibliothek', 'Library')]]} onChange={startView => onChange({ startView })} />
+        <Choice label={t('Erste Seite im Desktop-Modus', 'First page in desktop mode')} value={p.startView} options={[['home', 'Home'], ['library', t('Bibliothek', 'Library')]]} onChange={startView => onChange({ startView })} />
         <Choice label={t('Beim Minimieren im Fullscreen', 'When minimizing from fullscreen')} value={p.minimizeBehavior} options={[[ 'keepMode', t('Im Fullscreen wiederherstellen', 'Restore in fullscreen')], ['windowed', t('Als normales Fenster wiederherstellen', 'Restore as a normal window')]]} onChange={minimizeBehavior => onChange({ minimizeBehavior })} />
       </Group>
     </>

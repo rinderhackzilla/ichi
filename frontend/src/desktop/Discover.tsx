@@ -189,6 +189,7 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
   const folded = new Set<StoreCategory>(['newReleases', 'comingSoon', 'topSellers']);
   const [more, setMore] = useState(() => !!section && folded.has(section));
   const [tasteOpen, setTasteOpen] = useState(false);
+  const [stageId, setStageId] = useState<number | null>(null);
 
   // Start's "Alle anzeigen" names a section: open the fold it lives in and bring it into view as soon as it exists.
   const jumped = useRef<StoreCategory | null>(null);
@@ -242,13 +243,23 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
         <h1>{t('Shop', 'Shop')}</h1>
         <LoadState state={state} done={batch.done} total={batch.total} onRetry={() => setAttempt(attempt + 1)} />
       </header>
+      {tv && (() => {
+        const rec = [...deals, ...top].find(candidate => candidate.item.appId === stageId) ?? deals[0] ?? top[0];
+        return rec ? <ShopStage rec={rec} /> : null;
+      })()}
 
       {/* Shop (owner 2026-12-20): curated deals first, as a composition rather than one more row. */}
       {deals.length > 0 && (
         <DiscoverSection id={anchor('specials')} title={t('Angebote für dich', 'Deals for you')} className="shop-deals" note={hasTaste ? t('Nach deinem Geschmack ausgewählt', 'Picked for your taste') : undefined}>
-          <ul className="shop-bento" aria-label={t('Steam-Angebote', 'Steam deals')}>
-            {deals.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} deal size={index === 0 ? 'large' : undefined} /></li>)}
-          </ul>
+          {tv ? (
+            <Rail className="rec-rail shop-rail" label={t('Steam-Angebote', 'Steam deals')}>
+              {deals.map(rec => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} deal onFocus={() => setStageId(rec.item.appId)} /></li>)}
+            </Rail>
+          ) : (
+            <ul className="shop-bento" aria-label={t('Steam-Angebote', 'Steam deals')}>
+              {deals.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} deal size={index === 0 ? 'large' : undefined} /></li>)}
+            </ul>
+          )}
         </DiscoverSection>
       )}
 
@@ -267,9 +278,15 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
         )}
         {placeholders ? <SkeletonRail label={t('Für dich', 'For you')} size="large" />
           : plan && top.length > 0 ? (
-            <ul className="shop-grid" aria-label={t('Für dich', 'For you')}>
-              {top.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} size={index === 0 ? 'large' : undefined} /></li>)}
-            </ul>
+            tv ? (
+              <Rail className="rec-rail shop-rail" label={t('Für dich', 'For you')}>
+                {top.map(rec => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} onFocus={() => setStageId(rec.item.appId)} /></li>)}
+              </Rail>
+            ) : (
+              <ul className="shop-grid" aria-label={t('Für dich', 'For you')}>
+                {top.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} size={index === 0 ? 'large' : undefined} /></li>)}
+              </ul>
+            )
           ) : state === 'ready' && !loading ? <ColdNote hasTaste={hasTaste} seeds={seeds} />
             : state === 'ready' ? <SkeletonRail label={t('Für dich', 'For you')} size="large" /> : null}
         {feedback.dismissed.length > 0 && !tasteOpen && (
@@ -472,7 +489,7 @@ function RecCard({ rec, handlers, size, upcoming = false, fresh = false, deal = 
  * Shop card (owner 2026-12-20): made for a grid, not a rail. It fills its cell; the large one carries its copy on the
  * artwork. The price reads first: final price large, the original crossed out, the saving in words.
  */
-function ShopCard({ rec, handlers, size, deal = false }: { rec: Recommendation; handlers: CardHandlers; size?: 'large'; deal?: boolean }) {
+function ShopCard({ rec, handlers, size, deal = false, onFocus }: { rec: Recommendation; handlers: CardHandlers; size?: 'large'; deal?: boolean; onFocus?: () => void }) {
   const t = useTranslation();
   const language = useLanguage();
   const art = rec.details.headerImage ?? rec.item.image;
@@ -482,7 +499,7 @@ function ShopCard({ rec, handlers, size, deal = false }: { rec: Recommendation; 
   const saving = discountPercent > 0 && originalPrice != null && finalPrice != null ? originalPrice - finalPrice : 0;
   return (
     <article className="shop-card" data-size={size} data-app-id={rec.item.appId} aria-label={rec.item.name}>
-      <button type="button" className="shop-open" onClick={() => handlers.onOpen(rec.item.appId)} aria-label={t(`${rec.item.name}: Details`, `${rec.item.name}: details`)}>
+      <button type="button" className="shop-open" onClick={() => handlers.onOpen(rec.item.appId)} onFocus={onFocus} onMouseEnter={onFocus} aria-label={t(`${rec.item.name}: Details`, `${rec.item.name}: details`)}>
         <span className="shop-art">{art ? <Img src={art} /> : <span className="capsule-name">{rec.item.name}</span>}</span>
         <span className="shop-copy">
           <strong className="shop-name">{rec.item.name}</strong>
@@ -499,6 +516,40 @@ function ShopCard({ rec, handlers, size, deal = false }: { rec: Recommendation; 
       </button>
       <CardActions item={rec.item} handlers={handlers} />
     </article>
+  );
+}
+
+/**
+ * Big Picture shop stage (owner 2026-12-20: the TV needs its own shop): the focused game fills the screen like on the
+ * TV Home; the rails below only choose. Price, saving and what the game is, readable from the couch.
+ */
+function ShopStage({ rec }: { rec: Recommendation }) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const { finalPrice, originalPrice, currency, discountPercent } = rec.item;
+  const format = (cents: number) => currency ? new Intl.NumberFormat(language, { style: 'currency', currency }).format(cents / 100) : '';
+  const saving = discountPercent > 0 && originalPrice != null && finalPrice != null ? originalPrice - finalPrice : 0;
+  // Screenshots are 1920 px and sharp; the header (460 px) and Steam's blurred page background would look muddy on a TV.
+  const art = rec.details.screenshots[0] ?? rec.details.background ?? rec.details.headerImage ?? rec.item.image;
+  const why = reasonOf(rec, t) || rec.details.genres.slice(0, 3).join(' · ');
+  return (
+    <section className="tv-shop-stage" aria-label={rec.item.name} aria-live="polite">
+      {art && <span className="tv-shop-art" key={art}><Img src={art} /></span>}
+      <div className="tv-shop-copy">
+        <p className="tv-shop-why">{why}</p>
+        <h2 className="tv-shop-name">{rec.item.name}</h2>
+        {rec.details.shortDescription && <p className="tv-shop-lead">{rec.details.shortDescription}</p>}
+        {finalPrice != null && currency && (
+          <p className="tv-shop-price">
+            {discountPercent > 0 && <span className="shop-cut">−{discountPercent} %</span>}
+            <b>{finalPrice === 0 ? t('Kostenlos', 'Free') : format(finalPrice)}</b>
+            {discountPercent > 0 && originalPrice != null && <s>{format(originalPrice)}</s>}
+            {saving > 0 && <span className="shop-save">{t(`Du sparst ${format(saving)}`, `You save ${format(saving)}`)}</span>}
+          </p>
+        )}
+        {rec.details.genres.length > 0 && <p className="tv-shop-genres">{rec.details.genres.slice(0, 4).join(' · ')}</p>}
+      </div>
+    </section>
   );
 }
 
