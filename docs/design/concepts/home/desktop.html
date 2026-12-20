@@ -1,0 +1,157 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="ichi.css">
+<style>
+body { width: 1600px; padding-bottom: 72px; }
+header::before { content: ""; position: absolute; inset: 0 0 -30px; z-index: -1; background: linear-gradient(180deg, rgb(0 0 0 / .35), transparent); }
+:root.light header::before { background: linear-gradient(180deg, rgb(243 240 234 / .7), transparent); }
+.page { position: relative; z-index: 1; }
+/* Top: no bar container. Text nav floats; it only gets a veil once the page scrolls. */
+header { position: absolute; z-index: 10; top: 0; left: 0; right: 0; height: 76px; padding: 0 var(--m);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+nav { display: flex; gap: 34px; }
+nav span { position: relative; font: 500 14.5px/1 var(--sans); color: var(--text-2); padding: 8px 0; }
+nav span.on { color: var(--text); }
+nav span.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -2px; height: 1.5px; background: var(--text); }
+.tools { justify-self: end; display: flex; align-items: center; gap: 6px; }
+.search { display: flex; align-items: center; gap: 10px; width: 250px; height: 38px; padding: 0 14px; border-radius: 999px; color: var(--text-3); font-size: 13.5px; }
+.search kbd { margin-left: auto; font: 500 11px/1 var(--sans); }
+.ib { width: 38px; height: 38px; display: grid; place-items: center; color: var(--text-2); }
+
+/* Stage: artwork sits right and dissolves into the canvas; copy lives on calm canvas, legible in both themes. */
+.stage { position: relative; height: 640px; }
+.stage .art { position: absolute; top: 0; right: 0; width: 1120px; height: 640px; object-fit: cover; object-position: center 30%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 42%), linear-gradient(0deg, transparent 0%, #000 38%);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
+.copy { position: absolute; left: var(--m); top: 178px; width: 500px; }
+.copy .logo { max-width: 400px; max-height: 150px; object-fit: contain; object-position: left; margin: 22px 0 26px; filter: drop-shadow(0 6px 30px rgb(0 0 0 / .35)); }
+.facts { display: flex; gap: 22px; align-items: center; margin-bottom: 30px; }
+.facts .n { font: 500 13.5px/1 var(--sans); color: var(--text-2); }
+.facts .n b { color: var(--text); font-weight: 600; }
+.acts { display: flex; gap: 10px; align-items: center; }
+.recent { position: absolute; right: var(--m); bottom: 34px; display: flex; gap: 12px; }
+.mini { width: 220px; padding: 8px; display: flex; gap: 12px; align-items: center; border-radius: 16px; }
+.mini img { width: 64px; height: 36px; border-radius: 8px; object-fit: cover; }
+.mini .t { font: 600 13px/1.25 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini .w { font: 500 12px/1.3 var(--sans); color: var(--text-3); }
+
+.band { position: relative; padding: 0 var(--m); margin-top: 54px; }
+.shelf { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--g); }
+.cover .tag { position: absolute; left: 8px; bottom: 8px; padding: 6px 9px 6px 8px; border-radius: 999px; background: rgb(15 15 17 / .55);
+  backdrop-filter: blur(12px); color: #f4f2ee; }
+.cover .tag.st::before { background: linear-gradient(90deg, #f4f2ee 50%, transparent 50%); box-shadow: inset 0 0 0 1.3px #f4f2ee; }
+
+.two { display: grid; grid-template-columns: 7fr 5fr; gap: var(--g); }
+.pick { position: relative; height: 380px; border-radius: var(--r-panel); overflow: hidden; box-shadow: var(--shadow); }
+.pick .fill { position: absolute; inset: 0; }
+.pick::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(10 10 12 / .86) 0%, rgb(10 10 12 / .55) 45%, transparent 75%); }
+.pick .in { position: absolute; z-index: 1; left: 34px; top: 34px; bottom: 30px; width: 400px; display: flex; flex-direction: column; color: #f4f2ee; }
+.pick .in .logo { max-width: 260px; max-height: 90px; object-fit: contain; object-position: left; margin: 18px 0 18px; }
+.pick .why { font: 500 15px/1.5 var(--sans); color: rgb(244 242 238 / .8); }
+.pick .why b { color: #f4f2ee; font-weight: 600; }
+.pick .foot { margin-top: auto; display: flex; gap: 18px; align-items: center; }
+.pick .btn.veil { color: #f4f2ee; background: rgb(255 255 255 / .14); border-color: rgb(255 255 255 / .16); }
+.pick .eyebrow, .pick .st { color: rgb(244 242 238 / .72); }
+.pick .st::before { box-shadow: inset 0 0 0 1.3px #f4f2ee; }
+
+.side { display: grid; grid-template-rows: auto 1fr; gap: var(--g); }
+.panel { padding: 26px 28px; }
+.week { display: flex; justify-content: space-between; align-items: flex-end; }
+.big { font: 500 44px/1 var(--serif); letter-spacing: -.02em; }
+.big small { font: 500 18px/1 var(--sans); color: var(--text-2); margin-left: 4px; }
+.bars { display: flex; gap: 9px; align-items: flex-end; height: 54px; }
+.bars i { width: 8px; border-radius: 4px; background: var(--hair); }
+.bars i.hi { background: var(--text); }
+.daylab { display: flex; gap: 9px; margin-top: 7px; justify-content: flex-end; }
+.daylab span { width: 8px; text-align: center; font: 500 10px/1 var(--sans); color: var(--text-3); }
+.know { list-style: none; padding: 0; display: grid; gap: 0; }
+.know li { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--hair); }
+.know li:first-child { border-top: 0; padding-top: 4px; }
+.know .t { font: 500 14px/1.4 var(--sans); }
+.know .t span { display: block; color: var(--text-3); font-size: 12.5px; }
+.know .r { font: 600 13px/1 var(--sans); color: var(--text-2); }
+
+/* Store: last, smaller, always priced and labelled with its source. */
+.store { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--g); }
+.wl { display: grid; grid-template-columns: 112px 1fr; gap: 16px; align-items: center; }
+.wl img { width: 112px; height: 63px; border-radius: 10px; object-fit: cover; opacity: .92; }
+.wl .t { font: 600 14px/1.3 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.price { display: flex; gap: 8px; align-items: baseline; margin-top: 6px; font: 600 13.5px/1 var(--sans); }
+.price s { color: var(--text-3); font-weight: 500; }
+.price em { font-style: normal; color: var(--text-2); font-weight: 500; }
+.fold { position: absolute; z-index: 40; left: 0; right: 0; top: 960px; border-top: 1px dashed rgb(255 80 80 / .55); }
+.fold span { position: absolute; right: 12px; top: 4px; font: 500 11px/1 var(--sans); color: rgb(255 110 110 / .8); }
+</style></head><body>
+<script src="../assets/data.js"></script>
+<script>
+const G = window.GAMES, A = (g, k) => '../assets/' + g[k];
+const light = location.search.includes('light'); if (light) document.documentElement.classList.add('light');
+const hero = G[light ? 8 : 3];
+const ic = {
+  search: '<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
+  tv: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M9 21h6"/></svg>',
+  gear: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>',
+  play: '<svg class="i f" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  arrow: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+  dl: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  tag: '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 12.5 11.5 4.5H19.5V12.5L11.5 20.5z"/><circle cx="15.5" cy="8.5" r="1.3"/></svg>',
+};
+const recent = light ? [[3,'gestern'],[25,'vor 3 Tagen'],[23,'vor 1 Woche']] : [[25,'gestern'],[8,'vor 3 Tagen'],[23,'vor 1 Woche']];
+const shelf = [25, 7, 23, 29, 37, 34, 18, 39].filter(i => G[i] !== hero).slice(0, 8);
+document.body.innerHTML = `
+<div class="amb"><div class="ambient" style="background-image:url(${A(hero,'hero')})"></div><div class="wash"></div></div>
+<div class="page">
+<header><div class="mark"><i></i>ICHI</div>
+  <nav><span class="on">Home</span><span>Meine Spiele</span><span>Entdecken</span><span>Mein Gaming</span></nav>
+  <div class="tools"><div class="search veil">${ic.search}Spiele, Freunde, Store<kbd>Strg K</kbd></div><span class="ib" title="Big Picture">${ic.tv}</span><span class="ib" title="Einstellungen">${ic.gear}</span></div></header>
+
+<section class="stage"><img class="art" src="${A(hero,'hero')}">
+  <div class="copy">
+    <div class="eyebrow"><b>Weiterspielen</b> &nbsp;·&nbsp; zuletzt ${light ? 'heute, 08:15' : 'gestern, 23:40'}</div>
+    <img class="logo" src="${A(hero,'logo')}" alt="${hero.title}">
+    <div class="facts"><span class="n"><b>${light ? '11 Std.' : '142 Std.'}</b> gespielt</span><span class="n">${light ? 'Epic Games' : 'Steam'}</span><span class="st inst">Installiert</span></div>
+    <div class="acts"><span class="btn primary">${ic.play}Weiterspielen</span><span class="btn quiet">Zur Spielseite</span></div>
+  </div>
+  <div class="recent">${recent.map(([i,w]) => `<div class="mini veil"><img src="${A(G[i],'hero')}"><div style="min-width:0"><div class="t">${G[i].title}</div><div class="w">${w}</div></div></div>`).join('')}</div>
+</section>
+
+<section class="band" style="margin-top:46px">
+  <div class="sec-row"><h2 class="sec">Bereit zum Spielen</h2><a>23 installiert &nbsp;→</a></div>
+  <div class="shelf">${shelf.map((i, n) => `<div><div class="cover"><img src="${A(G[i],'cover')}">${n === 2 ? '<span class="tag st abo">Im Abo</span>' : ''}</div><div class="cap">${G[i].title}</div><div class="sub st ${n === 2 ? 'abo' : 'inst'}">${n === 2 ? 'PC Game Pass' : ['gestern','vor 3 Tagen','vor 1 Woche','vor 2 Wochen','März','Januar','2025','2025'][n]}</div></div>`).join('')}</div>
+</section>
+
+<section class="band">
+  <div class="sec-row"><h2 class="sec">Für dich</h2><a>Mehr in Entdecken &nbsp;→</a></div>
+  <div class="two">
+    <div class="pick"><img class="fill" src="${A(G[31],'hero')}">
+      <div class="in"><div class="eyebrow">Schon in deiner Bibliothek &nbsp;·&nbsp; nie gestartet</div>
+        <img class="logo" src="${A(G[31],'logo')}" alt="Paradise Killer">
+        <p class="why">Ein Ermittlungsspiel in einer offenen, sehr eigenen Welt. Ähnlich wie <b>Lorelei and the Laser Eyes</b>, das du in 18 Stunden durchgespielt hast.</p>
+        <div class="foot"><span class="btn veil">${ic.dl}Installieren · 4,2 GB</span><span class="st own">Im Besitz · Steam</span></div></div></div>
+    <div class="side">
+      <div class="panel veil">
+        <div class="eyebrow" style="margin-bottom:14px">Diese Woche</div>
+        <div class="week"><div><div class="big">9<small>Std.</small> 20<small>Min.</small></div><div class="eyebrow" style="margin-top:10px">3 Spiele &nbsp;·&nbsp; 2 Std. mehr als letzte Woche</div></div>
+          <div><div class="bars">${[18,30,0,12,40,54,26].map((h,n)=>`<i class="${n===5?'hi':''}" style="height:${Math.max(h,3)}px"></i>`).join('')}</div>
+          <div class="daylab">${['M','D','M','D','F','S','S'].map(d=>`<span>${d}</span>`).join('')}</div></div></div>
+      </div>
+      <div class="panel veil">
+        <div class="eyebrow" style="margin-bottom:12px">Gut zu wissen</div>
+        <ul class="know">
+          <li><span class="st abo"></span><div class="t">Lorelei and the Laser Eyes verlässt dein Abo<span>PC Game Pass · am 31. Dezember</span></div><span class="r">11 Tage</span></li>
+          <li><span class="st wish"></span><div class="t">Nordhold ist im Angebot<span>Wunschliste · Steam</span></div><span class="r">−40 %</span></li>
+          <li><span class="st own"></span><div class="t">2 neue Spiele in deiner Bibliothek<span>Epic Games · seit gestern</span></div><span class="r">Ansehen</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="sec-row"><h2 class="sec" style="font-size:21px">Aus deiner Wunschliste</h2><a>Wunschliste öffnen &nbsp;→</a></div>
+  <div class="store">${[[27,'17,99 €','29,99 €','−40 %'],[24,'4,79 €','','Preis unverändert'],[1,'9,89 €','29,99 €','−67 %'],[32,'7,99 €','','Erscheint 2027']].map(([i,p,o,d]) => `<div class="wl"><img src="${A(G[i],'hero')}"><div style="min-width:0"><div class="t">${G[i].title}</div><div class="price">${o ? `<s>${o}</s>` : ''}${i===32 ? '' : p}<em>${d}</em></div><div class="st wish" style="margin-top:8px">Steam Store</div></div></div>`).join('')}</div>
+</section>
+</div>
+<div class="fold"><span>Fenstergrenze 1600 × 960</span></div>
+<span class="note">ICHI Konzept „Stille Bühne“ · Desktop Home · ${light ? 'hell' : 'dunkel'} · Beispieldaten</span>`;
+</script></body></html>
