@@ -15,10 +15,11 @@ afterEach(() => {
 const played = (gameId: string, displayTitle: string) => mockGame({ gameId, displayTitle, lastPlayedAt: '2026-12-10T12:00:00Z' });
 const giveaway = { id: 42, title: 'Gratis Abenteuer', worth: '$19.99', stores: ['Epic Games Store'], endsAt: '2026-12-24T23:59:00Z' };
 
-it('lists free games on Start with the GamerPower credit and opens an offer', async () => {
+it('lists free games in the Shop with the GamerPower credit and opens an offer', async () => {
   const api = createMockApi({ games: [played('a', 'Alpha')], freeGames: { enabled: true, items: [giveaway] },
     settings: { preferences: { ...defaultPreferences, freeGames: true }, version: '0.1.0', fullscreen: false } });
   render(<App api={api} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Shop' }));
   const section = within(await screen.findByRole('region', { name: 'Gerade gratis' }));
   // Grouped by store, each store a plain list (no scrolling card rail; Joe, 2026-12-16).
   const epic = section.getByRole('heading', { name: /Epic/ });
@@ -68,7 +69,7 @@ it('puts a game into a new collection, shows it as a shelf on Start and filters 
   await waitFor(() => expect(screen.queryByRole('button', { name: /Beta/ })).toBeNull());
   expect(screen.getByRole('button', { name: /Alpha/ })).toBeTruthy();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Home' }));
   const shelf = within(await screen.findByRole('region', { name: 'Koop' }));
   expect(shelf.getByRole('button', { name: /Alpha/ })).toBeTruthy();
   expect(shelf.queryByRole('button', { name: /Beta/ })).toBeNull();

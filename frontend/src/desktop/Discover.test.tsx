@@ -57,8 +57,8 @@ const featured: StoreFeatured = {
 };
 
 const openDiscover = async () => {
-  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Hauptnavigation' })).getByRole('button', { name: 'Entdecken' }));
-  return within(await screen.findByRole('heading', { name: 'Entdecken', level: 1 }).then(heading => heading.closest('.discover-page') as HTMLElement));
+  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Hauptnavigation' })).getByRole('button', { name: 'Shop' }));
+  return within(await screen.findByRole('heading', { name: 'Shop', level: 1 }).then(heading => heading.closest('.discover-page') as HTMLElement));
 };
 const personalApi = (over: Parameters<typeof createMockApi>[0] = {}) => createMockApi({
   featured, storeCatalog: catalog, games: library, freeGames: { enabled: true, items: [giveaway] },
@@ -112,7 +112,7 @@ it('opens with recommendations for the user, each with its reason, and the taste
   expect(within(charts.getByRole('button', { name: /Rennfieber/ })).getByText('Für dich')).toBeTruthy();
 
   // Offers: the giveaway stays with the free games, the owned game is not offered.
-  const deals = within(within(page.getByRole('region', { name: 'Angebote' })).getByRole('list', { name: 'Steam-Angebote' }));
+  const deals = within(within(page.getByRole('region', { name: 'Angebote für dich' })).getByRole('list', { name: 'Steam-Angebote' }));
   expect(deals.getByRole('article', { name: 'Feldherr' })).toBeTruthy();
   expect(deals.getAllByText('−60 %').length).toBeGreaterThan(0);
   expect(deals.queryByRole('article', { name: 'Hades' })).toBeNull();
@@ -209,22 +209,6 @@ it('names the library games without a Steam page instead of guessing their genre
   expect([...document.querySelectorAll('.taste-genre-name')].map(entry => entry.textContent)).not.toContain('Simulation');
 });
 
-it('rolls another library game for "Überrasch mich" and starts it through its launcher', async () => {
-  const api = createMockApi({
-    featured, storeDetails: null,
-    games: [mockGame({ gameId: 'a', displayTitle: 'Alpha', lastPlayedAt: '2026-12-10T12:00:00Z' }), mockGame({ gameId: 'b', displayTitle: 'Beta' })],
-  });
-  const launch = vi.spyOn(api, 'gameLaunch');
-  render(<App api={api} />);
-  const page = await openDiscover();
-  const pick = within(page.getByRole('region', { name: 'Überrasch mich' }));
-  const first = pick.getByRole('heading', { level: 2 }).textContent;
-  fireEvent.click(pick.getByRole('button', { name: 'Anderes Spiel' }));
-  await waitFor(() => expect(pick.getByRole('heading', { level: 2 }).textContent).not.toBe(first));
-  fireEvent.click(pick.getByRole('button', { name: 'Spielen' }));
-  await waitFor(() => expect(launch).toHaveBeenCalled());
-});
-
 it('tells when the Steam Store is not reachable and asks again on request', async () => {
   const api = personalApi();
   const load = vi.spyOn(api.store, 'featured').mockRejectedValue(new Error('offline'));
@@ -235,7 +219,7 @@ it('tells when the Steam Store is not reachable and asks again on request', asyn
   expect(page.getByText(/Deine Bibliothek ist davon nicht betroffen/)).toBeTruthy();
   load.mockResolvedValue(featured);
   fireEvent.click(retry);
-  expect(await page.findByRole('region', { name: 'Angebote' })).toBeTruthy();
+  expect(await page.findByRole('region', { name: 'Angebote für dich' })).toBeTruthy();
   expect(load.mock.calls.length).toBeGreaterThanOrEqual(2);
 });
 
@@ -263,7 +247,7 @@ it('leads from a store app the user owns to its game page and back to Discover',
   fireEvent.click(screen.getAllByRole('button', { name: 'Zurück' })[0]);
   expect(await screen.findByRole('region', { name: 'Hades' })).toBeTruthy();
   fireEvent.click(within(screen.getByRole('region', { name: 'Hades' })).getByRole('button', { name: 'Zurück' }));
-  expect(await screen.findByRole('heading', { name: 'Entdecken', level: 1 })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Shop', level: 1 })).toBeTruthy();
 });
 
 it('gives the TV its own layout: rails and the charts as numbered tiles', async () => {

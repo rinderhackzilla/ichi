@@ -22,7 +22,7 @@ const featured = {
   newReleases: [], comingSoon: [item(9, 'Bald da')],
 };
 
-it('starts with Weiterspielen and ends with Entdecken, each Steam app only once', async () => {
+it('starts with Weiterspielen and keeps the Shop off Start', async () => {
   render(<App api={createMockApi({ featured, storeDetails: details, games: [
     mockGame({ gameId: 'played', displayTitle: 'Gespielt', lastPlayedAt: '2026-12-10T12:00:00Z' }),
     mockGame({ gameId: 'other', displayTitle: 'Nie gespielt' }),
@@ -36,15 +36,9 @@ it('starts with Weiterspielen and ends with Entdecken, each Steam app only once'
   expect(await forYou.findByText('Ein Abenteuer.')).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Alle Spiele' })).toBeNull();
 
-  const discover = within(screen.getByRole('region', { name: 'Entdecken' }));
-  const deals = within(discover.getByRole('region', { name: 'Angebote' }));
-  expect(deals.getAllByRole('button', { name: /Deal/ })).toHaveLength(3);
-  expect(within(deals.getByRole('button', { name: /Store Game/ })).getByText('Kostenlos')).toBeTruthy();
-  expect(discover.getAllByText('Store Game')).toHaveLength(1);
-  // The other lists are links into Discover; an empty list gets none, and nothing of them is shown on Start.
-  const links = within(discover.getByRole('navigation', { name: 'Mehr im Steam Store' }));
-  expect(links.getAllByRole('button').map(button => button.textContent)).toEqual(['Topseller', 'Demnächst']);
-  expect(discover.queryByText('Bald da')).toBeNull();
+  // Shop (owner 2026-12-20): nothing to buy on Start any more.
+  expect(screen.queryByRole('region', { name: 'Angebote für dich' })).toBeNull();
+  expect(screen.queryByText('Deal B')).toBeNull();
 });
 
 it('keeps Start usable without the Store module and asks the Store nothing', async () => {
@@ -56,7 +50,7 @@ it('keeps Start usable without the Store module and asks the Store nothing', asy
   const featured$ = vi.spyOn(api.store, 'featured');
   render(<App api={api} />);
   expect(within(await screen.findByRole('region', { name: 'Weiterspielen' })).getByRole('heading', { name: 'Gespielt' })).toBeTruthy();
-  expect(screen.queryByRole('region', { name: 'Entdecken' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Shop' })).toBeNull();
   expect(details$).not.toHaveBeenCalled();
   expect(featured$).not.toHaveBeenCalled();
 });
@@ -65,7 +59,8 @@ it('opens a store app page and hands the purchase to the Steam client', async ()
   const api = createMockApi({ featured, storeDetails: details, games: [mockGame({ lastPlayedAt: '2026-12-10T12:00:00Z' })] });
   const open = vi.spyOn(api.store, 'open');
   render(<App api={api} />);
-  fireEvent.click(await screen.findByRole('button', { name: /Deal B/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Shop' }));
+  fireEvent.click((await screen.findAllByRole('button', { name: /Deal B/ }))[0]);
   const page = within(await screen.findByRole('region', { name: 'Store Game' }));
   expect(page.getByText('Metacritic')).toBeTruthy();
   expect(page.getByText('Dev')).toBeTruthy();
@@ -73,7 +68,7 @@ it('opens a store app page and hands the purchase to the Steam client', async ()
   expect(open).toHaveBeenCalledWith(2);
   fireEvent.click(page.getByRole('button', { name: 'Zurück' }));
   // Opened on Start, so the way back leads to Start (shared history, M1).
-  expect(await screen.findByRole('region', { name: 'Weiterspielen' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Shop', level: 1 })).toBeTruthy();
 });
 
 it('adds Steam store facts to a library game page', async () => {

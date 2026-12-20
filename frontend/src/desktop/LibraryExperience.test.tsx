@@ -129,7 +129,7 @@ it('opens the full library without the feature and keeps its filters when return
   fireEvent.click(screen.getByRole('button', { name: 'Favoriten' }));
   expect(titles(grid())).toEqual(['Alpha']);
 
-  fireEvent.click(navigation.getByRole('button', { name: 'Start' }));
+  fireEvent.click(navigation.getByRole('button', { name: 'Home' }));
   expect(featured().getByRole('heading', { name: 'Beta' })).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Alle Spiele' })).toBeNull();
   fireEvent.click(navigation.getByRole('button', { name: 'Bibliothek' }));

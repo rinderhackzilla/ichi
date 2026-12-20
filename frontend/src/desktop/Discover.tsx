@@ -215,7 +215,7 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
     return (
       <div className="discover-page" data-layout={tv ? 'tv' : 'monitor'} hidden={hidden}>
         <header className="discover-header">
-          <div className="discover-title"><h1>{t('Entdecken', 'Discover')}</h1></div>
+          <div className="discover-title"><h1>{t('Shop', 'Shop')}</h1></div>
         </header>
         <p className="discover-off">{t('Persönliche Empfehlungen brauchen den Steam Store. Er ist in den Einstellungen ausgeschaltet.', 'Personal recommendations need the Steam Store. It is switched off in Settings.')}</p>
         <div className="discover-split">
@@ -230,14 +230,27 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
   const placeholders = state === 'loading' || (state === 'ready' && !plan);
   const [firstAnchor, ...otherAnchors] = plan?.anchors ?? [];
   const showTaste = seeds.length > 0 && seedsDone;
+  // Deals lead the Shop; without Steam specials for this taste, the discounted picks move up (no game shown twice).
+  const deals = plan ? (plan.deals.length > 0 ? plan.deals : plan.top.filter(rec => rec.item.discountPercent > 0)).slice(0, 5) : [];
+  const dealIds = new Set(deals.map(rec => rec.item.appId));
+  const top = plan ? plan.top.filter(rec => !dealIds.has(rec.item.appId)) : [];
   const folds = plan ? otherAnchors.length + (plan.genre.length > 0 ? 1 : 0) + (plan.outside.length > 0 ? 1 : 0)
     + (plan.newReleases.length > 0 ? 1 : 0) + (plan.comingSoon.length > 0 ? 1 : 0) + (plan.chart.length > 0 ? 1 : 0) : 0;
   return (
     <div className="discover-page" data-layout={tv ? 'tv' : 'monitor'} hidden={hidden}>
       <header className="discover-header">
-        <h1>{t('Entdecken', 'Discover')}</h1>
+        <h1>{t('Shop', 'Shop')}</h1>
         <LoadState state={state} done={batch.done} total={batch.total} onRetry={() => setAttempt(attempt + 1)} />
       </header>
+
+      {/* Shop (owner 2026-12-20): curated deals first, as a composition rather than one more row. */}
+      {deals.length > 0 && (
+        <DiscoverSection id={anchor('specials')} title={t('Angebote für dich', 'Deals for you')} className="shop-deals" note={hasTaste ? t('Nach deinem Geschmack ausgewählt', 'Picked for your taste') : undefined}>
+          <ul className="shop-bento" aria-label={t('Steam-Angebote', 'Steam deals')}>
+            {deals.map((rec, index) => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} deal size={index === 0 ? 'large' : undefined} /></li>)}
+          </ul>
+        </DiscoverSection>
+      )}
 
       <DiscoverSection id="discover-for-you" title={t('Für dich', 'For you')} className="discover-lead"
         note={plan?.top.length ? t('Ähnlich wie das, was du spielst', 'Similar to what you play') : undefined}
@@ -253,10 +266,10 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
             onRestore={() => setFeedback(current => ({ ...current, dismissed: [] }))} />
         )}
         {placeholders ? <SkeletonRail label={t('Für dich', 'For you')} size="large" />
-          : plan && plan.top.length > 0 ? (
-            <Rail className="rec-rail" label={t('Für dich', 'For you')}>
-              {plan.top.map(rec => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} size="large" /></li>)}
-            </Rail>
+          : plan && top.length > 0 ? (
+            <ul className="shop-grid" aria-label={t('Für dich', 'For you')}>
+              {top.map((rec, index) => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} size={index === 0 ? 'large' : undefined} /></li>)}
+            </ul>
           ) : state === 'ready' && !loading ? <ColdNote hasTaste={hasTaste} seeds={seeds} />
             : state === 'ready' ? <SkeletonRail label={t('Für dich', 'For you')} size="large" /> : null}
         {feedback.dismissed.length > 0 && !tasteOpen && (
@@ -266,23 +279,11 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
         )}
       </DiscoverSection>
 
-      {firstAnchor && <AnchorSection shelf={firstAnchor} handlers={handlers} />}
-
       <Wishlist local={feedback.wishlist} steam={steamWish} steamEntries={steamEntries} details={app} handlers={handlers} />
 
-      {plan && plan.deals.length > 0 && (
-        <DiscoverSection id={anchor('specials')} title={t('Angebote', 'Specials')} note={hasTaste ? t('Passende zuerst', 'Best fit first') : undefined}>
-          <Rail className="rec-rail" label={t('Steam-Angebote', 'Steam deals')}>
-            {plan.deals.map(rec => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} deal /></li>)}
-          </Rail>
-        </DiscoverSection>
-      )}
+      {firstAnchor && <AnchorSection shelf={firstAnchor} handlers={handlers} />}
 
-      {/* Left and right instead of one more full-width band (Joe, 2026-12-16): the free games beside the library pick. */}
-      <div className="discover-split">
-        {freeSection}
-        {pick}
-      </div>
+      {freeSection}
 
       {folds > 0 && (
         <div className="discover-more">

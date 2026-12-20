@@ -16,6 +16,7 @@ import { pickRandomGame } from '../shared/library/insights';
 import { sendKey, useGamepad, useSpatialNavigation, type PadAction } from './spatial';
 import { GameGrid } from './GameGrid';
 import { Start } from './Start';
+import { WindowControls } from './WindowControls';
 import { artworkUrl } from '../shared/ipc/artwork';
 import { GameMedia, GameStoreInfo, StoreAppPage, type StoreCategory } from './Store';
 import { DiscoverPage, ownedByTitle } from './Discover';
@@ -230,7 +231,6 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     }
   }, [detailId, selectedId, view, storeApp, storeSection, libraryLanding, manualOnly, category, restoreTick]);
   useEffect(() => () => cancelAnimationFrame(restoreFrame.current), []);
-  const managingSources = view === 'settings' && category === 'sources';
   const actions = useGameActions(api, data?.games ?? [], reload, openGame, detailId ?? null);
   const canEditSources = appStatus?.dbReadOnly === false;
   const sourceActions = useSourceActions(api, actions, reload, canEditSources, data);
@@ -585,7 +585,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         const game = data?.games.find(item => item.gameId === (selected?.gameId ?? ambientId));
         return <Ambient heroId={game?.heroId ?? null} coverId={game?.coverId ?? null} />;
       })()}
-      <nav aria-label={t('Hauptnavigation', 'Main navigation')}>
+      <nav aria-label={t('Hauptnavigation', 'Main navigation')} data-tauri-drag-region={fullscreen ? undefined : true}>
         <div className="brand">
           <span className="signet" aria-hidden="true" />
           <span className="label">ICHI</span>
@@ -595,33 +595,17 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           {fullscreen && <button type="button" className="nav-item" aria-current={view === 'home' ? 'page' : undefined} title={ui.home} onClick={() => navigate('home')}><Icon name="home" /><span className="label">{ui.home}</span></button>}
           {!fullscreen && onboardingDone === true && (
             <button type="button" className="nav-item" aria-current={view === 'library' && libraryLanding ? 'page' : undefined}
-              title="Start" onClick={openStart}>
-              <Icon name="home" /><span className="label">Start</span>
+              title={ui.home} onClick={openStart}>
+              <Icon name="home" /><span className="label">{ui.home}</span>
             </button>
           )}
-          <button type="button" className="nav-item" aria-current={view === 'library' && (fullscreen || !libraryLanding || onboardingDone !== true) ? 'page' : undefined} title={t('Bibliothek', 'Library')} onClick={() => openLibrary()}>
+          <button type="button" className="nav-item" aria-current={(view === 'library' && (fullscreen || !libraryLanding || onboardingDone !== true)) || view === 'stats' ? 'page' : undefined} title={t('Bibliothek', 'Library')} onClick={() => openLibrary()}>
             <Icon name="library" />
             <span className="label">{t('Bibliothek', 'Library')}</span>
           </button>
           {onboardingDone === true && discoverEnabled && (
-            <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title={t('Entdecken', 'Discover')} onClick={() => openStore()}>
-              <Icon name="store" /><span className="label">{t('Entdecken', 'Discover')}</span>
-            </button>
-          )}
-          {fullscreen && onboardingDone === true && (
-            <button type="button" className="nav-item" aria-current={view === 'stats' ? 'page' : undefined} title={t('Statistik', 'Statistics')} onClick={openStats}>
-              <Icon name="stats" /><span className="label">{t('Statistik', 'Statistics')}</span>
-            </button>
-          )}
-          {fullscreen && (
-            <button type="button" className="nav-item" aria-current={view === 'settings' && !managingSources ? 'page' : undefined} title={t('Einstellungen', 'Settings')} onClick={() => openSettings('general')}>
-              <Icon name="settings" /><span className="label">{t('Einstellungen', 'Settings')}</span>
-            </button>
-          )}
-          {fullscreen && (
-            <button type="button" className="nav-item" aria-current={managingSources ? 'page' : undefined} title={sourceText.title} onClick={openSources}>
-              <Icon name="sources" /><span className="label">{sourceText.title}</span>
-              {sourceProblem && <span className="badge" role="img" aria-label={sourceText.navBadge}>⚠</span>}
+            <button type="button" className="nav-item" aria-current={view === 'store' ? 'page' : undefined} title="Shop" onClick={() => openStore()}>
+              <Icon name="store" /><span className="label">Shop</span>
             </button>
           )}
           {fullscreen && gamepad && <span className="bp-bump" aria-hidden="true">RB</span>}
@@ -634,23 +618,19 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           )}
           {fullscreen && <Clock />}
           {/* Desktop (concept A): four sections in the middle, tools as round icons on the right; Quellen live in Settings. */}
-          {!fullscreen && onboardingDone === true && (
-            <button type="button" className="nav-item icon-action" aria-current={view === 'stats' ? 'page' : undefined} title={t('Statistik', 'Statistics')} onClick={openStats}>
-              <Icon name="stats" /><span className="label">{t('Statistik', 'Statistics')}</span>
-            </button>
-          )}
           {fullscreen ? (
             <button type="button" className="nav-item mode-action" title={ui.toDesktop} onClick={exitFullscreen}><Icon name="desktop" /><span className="label">{ui.toDesktop}</span></button>
           ) : data && onboardingDone === true && (
             <button type="button" className="nav-item icon-action mode-action" title={ui.fullscreen} onClick={openHome}><Icon name="fullscreen" /><span className="label">{ui.fullscreen}</span></button>
           )}
-          {!fullscreen && (
+          {(
             <button type="button" className="nav-item icon-action" aria-current={view === 'settings' ? 'page' : undefined} title={t('Einstellungen', 'Settings')}
               onClick={() => openSettings(sourceProblem ? 'sources' : 'general')}>
               <Icon name="settings" /><span className="label">{t('Einstellungen', 'Settings')}</span>
               {sourceProblem && <span className="badge" role="img" aria-label={sourceText.navBadge}>⚠</span>}
             </button>
           )}
+          {!fullscreen && <WindowControls />}
         </div>
       </nav>
       <main ref={main}>
@@ -714,6 +694,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         ) : (
           <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={visitSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
             onSearch={openPalette} onSurprise={onboardingDone === true ? surprise : undefined}
+            onStats={onboardingDone === true ? openStats : undefined}
             addManual={<>{onboardingDone === true && <button className="surprise" type="button" onClick={surprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}{addManual}</>} />
         ) : (
           <>
@@ -747,7 +728,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
   );
 }
 
-function Library({ games, adapters, sources, collections, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, onSearch, onSurprise, addManual }: LibraryData & {
+function Library({ games, adapters, sources, collections, preferences, actions, sourceActions, onSelect, onOpenSources, fullscreen, manualOnly, onClearManual, onExit, query, onQueryChange, onSearch, onSurprise, addManual, onStats }: LibraryData & {
   collections: Collection[];
   preferences: UserPreferences;
   actions: Actions;
@@ -764,6 +745,7 @@ function Library({ games, adapters, sources, collections, preferences, actions, 
   onSearch?: () => void;
   onSurprise?: () => void;
   addManual: ReactNode;
+  onStats?: () => void;
 }) {
   const t = useTranslation();
   const language = useLanguage();
@@ -809,7 +791,7 @@ function Library({ games, adapters, sources, collections, preferences, actions, 
           {visible.length > 0 && <span className="count">{filtered ? t(`${visible.length} von ${allVisible.length}`, `${visible.length} of ${allVisible.length}`)
             : visible.length === 1 ? t('1 Spiel', '1 game') : t(`${visible.length} Spiele`, `${visible.length} games`)}</span>}
         </div>
-        {!fullscreen && <div className="heading-actions">{addManual}</div>}
+        <div className="heading-actions">{onStats && <button className="manual-add" type="button" onClick={onStats}><Icon name="stats" />{t('Statistik', 'Statistics')}</button>}{!fullscreen && addManual}</div>
       </div>
       {manualOnly && <button className="library-scope" type="button" aria-pressed="true" onClick={onClearManual}>{sourceText.groupManual} ×</button>}
       {allVisible.length > 0 && fullscreen && <TvLibraryControls games={scoped} collections={collections} query={query} onChange={onQueryChange} onSearch={onSearch} onSurprise={onSurprise} />}

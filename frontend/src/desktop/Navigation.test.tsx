@@ -18,32 +18,19 @@ const featured = { specials: [item(1, 'Deal A'), item(2, 'Deal B'), item(3, 'Dea
 const played = mockGame({ gameId: 'played', displayTitle: 'Gespielt', lastPlayedAt: '2026-12-10T12:00:00Z' });
 const mouseBack = () => fireEvent.mouseUp(document.body, { button: 3 });
 
-it('the mouse back button returns from a store page opened on Start to Start, not to Discover', async () => {
+// Shop (owner 2026-12-20): store content left Start; store pages are opened from the Shop and lead back there.
+it('the mouse back button and the back button of a store page return to the Shop', async () => {
   render(<App api={createMockApi({ featured, storeDetails: details, games: [played] })} />);
-  const deal = await screen.findByRole('button', { name: /Deal B/ });
-  deal.focus(); // a real click focuses the button; fireEvent.click does not
+  fireEvent.click(await screen.findByRole('button', { name: 'Shop' }));
+  const deal = (await screen.findAllByRole('button', { name: /Deal B/ }))[0];
   fireEvent.click(deal);
   await screen.findByRole('region', { name: 'Store Game' });
   mouseBack();
-  expect(await screen.findByRole('region', { name: 'Weiterspielen' })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Entdecken', level: 1 })).toBeNull();
-  // The card that opened the page has the focus again.
-  await waitFor(() => expect((document.activeElement as HTMLElement | null)?.closest('[data-app-id]')?.getAttribute('data-app-id')).toBe('2'));
-});
-
-it('"Alle anzeigen" on Start leads to Discover and back to Start; the back button of a store page walks the same way', async () => {
-  render(<App api={createMockApi({ featured, storeDetails: details, games: [played] })} />);
-  const shelf = within(await screen.findByRole('region', { name: 'Angebote' }));
-  fireEvent.click(shelf.getByRole('button', { name: 'Alle anzeigen' }));
-  expect(await screen.findByRole('heading', { name: 'Entdecken', level: 1 })).toBeTruthy();
-  fireEvent.keyDown(document.body, { key: 'Escape' });
-  expect(await screen.findByRole('region', { name: 'Weiterspielen' })).toBeTruthy();
-
-  // Start → store page → its back button.
-  fireEvent.click(screen.getByRole('button', { name: /Deal B/ }));
+  expect(await screen.findByRole('heading', { name: 'Shop', level: 1 })).toBeTruthy();
+  fireEvent.click((await screen.findAllByRole('button', { name: /Deal B/ }))[0]);
   const page = within(await screen.findByRole('region', { name: 'Store Game' }));
   fireEvent.click(page.getByRole('button', { name: 'Zurück' }));
-  expect(await screen.findByRole('region', { name: 'Weiterspielen' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Shop', level: 1 })).toBeTruthy();
 });
 
 it('walks back from a game page to the game page it was opened from', async () => {

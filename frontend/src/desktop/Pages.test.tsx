@@ -38,7 +38,7 @@ it('orders and hides sections of the start page from the settings', async () => 
   expect(screen.queryAllByText('Ausgeschaltet unter Module → Marktdaten.')).toHaveLength(1);
 
   // Without the hero, its game moves back into "Zuletzt gespielt" instead of disappearing from Start.
-  fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Home' }));
   expect(within(await screen.findByRole('region', { name: 'Zuletzt gespielt' })).getByRole('button', { name: /Alpha/ })).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Weiterspielen' })).toBeNull();
 });

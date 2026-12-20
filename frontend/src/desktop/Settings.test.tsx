@@ -105,14 +105,14 @@ it('groups the settings and hides Discover when the Store is switched off', asyn
   const api = createMockApi();
   renderLibrary(<App api={api} />);
   await screen.findByText('Beispielspiel', { selector: 'strong' });
-  expect(navigation().getByRole('button', { name: 'Entdecken' })).toBeTruthy();
+  expect(navigation().getByRole('button', { name: 'Shop' })).toBeTruthy();
   openSettings();
   expect(screen.getByRole('region', { name: 'Start und Fenster' })).toBeTruthy();
   openCategory(/^Module$/);
   const store = screen.getByRole('switch', { name: /Steam Store in Entdecken/ });
   await waitFor(() => expect(store.matches(':disabled')).toBe(false));
   fireEvent.click(store);
-  await waitFor(() => expect(navigation().queryByRole('button', { name: 'Entdecken' })).toBeNull());
+  await waitFor(() => expect(navigation().queryByRole('button', { name: 'Shop' })).toBeNull());
   expect(api.calls.at(-1)).toEqual(['settingsSet', { ...defaultPreferences, showStore: false }]);
 });
 
@@ -139,7 +139,7 @@ it('opens the desktop mode on the library when that is the chosen first page', a
   renderLibrary(<App api={api} />);
   expect(await screen.findByRole('list', { name: 'Alle Spiele' })).toBeTruthy();
   expect(navigation().getByRole('button', { name: /Bibliothek/ }).getAttribute('aria-current')).toBe('page');
-  expect(navigation().getByRole('button', { name: 'Start' }).getAttribute('aria-current')).toBeNull();
+  expect(navigation().getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
 });
 
 it('shows everyday settings first and folds rarely changed ones', async () => {

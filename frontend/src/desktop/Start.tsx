@@ -9,9 +9,9 @@ import { useLanguage, useTranslation } from '../shared/locale';
 import { CoverArt, GameTitle, HeroArt } from './CoverArt';
 import { hoursText, Ownership, ownershipOf, useForYouReason, useGameFacts, useHomeData, useStageAction, type WishEntry } from './HomeParts';
 import { Icon } from './Icons';
-import { CollectionShelves, FreeGames } from './Modules';
+import { CollectionShelves } from './Modules';
 import { PlatformLogo } from './PlatformLogo';
-import { StoreShelf, useFeatured, useStoreDetails, type StoreCategory } from './Store';
+import { useStoreDetails, type StoreCategory } from './Store';
 import { canOpenInstallPage, type useGameActions } from './useGameActions';
 
 type Actions = ReturnType<typeof useGameActions>;
@@ -79,10 +79,9 @@ export function Start({ api, games, preferences, collections = [], actions, onSe
         <CollectionShelves collections={collections} games={visible} onSelect={onSelect} actions={actions} />
       </div>
     ),
-    wishlist: () => data.wishes.length > 0 && (
-      <Wishlist entries={data.wishes} onOpen={preferences.showStore ? onStoreApp : undefined} onAll={discoverEnabled ? () => onStore(null) : undefined} />
-    ),
-    discover: () => <Discover api={api} store={preferences.showStore} freeGames={preferences.freeGames} onOpen={onStoreApp} onAll={onStore} />,
+    // Shop (owner 2026-12-20): everything about buying lives in the Shop tab, not on Home.
+    wishlist: () => null,
+    discover: () => null,
   };
   return (
     <div className="start home-desk">
@@ -371,87 +370,5 @@ function useNotes(games: GameDto[], wishes: WishEntry[], onSelect: (id: string) 
   return notes.slice(0, 3);
 }
 
-/** "Aus deiner Wunschliste": last, small, each with today's Steam price and where it is kept. */
-function Wishlist({ entries, onOpen, onAll }: { entries: WishEntry[]; onOpen?: (appId: number) => void; onAll?: () => void }) {
-  const t = useTranslation();
-  return (
-    <section className="home-band home-wish" aria-label={t('Aus deiner Wunschliste', 'From your wishlist')}>
-      <div className="home-head">
-        <h2>{t('Aus deiner Wunschliste', 'From your wishlist')}</h2>
-        {onAll && <button type="button" className="home-link" onClick={onAll}>{t('Wunschliste öffnen', 'Open wishlist')}<Icon name="arrow" /></button>}
-      </div>
-      <ul className="home-wishes">
-        {entries.slice(0, 4).map(entry => {
-          const body = (
-            <>
-              <span className="home-wish-art">{entry.image ? <img src={entry.image} alt="" decoding="async" draggable={false} /> : <span className="cover-fallback" />}</span>
-              <span className="home-wish-copy">
-                <strong dir="auto">{entry.name || t('Steam-Spiel', 'Steam game')}</strong>
-                <WishPrice details={entry.details} />
-                <Ownership kind="wish">{entry.steam ? t('Steam-Wunschliste', 'Steam wishlist') : t('In ICHI gemerkt', 'Kept in ICHI')}</Ownership>
-              </span>
-            </>
-          );
-          return <li key={entry.appId}>{onOpen ? <button type="button" className="home-wish-item" data-app-id={entry.appId} onClick={() => onOpen(entry.appId)}>{body}</button> : <div className="home-wish-item">{body}</div>}</li>;
-        })}
-      </ul>
-    </section>
-  );
-}
 
-function WishPrice({ details }: { details: StoreDetails | null | undefined }) {
-  const t = useTranslation();
-  if (details === undefined) return <span className="home-price">{t('Preis wird geladen …', 'Loading price…')}</span>;
-  if (details === null) return <span className="home-price">{t('Preis gerade nicht abrufbar', 'Price not available right now')}</span>;
-  if (details.comingSoon) return <span className="home-price">{details.releaseDate ? t(`Erscheint ${details.releaseDate}`, `Releases ${details.releaseDate}`) : t('Erscheint bald', 'Coming soon')}</span>;
-  if (details.isFree) return <span className="home-price"><b>{t('Kostenlos', 'Free')}</b></span>;
-  return (
-    <span className="home-price">
-      {details.price && <b>{details.price}</b>}
-      <em>{details.discountPercent > 0 ? `−${details.discountPercent} %` : t('Kein Rabatt', 'No discount')}</em>
-    </span>
-  );
-}
 
-/**
- * "Entdecken" on Start is a teaser, not a second Discover page (Joe, 2026-12-16: "schau, was wirklich drauf muss"):
- * one rail of Steam deals, the free games, and the other lists as quiet links into Discover.
- */
-function Discover({ api, store, freeGames, onOpen, onAll }: {
-  api: Api;
-  store: boolean;
-  freeGames: boolean;
-  onOpen: (appId: number) => void;
-  onAll: (category: StoreCategory) => void;
-}) {
-  const t = useTranslation();
-  const featured = useFeatured(api, store);
-  if (!store && !freeGames) return null;
-  const links = featured ? ([
-    ['newReleases', t('Neuerscheinungen', 'New releases')],
-    ['topSellers', t('Topseller', 'Top sellers')],
-    ['comingSoon', t('Demnächst', 'Coming soon')],
-  ] as const).filter(([id]) => featured[id].length > 0) : [];
-
-  return (
-    <section className="discover" aria-label={t('Entdecken', 'Discover')}>
-      <div className="discover-head">
-        <h2>{t('Entdecken', 'Discover')}</h2>
-        {links.length > 0 && (
-          <nav className="discover-links" aria-label={t('Mehr im Steam Store', 'More in the Steam Store')}>
-            {links.map(([id, title]) => <button key={id} type="button" className="shelf-link" onClick={() => onAll(id)}>{title}</button>)}
-          </nav>
-        )}
-      </div>
-      {/* Deals on the left, the free games as a quiet list on the right (Joe, 2026-12-16: "links-rechts teilen"). */}
-      <div className="discover-split">
-        {store && (featured === undefined
-          ? <p className="store-note">{t('Steam Store wird geladen …', 'Loading Steam Store…')}</p>
-          : featured === null
-            ? <p className="store-note">{t('Der Steam Store ist gerade nicht erreichbar. Deine Bibliothek ist davon nicht betroffen.', 'The Steam Store is not reachable right now. Your library is not affected.')}</p>
-            : featured.specials.length > 0 && <StoreShelf title={t('Angebote', 'Specials')} items={featured.specials.slice(0, 12)} onOpen={onOpen} onAll={() => onAll('specials')} />)}
-        {freeGames && <FreeGames api={api} enabled />}
-      </div>
-    </section>
-  );
-}
