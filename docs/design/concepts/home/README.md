@@ -56,3 +56,48 @@ Abo-Status samt Ablaufdatum (PC Game Pass), Wochenspielzeit mit Tagesbalken, Dow
 
 ## Vorgehen für die Umsetzung
 Zuerst nur Design-Tokens und die Home-Seite Desktop umsetzen und per Screenshot mit `desktop-dunkel.png`/`desktop-hell.png` abgleichen. Big Picture als eigene Komposition, nicht als skalierte Desktop-Seite. Bestehende Datenverträge und Navigation nicht ändern, ohne Rücksprache.
+
+
+---
+
+# Runde 2 (2026-12-20, nach Owner-Feedback zur EXE)
+
+## Owner-Feedback
+- Spielseiten müssen sich nach Zustand unterscheiden: installiert auf dem Desktop viel mehr Infos und Insights, im Fullscreen so gut wie nichts. Nicht gekaufte und nicht installierte Spiele müssen erklären, was man vor sich hat.
+- Trailer und Galerien intuitiver und schöner, **nicht über die ganze Seitenbreite**.
+- Schrift wirkte uneinheitlich („da mogelt sich eine Serifenschrift rein“). Menü sah auf jeder Seite anders aus.
+- Wunschliste größer, Angebote weiter nach oben, Preis und Ersparnis deutlicher. Settings glattziehen.
+
+## Neue Screenshots
+| Bild | Inhalt |
+|---|---|
+| ![](spiel-installiert.png) | Spielseite Desktop, installiert: Insights |
+| ![](spiel-besitz.png) | Spielseite Desktop, im Besitz, nicht installiert |
+| ![](spiel-store.png) | Spielseite Desktop, nicht gekauft (Store) |
+| ![](galerie.png) | Galerie/Trailer als Lightbox |
+| ![](bigpicture-spiel.png) | Big Picture Spielseite: fast nichts |
+| ![](entdecken.png) | Entdecken: Angebote oben, große Wunschliste |
+
+## Entscheidungen Runde 2
+1. **Eine Schriftfamilie:** Segoe UI Variable. Display-Schnitt (600, Laufweite −0.02em) für Überschriften und große Zahlen, Text-Schnitt für alles andere. Keine Serif mehr, auch nicht in der Wortmarke (Wortmarke: 650, Laufweite .34em). Kein Inter (war nur teilweise installiert und hat Schnitte gemischt), kein Bahnschrift.
+2. **Menü überall identisch wie auf Home:** Text ohne Glasleiste und ohne Trennlinie, aktive Seite = 1,5-px-Linie in Textfarbe; nur ein weicher Canvas-Verlauf dahinter für Lesbarkeit beim Scrollen.
+3. **Spielseite nach Zustand** (gleicher Kopf, unterschiedlicher Inhalt):
+   - *Installiert:* Bühne mit Spielen, Favorit, Mehr. Darunter „Dein Spiel“: Kennzahlen auf Haarlinien (Spielzeit + Rang, diese Woche, letzte Sitzung, Erfolge %), 12-Wochen-Verlauf mit letzten Sitzungen, Erfolge (zuletzt, seltenster, nächster), Medien. Seitenspalte: Details, Sammlungen, Preise im Handel (inkl. tiefstem Preis).
+   - *Im Besitz, nicht installiert:* Eyebrow „○ Im Besitz · nicht installiert · seit …“, Kurzbeschreibung unter dem Logo, Fakten (nie gestartet, Genres, Metacritic), Primär „Installieren“. Dann Trailer und Bilder, „Worum es geht“ (Beschreibung, Tags, Metacritic, Empfehlungen, Erscheinungsjahr, spielen gerade), „Warum ICHI es dir zeigt“.
+   - *Nicht gekauft (Store):* wie oben, zusätzlich großer Preisblock (Preis groß, Streichpreis, Rabatt-Plakette, „Du sparst X €“, Enddatum, „Tiefster Preis bisher“), Primär „Im Steam Store kaufen“, sekundär „Bei Preisänderung melden“; Seitenspalte „Preise“ je Shop.
+4. **Medien:** Hauptbild 16:9, max. 860 px breit, darunter Filmstreifen (6 Kacheln, Trailer zuerst mit ▶ und Länge, „+ N“). Klick/Enter öffnet die **Lightbox**: dunkler Blur-Hintergrund, Medium max. 1120 px, Pfeile links/rechts, Filter Alles/Trailer/Bilder, Zähler, Filmstreifen unten, Videoleiste (Play/Pause, Zeit, Spur, Ton, Qualität). Tastatur ←/→, Leertaste, F, Esc; Controller LB/RB, A, B.
+5. **Big Picture Spielseite:** nur Artwork, Logo, eine Zeile (Spielzeit, zuletzt, Status), **A Spielen** (fokussiert), Legende A/☰ Optionen/B Zurück. Alles andere in „☰ Optionen“.
+6. **Entdecken:** Reihenfolge Angebote der Wunschliste → Wunschliste → Für dich → Gerade gratis. Angebote als große Bühne (1 groß, 2 klein) mit Preis 44 px, Rabatt-Plakette, „Du sparst“, Enddatum, „Tiefster Preis bisher“. Wunschliste als 4-Spalten-Raster 16:9 mit Preiszeile (Rabatt-Plakette, Preis, Streichpreis, „spart X €“), Sortierung „Angebote zuerst“. Rabatt nie doppelt (keine Plakette auf dem Bild).
+7. **Settings:** Kategorien links (Liste, aktive Zeile als Veil), rechts eine Spalte max. 880 px, Gruppen untereinander, Zeilen 58 px mit Haarlinie, Bedienelemente rechts. Keine Karten in Karten (Quellen).
+
+## Selbst weitergedacht (Vorschläge, Owner entscheidet)
+- **Navigation nach Produktstruktur benennen:** Home · Meine Spiele · Entdecken · Mein Gaming (heute Start · Bibliothek · Entdecken + Icon Statistik). „Mein Gaming“ = heutige Statistik als Tagebuch.
+- **Preisalarm** statt nur Wunschliste: „Bei Preisänderung melden“ auf Store-Seiten.
+- **„Warum ICHI es dir zeigt“** auf jeder Empfehlung und jeder Store-Seite, immer mit einem eigenen Spiel als Begründung.
+- Akzentfarben-Auswahl in Darstellung widerspricht „keine Markenfarbe“ – entfernen oder nur auf Fokus/Fortschritt anwenden.
+
+## Datenbedarf (heute nicht vorhanden – nicht vortäuschen)
+Trailer (Steam `movies`), Installationsgröße und -ort, Erfolgs-Icons, Sitzungsliste je Spiel (prüfen: Sessions existieren, Zuordnung je Spiel?), Bundle-Herkunft, Sprachen, Controller-Unterstützung (Steam `categories`). HowLongToBeat bleibt entfernt (ADR-0022). Fehlende Blöcke weglassen.
+
+## Bereits in der App umgesetzt (lokal, als Patch an Duet)
+Schrift (eine Familie), Menü identisch, Settings-Layout, Tinte-Palette, Veils, Haarlinien-Tabs, Ambient auf allen Seiten, Cover-Raster Home. Noch nicht umgesetzt: Spielseiten nach Zustand, Galerie, Big-Picture-Spielseite, Entdecken-Reihenfolge.

@@ -64,9 +64,9 @@ interface CardHandlers {
 }
 
 /** The Steam wishlist as Discover knows it: not asked yet, not connected, unreadable (private), or the entries. */
-type SteamWish = { state: 'loading' } | { state: 'off' } | { state: 'failed'; private: boolean } | { state: 'ready'; entries: SteamWishEntry[] };
+export type SteamWish = { state: 'loading' } | { state: 'off' } | { state: 'failed'; private: boolean } | { state: 'ready'; entries: SteamWishEntry[] };
 
-function useSteamWishlist(api: Api, enabled: boolean): SteamWish {
+export function useSteamWishlist(api: Api, enabled: boolean): SteamWish {
   const [wish, setWish] = useState<SteamWish>({ state: 'loading' });
   useEffect(() => {
     if (!enabled) { setWish({ state: 'off' }); return; }

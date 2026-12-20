@@ -64,13 +64,15 @@ it('applies the Weiterspielen limit on both surfaces and lets users hide the she
   expect(within(await screen.findByRole('region', { name: 'Zuletzt gespielt' })).getAllByRole('listitem')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
   await screen.findByRole('heading', { name: 'Home' });
-  expect(within(screen.getByRole('region', { name: 'Zuletzt gespielt' })).getAllByRole('listitem')).toHaveLength(1);
+  // Big Picture: the recent games lead the installed row; the row says so in its title.
+  expect(screen.getByRole('region', { name: 'Weiterspielen & installiert' })).toBeTruthy();
   openSettings();
   openLibrarySettings();
   fireEvent.click(screen.getByRole('switch', { name: '„Zuletzt gespielt“ anzeigen' }));
   await waitFor(async () => expect((await api.settingsGet()).preferences.continuePlaying).toBe(false));
   fireEvent.click(navigation().getByRole('button', { name: 'Home' }));
-  expect(screen.queryByRole('region', { name: 'Zuletzt gespielt' })).toBeNull();
+  expect(await screen.findByRole('region', { name: 'Installiert' })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Weiterspielen & installiert' })).toBeNull();
 });
 
 it('tracks the actual startup window mode and native exit from fullscreen', async () => {

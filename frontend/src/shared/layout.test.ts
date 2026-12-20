@@ -17,7 +17,8 @@ it('follows the saved order, skips unknown sections and puts missing ones after 
   expect(layout).toEqual([
     { id: 'allGames', visible: true },
     { id: 'hero', visible: false },
-    { id: 'continue', visible: true },
+    { id: 'installed', visible: true },
+    { id: 'forYou', visible: true },
     { id: 'favorites', visible: true },
     { id: 'collections', visible: true },
   ]);
@@ -35,10 +36,11 @@ it('shows a section only when its module or library switch is on too', () => {
   expect(visibleSections('start', { ...defaultPreferences, freeGames: true })).toEqual([...PAGE_SECTIONS.start]);
   // "discover" has two switches (Store, Gratis-Spiele) and renders whatever of them is on, so it stays listed.
   const off = { ...defaultPreferences, freeGames: false, showStore: false, continuePlaying: false };
-  expect(visibleSections('start', off)).toEqual(['hero', 'collections', 'discover']);
+  // The wishlist needs the Store module (its prices come from Steam).
+  expect(visibleSections('start', off)).toEqual(['hero', 'installed', 'forYou', 'collections', 'discover']);
   expect(visibleSections('game', { ...defaultPreferences, marketData: false })).toEqual(['collections', 'history', 'achievements', 'media', 'storeInfo', 'tools']);
   // Collections on the game page are the picker, not the shelves.
   expect(visibleSections('game', { ...defaultPreferences, collectionShelves: false })).toContain('collections');
   const hidden = { ...defaultPreferences, pageLayouts: { start: [], home: [{ id: 'hero', visible: false }], game: [] } };
-  expect(visibleSections('home', hidden)).toEqual(['continue', 'favorites', 'collections', 'allGames']);
+  expect(visibleSections('home', hidden)).toEqual(['installed', 'forYou', 'favorites', 'collections', 'allGames']);
 });

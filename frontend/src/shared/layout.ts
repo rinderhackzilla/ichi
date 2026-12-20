@@ -11,8 +11,10 @@ export interface SectionState {
 
 /** Built-in order of every page's sections. New sections are added here and appear in their place. */
 export const PAGE_SECTIONS = {
-  start: ['hero', 'continue', 'collections', 'discover'],
-  home: ['hero', 'continue', 'favorites', 'collections', 'allGames'],
+  // "Stille Bühne" (2026-12-20): stage, its recent cards, installed games, "Für dich", collections, wishlist, Steam teaser.
+  start: ['hero', 'continue', 'installed', 'forYou', 'collections', 'wishlist', 'discover'],
+  // Big Picture: the stage plus one tile row at a time; "installed" carries the recent games first.
+  home: ['hero', 'installed', 'forYou', 'favorites', 'collections', 'allGames'],
   game: ['collections', 'history', 'achievements', 'media', 'storeInfo', 'market', 'tools'],
 } as const satisfies Record<PageId, readonly string[]>;
 
@@ -57,6 +59,7 @@ export function setSectionVisible(layout: SectionState[], id: string, visible: b
  */
 export function featureSwitch(page: PageId, id: string): keyof UserPreferences | null {
   if (id === 'continue') return 'continuePlaying';
+  if (id === 'wishlist') return 'showStore';
   if (id === 'collections') return page === 'game' ? null : 'collectionShelves';
   // "discover" depends on two switches (Store, Gratis-Spiele); the section shows whatever of them is on.
   if (id === 'market') return 'marketData';

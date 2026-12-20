@@ -51,7 +51,7 @@ it('walks back from a game page to the game page it was opened from', async () =
     mockGame({ gameId: 'a', displayTitle: 'Same Game', lastPlayedAt: '2026-12-10T12:00:00Z' }),
     mockGame({ gameId: 'b', displayTitle: 'Same Game', platform: 'epic' }),
   ] })} />);
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Details' }))[0]);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Zur Spielseite' }))[0]);
   const first = within(await screen.findByRole('region', { name: 'Same Game' }));
   fireEvent.click(first.getByRole('button', { name: 'Epic Games-Version öffnen' }));
   await waitFor(() => expect(document.querySelector('.details')?.getAttribute('data-game-id')).toBe('b'));

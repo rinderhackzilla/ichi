@@ -86,11 +86,11 @@ export function useSpatialNavigation(root: RefObject<HTMLElement | null>, enable
 
 /** Standard gamepad mapping (W3C): buttons and axes ICHI uses. */
 export const PAD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
-export type PadAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'previousTab' | 'nextTab' | 'menu';
+export type PadAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'details' | 'search' | 'previousTab' | 'nextTab' | 'menu';
 
 const BUTTON_ACTIONS: [number, PadAction][] = [
   [PAD.up, 'up'], [PAD.down, 'down'], [PAD.left, 'left'], [PAD.right, 'right'],
-  [PAD.a, 'confirm'], [PAD.b, 'back'], [PAD.lb, 'previousTab'], [PAD.rb, 'nextTab'], [PAD.start, 'menu'],
+  [PAD.a, 'confirm'], [PAD.b, 'back'], [PAD.x, 'details'], [PAD.y, 'search'], [PAD.lb, 'previousTab'], [PAD.rb, 'nextTab'], [PAD.start, 'menu'],
 ];
 
 /** Pressed actions of one gamepad snapshot (buttons and the left stick beyond a dead zone). */

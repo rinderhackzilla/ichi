@@ -6,6 +6,8 @@ import './shared/tokens.css';
 import './desktop/desktop.css';
 import './desktop/design.css';
 import './desktop/bigpicture.css';
+import './desktop/home.css';
+import './desktop/language.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

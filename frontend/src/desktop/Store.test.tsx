@@ -29,7 +29,11 @@ it('starts with Weiterspielen and ends with Entdecken, each Steam app only once'
   ] })} />);
   const hero = within(await screen.findByRole('region', { name: 'Weiterspielen' }));
   expect(hero.getByRole('heading', { name: 'Gespielt' })).toBeTruthy();
-  expect(await hero.findByText('Ein Abenteuer.')).toBeTruthy();
+  // The stage stays calm (no description); the Steam text belongs to the "Für dich" pick of a game never started.
+  expect(hero.queryByText('Ein Abenteuer.')).toBeNull();
+  const forYou = within(screen.getByRole('region', { name: 'Für dich' }));
+  expect(within(forYou.getByRole('article', { name: 'Nie gespielt' })).getByText('Schon in deiner Bibliothek · nie gestartet')).toBeTruthy();
+  expect(await forYou.findByText('Ein Abenteuer.')).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Alle Spiele' })).toBeNull();
 
   const discover = within(screen.getByRole('region', { name: 'Entdecken' }));
@@ -74,7 +78,7 @@ it('opens a store app page and hands the purchase to the Steam client', async ()
 
 it('adds Steam store facts to a library game page', async () => {
   render(<App api={createMockApi({ storeDetails: details, games: [mockGame({ displayTitle: 'Store Game', lastPlayedAt: '2026-12-10T12:00:00Z' })] })} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Zur Spielseite' }));
   const about = within(await screen.findByRole('region', { name: 'Über das Spiel' }));
   expect(about.getByText('Ein Abenteuer.')).toBeTruthy();
   expect(about.getByText('Action')).toBeTruthy();
@@ -84,7 +88,7 @@ it('adds Steam store facts to a library game page', async () => {
 it('puts screenshots into their own section on the game page and keeps the store facts after them', async () => {
   const shots = { ...details, screenshots: ['https://example.invalid/1.jpg', 'https://example.invalid/2.jpg'] };
   render(<App api={createMockApi({ storeDetails: shots, games: [mockGame({ displayTitle: 'Store Game', lastPlayedAt: '2026-12-10T12:00:00Z' })] })} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Zur Spielseite' }));
   const media = within(await screen.findByRole('region', { name: 'Screenshots' }));
   expect(media.getByRole('img', { name: 'Screenshot 1 von 2: Store Game' })).toBeTruthy();
   fireEvent.click(media.getByRole('button', { name: 'Screenshot 2' }));

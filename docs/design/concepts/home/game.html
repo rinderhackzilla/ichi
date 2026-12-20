@@ -1,0 +1,161 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="ichi.css">
+<style>
+body { width: 1600px; padding-bottom: 80px; }
+.page { position: relative; z-index: 1; }
+.stage { position: relative; height: var(--stage-h, 600px); }
+.stage .art { position: absolute; top: 0; right: 0; width: 100%; height: 100%; object-fit: cover; object-position: right 30%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%), linear-gradient(0deg, transparent 0%, #000 36%); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.back { position: absolute; left: var(--m); top: 92px; display: inline-flex; gap: 8px; align-items: center; color: var(--text-2); font: 500 13.5px/1 var(--sans); }
+.copy { position: absolute; left: var(--m); top: 160px; width: 560px; }
+.copy .logo { max-width: 460px; max-height: 170px; object-fit: contain; object-position: left; margin: 20px 0 20px; filter: drop-shadow(0 6px 30px rgb(0 0 0 / .35)); }
+.lead { font: 400 16px/1.5 var(--sans); color: var(--text-2); margin: -4px 0 22px; max-width: 520px; }
+.facts { display: flex; gap: 20px; align-items: center; margin-bottom: 26px; font: 500 13.5px/1 var(--sans); color: var(--text-2); }
+.facts b { color: var(--text); font-weight: 600; }
+.acts { display: flex; gap: 10px; align-items: center; }
+.icon-btn { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; }
+/* Price block: the decision in one glance. */
+.deal { display: flex; align-items: baseline; gap: 14px; margin: 0 0 22px; }
+.deal .now { font: 600 40px/1 var(--serif); letter-spacing: -.02em; }
+.deal .was { font: 500 17px/1 var(--sans); color: var(--text-3); text-decoration: line-through; }
+.deal .cut { font: 700 15px/1 var(--sans); padding: 7px 10px; border-radius: 8px; background: var(--text); color: var(--on-primary); }
+.deal-sub { font: 500 13.5px/1.4 var(--sans); color: var(--text-2); margin: -10px 0 24px; }
+.deal-sub b { color: var(--text); }
+
+.body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; padding: 0 var(--m); margin-top: 10px; }
+.main > section + section { margin-top: 56px; }
+
+/* Insights: figures on the canvas, divided by hairlines, no boxes. */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.kpi { padding: 20px 22px 20px 0; }
+.kpi + .kpi { padding-left: 22px; border-left: 1px solid var(--hair); }
+.kpi .v { font: 600 30px/1 var(--serif); letter-spacing: -.02em; }
+.kpi .v small { font: 500 15px/1 var(--sans); color: var(--text-2); margin-left: 3px; }
+.kpi .l { margin-top: 9px; font: 500 12.5px/1.35 var(--sans); color: var(--text-2); }
+.chart { padding: 22px 24px 16px; }
+.bars { display: flex; gap: 14px; align-items: flex-end; height: 110px; }
+.bars i { flex: 1; max-width: 22px; border-radius: 3px; background: var(--hair); }
+.bars i.on { background: var(--text); }
+.axis { display: flex; justify-content: space-between; max-width: 440px; margin-top: 10px; font: 500 11px/1 var(--sans); color: var(--text-3); }
+.sess { list-style: none; padding: 0; margin-top: 16px; }
+.sess li { display: grid; grid-template-columns: 1fr auto; padding: 11px 0; border-top: 1px solid var(--hair); font: 500 13.5px/1.3 var(--sans); }
+.sess li span { color: var(--text-2); }
+.ach { display: grid; grid-template-columns: 1fr; gap: 0; }
+.prog { height: 4px; border-radius: 2px; background: var(--hair); margin: 4px 0 18px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--text); }
+.achs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.a { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; }
+.a .ico { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #c9a46a, #6b4a24); }
+.a.locked .ico { background: var(--hair); }
+.a .t { font: 600 13.5px/1.3 var(--sans); }
+.a .r { font: 500 12px/1.3 var(--sans); color: var(--text-3); }
+
+/* Media: contained, not full-bleed. One stage + a filmstrip; trailer first. */
+.media { max-width: 860px; }
+.media .main { position: relative; aspect-ratio: 16/9; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
+.media .main img { width: 100%; height: 100%; object-fit: cover; }
+.media .main .playbig { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; display: grid; place-items: center;
+  background: rgb(255 255 255 / .16); backdrop-filter: blur(20px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25); color: #fff; }
+.media .main .playbig svg { width: 28px; height: 28px; margin-left: 4px; }
+.media .main .cap { position: absolute; left: 18px; bottom: 16px; font: 600 13px/1 var(--sans); color: #f4f2ee; display: flex; gap: 10px; align-items: center; }
+.media .main .cap span { color: rgb(244 242 238 / .7); font-weight: 500; }
+.media .main .exp { position: absolute; right: 14px; bottom: 12px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / .35); backdrop-filter: blur(10px); color: #fff; }
+.strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 12px; }
+.strip div { position: relative; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; opacity: .62; }
+.strip div.on { opacity: 1; outline: 2px solid var(--text); outline-offset: 3px; }
+.strip img { width: 100%; height: 100%; object-fit: cover; }
+.strip .tri { position: absolute; left: 8px; bottom: 6px; color: #fff; }
+.strip .tri svg { width: 14px; height: 14px; }
+.strip .more { display: grid; place-items: center; background: var(--veil); opacity: 1; font: 600 13px/1 var(--sans); }
+
+.about p { font: 400 15px/1.65 var(--sans); color: var(--text-2); max-width: 760px; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; font: 500 13.5px/1 var(--sans); }
+.tags span { color: var(--text-2); }
+.tags span::before { content: '— '; color: var(--text-3); }
+.why { display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: center; padding: 18px 20px; margin-top: 22px; }
+.why img { width: 64px; height: 96px; border-radius: 8px; object-fit: cover; }
+.why .t { font: 500 14.5px/1.5 var(--sans); color: var(--text-2); }
+.why .t b { color: var(--text); font-weight: 600; }
+.score { display: flex; gap: 34px; margin-top: 22px; }
+.score div { font: 500 12.5px/1.4 var(--sans); color: var(--text-2); }
+.score b { display: block; font: 600 26px/1.1 var(--serif); color: var(--text); letter-spacing: -.02em; }
+
+.side .panel { padding: 22px 24px; }
+.side .panel + .panel { margin-top: 20px; }
+.dl { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; }
+.dl dt, .dl dd { padding: 11px 0; border-top: 1px solid var(--hair); font: 500 13.5px/1.35 var(--sans); margin: 0; }
+.dl dt { color: var(--text-3); }
+.dl dd { text-align: right; }
+.dl dt:first-of-type, .dl dt:first-of-type + dd { border-top: 0; padding-top: 2px; }
+.side h3 { font: 600 15px/1.2 var(--serif); margin-bottom: 12px; }
+.price-row { display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--hair); font: 500 13.5px/1.3 var(--sans); }
+.price-row:first-of-type { border-top: 0; }
+.price-row span { color: var(--text-2); }
+.low { font: 500 12.5px/1.4 var(--sans); color: var(--text-3); margin-top: 10px; }
+.colls { display: flex; flex-wrap: wrap; gap: 8px; }
+.colls span { padding: 8px 12px; border-radius: 999px; font: 500 13px/1 var(--sans); }
+.state-note { font: 500 12.5px/1.4 var(--sans); color: var(--text-3); margin-top: 12px; }
+</style></head><body>
+<script src="../assets/data.js"></script><script src="common.js"></script>
+<script>
+const st = (location.search.match(/state=(\w+)/) || [, 'installed'])[1];
+const g = G[{ installed: 3, owned: 31, store: 7 }[st]];
+const shots = [3, 11, 25, 39, 27, 1, 23].map(i => G[i]).filter(x => x !== g);
+const eyebrow = { installed: '<span class="st inst">Installiert</span> · Steam · <span>zuletzt gestern, 23:40</span>',
+  owned: '<span class="st own">Im Besitz · nicht installiert</span> · Steam · seit März 2023 in deiner Bibliothek',
+  store: '<span class="st wish">Nicht in deiner Bibliothek</span> · Steam Store · auf deiner Wunschliste' }[st];
+const lead = { installed: '', owned: '<p class="lead">Ein Ermittlungsspiel auf einer surrealen Insel: Du sammelst Beweise, verhörst Verdächtige und entscheidest selbst, wann du anklagst.</p>',
+  store: '<p class="lead">Ein Erzähl-Abenteuer in den 1930ern: Du folgst deinem verschollenen Mann auf eine Insel im Südpazifik und löst die Rätsel einer versunkenen Kultur.</p>' }[st];
+const facts = st === 'installed'
+  ? '<div class="facts"><span><b>142 Std.</b> gespielt</span><span>Platz 2 in deiner Bibliothek</span><span><b>34 / 54</b> Erfolge</span></div>'
+  : st === 'owned' ? '<div class="facts"><span>Noch nie gestartet</span><span>Ermittlung · Open World</span><span>Metacritic <b>81</b></span></div>' : '';
+const deal = st === 'store' ? `<div class="deal"><span class="now">8,99 €</span><span class="was">19,99 €</span><span class="cut">−55 %</span></div>
+  <p class="deal-sub">Du sparst <b>11,00 €</b> · Angebot bis 5. Januar · <b>Tiefster Preis bisher</b></p>` : '';
+const acts = { installed: `<span class="btn primary">${ic.play}Spielen</span><span class="btn veil icon-btn">${ic.star}</span><span class="btn veil icon-btn">${ic.more}</span>`,
+  owned: `<span class="btn primary">${ic.dl}Installieren</span><span class="btn quiet">Größe wird beim Installieren angezeigt</span>`,
+  store: `<span class="btn primary">${ic.ext}Im Steam Store kaufen</span><span class="btn veil">${ic.bell}Bei Preisänderung melden</span>` }[st];
+
+const media = `<div class="media"><div class="main"><img src="${A(st === 'installed' ? shots[0] : g, 'hero')}"><span class="playbig">${ic.play}</span>
+  <span class="cap">Trailer<span>1:42 · Steam</span></span><span class="exp">${ic.expand}</span></div>
+  <div class="strip"><div class="on"><img src="${A(st === 'installed' ? shots[0] : g,'hero')}"><span class="tri">${ic.play}</span></div>${shots.slice(1,5).map(s=>`<div><img src="${A(s,'hero')}"></div>`).join('')}<div class="more">+ 9</div></div></div>`;
+
+const about = `<section class="about"><div class="sec-row"><h2 class="sec">Worum es geht</h2></div><div style="height:16px"></div>
+  <p>${st === 'store' ? 'Norah Everhart folgt 1934 den Spuren ihres Mannes Harry, der auf der Suche nach einem Heilmittel für eine Familienkrankheit verschwunden ist. Auf einer abgelegenen Insel findet sie die Überreste einer fremden Zivilisation. Das Spiel setzt auf Rätsel in der Umgebung, Erzählung und Atmosphäre statt auf Kämpfe.' : 'Lady Love Dies wird aus dem Exil zurückgeholt, um ein Massaker an der herrschenden Elite zu untersuchen. Du erkundest die Insel frei, sammelst Beweise und Zeugenaussagen und stellst selbst die Anklage zusammen. Wie gut dein Fall ist, entscheidest du.'}</p>
+  <div class="tags">${(st === 'store' ? ['Abenteuer','Rätsel','Erste Person','Story-reich','Einzelspieler','Controller-Unterstützung'] : ['Ermittlung','Open World','Visual Novel','Einzelspieler','Controller-Unterstützung']).map(t=>`<span>${t}</span>`).join('')}</div>
+  <div class="score"><div><b>${st === 'store' ? '74' : '81'}</b>Metacritic</div><div><b>${st === 'store' ? '12.400' : '9.800'}</b>Steam-Empfehlungen</div><div><b>${st === 'store' ? '2020' : '2020'}</b>erschienen</div><div><b>${st === 'store' ? '310' : '140'}</b>spielen gerade</div></div>
+  <div class="why veil"><img src="${A(G[23],'cover')}"><div class="t"><b>Warum ICHI es dir zeigt:</b> Du hast <b>Lorelei and the Laser Eyes</b> 18 Stunden gespielt und durchgespielt. Beide setzen auf Rätsel und Atmosphäre und haben eine sehr eigene Ästhetik.</div></div>
+</section>`;
+
+const insights = `<section><div class="sec-row"><h2 class="sec">Dein Spiel</h2></div><div style="height:16px"></div>
+  <div class="kpis"><div class="kpi"><div class="v">142<small>Std.</small></div><div class="l">gespielt, laut Steam<br>Platz 2 in deiner Bibliothek</div></div>
+  <div class="kpi"><div class="v">3<small>Std.</small> 40</div><div class="l">diese Woche<br>in 3 Sitzungen</div></div>
+  <div class="kpi"><div class="v">2<small>Std.</small> 10</div><div class="l">letzte Sitzung<br>gestern, 21:30–23:40</div></div>
+  <div class="kpi"><div class="v">63<small>%</small></div><div class="l">Erfolge<br>34 von 54</div></div></div>
+  <div class="chart veil" style="margin-top:22px"><div class="eyebrow" style="margin-bottom:14px">Letzte 12 Wochen · mit ICHI gestartet oder erkannt</div>
+   <div class="bars">${[0,0,12,30,46,20,0,8,60,72,40,52].map((h,i)=>`<i class="${i>=8?'on':''}" style="height:${Math.max(h,3)*1.4}px"></i>`).join('')}</div>
+   <div class="axis"><span>Okt.</span><span>Nov.</span><span>Dez.</span></div>
+   <ul class="sess"><li>Gestern, 21:30<span>2 Std. 10 Min.</span></li><li>Mittwoch, 20:05<span>1 Std. 05 Min.</span></li><li>Montag, 22:40<span>25 Min.</span></li></ul></div>
+</section>
+<section><div class="sec-row"><h2 class="sec">Erfolge</h2><a>Alle 54 →</a></div>
+  <div class="prog"><i style="width:63%"></i></div>
+  <div class="achs">${[['Zuletzt: Der Gedankenschinder','gestern · 8,1 % der Spieler',0],['Seltenster: Ausnahmeheld','vor 3 Wochen · 2,4 %',0],['Als Nächstes: Pazifist','noch offen · 11 %',1]].map(([t,r,l])=>`<div class="a veil ${l?'locked':''}"><i class="ico"></i><div><div class="t">${t}</div><div class="r">${r}</div></div></div>`).join('')}</div>
+</section>
+<section><div class="sec-row"><h2 class="sec">Medien</h2><a>Galerie öffnen →</a></div>${media}</section>`;
+
+const sideInstalled = `<div class="panel veil"><h3>Details</h3><dl class="dl"><dt>Plattform</dt><dd>Steam</dd><dt>Weitere Versionen</dt><dd>GOG (nicht installiert)</dd><dt>Entwickler</dt><dd>Larian Studios</dd><dt>Erschienen</dt><dd>3. Aug. 2023</dd><dt>In Bibliothek seit</dt><dd>12. Aug. 2023</dd><dt>Installiert</dt><dd>D:\\Steam · 122 GB*</dd></dl></div>
+<div class="panel veil"><h3>Sammlungen</h3><div class="colls"><span class="veil">RPG</span><span class="veil">Koop mit Lea</span><span class="veil">+ Hinzufügen</span></div></div>
+<div class="panel veil"><h3>Jetzt im Handel</h3><div class="price-row">Steam<span>59,99 €</span></div><div class="price-row">GOG<span>47,99 € · −20 %</span></div><p class="low">Tiefster Preis bisher 39,59 € (Nov. 2025). Du besitzt das Spiel bereits.</p></div>`;
+const sideOther = `<div class="panel veil"><h3>Auf einen Blick</h3><dl class="dl"><dt>Entwickler</dt><dd>${st==='store'?'Out of the Blue':'Fellow Traveller'}</dd><dt>Publisher</dt><dd>${st==='store'?'Raw Fury':'Fellow Traveller'}</dd><dt>Erschienen</dt><dd>${st==='store'?'8. Dez. 2020':'4. Sep. 2020'}</dd><dt>Spielmodus</dt><dd>Einzelspieler</dd><dt>Controller</dt><dd>Voll unterstützt</dd><dt>Sprachen</dt><dd>Deutsch (Text)</dd></dl></div>
+${st==='store' ? `<div class="panel veil"><h3>Preise</h3><div class="price-row">Steam<span>8,99 € · −55 %</span></div><div class="price-row">GOG<span>9,99 € · −50 %</span></div><div class="price-row">Epic Games<span>19,99 €</span></div><p class="low">Tiefster Preis bisher: 8,99 € – also jetzt. Daten von ICHI-Marktdaten.</p></div>`
+ : `<div class="panel veil"><h3>Dein Besitz</h3><dl class="dl"><dt>Plattform</dt><dd>Steam</dd><dt>Seit</dt><dd>März 2023</dd><dt>Gestartet</dt><dd>nie</dd></dl><p class="state-note">Gekauft im Bundle „Mystery Pack“.*</p></div>`}`;
+
+document.documentElement.style.setProperty("--stage-h", { installed: "600px", owned: "660px", store: "720px" }[st]);
+document.body.innerHTML = `
+<div class="amb"><div class="ambient" style="background-image:url(${A(g,'hero')})"></div><div class="wash"></div></div>
+<div class="page">${header(st === 'store' ? 'Entdecken' : 'Meine Spiele')}
+<section class="stage"><img class="art" src="${A(g,'hero')}"><span class="back">${ic.back}Zurück</span>
+ <div class="copy"><div class="eyebrow">${eyebrow}</div><img class="logo" src="${A(g,'logo')}" alt="${g.title}">${lead}${facts}${deal}<div class="acts">${acts}</div></div></section>
+<div class="body"><div class="main">${st === 'installed' ? insights : `<section><div class="sec-row"><h2 class="sec">Trailer und Bilder</h2><a>Galerie öffnen →</a></div>${media}</section>${about}`}</div>
+<aside class="side">${st === 'installed' ? sideInstalled : sideOther}</aside></div>
+</div>
+<span class="note">Konzept „Stille Bühne“ · Spielseite Desktop · ${{installed:'installiert',owned:'im Besitz, nicht installiert',store:'nicht gekauft (Store)'}[st]} · Beispieldaten · * Daten fehlen heute</span>`;
+</script></body></html>

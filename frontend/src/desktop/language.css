@@ -1,0 +1,133 @@
+/* "Stille Bühne" language for every page (docs/design/concepts/home, 2026-12-20). Loaded after home.css.
+   Headings and figures: serif at book weight. UI: Segoe UI Variable. No brand colour, veils instead of grey boxes,
+   hairlines instead of pills. Colours only through tokens.css. */
+
+/* ---------- Type: one family. Headings in the Display cut at 600, tight; never heavier, never a second face. ---------- */
+h1, h2, h3,
+.library-heading h1, .discover-page > .discover-header h1, .discover-title h1, .discover-head h2,
+.discover-page .discover-lead > .section-head h2, .shelf-head h3, .free-games > h2, .settings-content > h2,
+.stats-stage h1, .stats-section h2, .stats-feature-title, .stats-totals dd, .stats-rank, .chart-rank, .market-value,
+.start-hero .stage-title, .pick-copy h2, .capsule-name, .source-row .name, .bp-clock,
+.fullscreen-shell .game-shelf > h2, .fullscreen-shell .discover-section .section-head h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+/* Cover fallbacks without artwork: a quiet serif title, not a condensed poster face. */
+.cover-fallback, .hero-fallback { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+/* Small labels and buttons stay in the UI face, never in the display face. */
+button, input, select, textarea, .settings-group > h3, .side-head, dt, .eyebrow { font-family: var(--font); }
+.settings-group > h3, .side-head { font-weight: 500; letter-spacing: 0.01em; text-transform: none; }
+
+/* ---------- Bar: identical on every page, exactly as on Home: plain text over the page, no glass, no rule.
+   A soft canvas fade behind it keeps it legible when content scrolls underneath. ---------- */
+.shell.desktop-shell > nav { border-bottom-color: transparent; background: transparent; backdrop-filter: none; }
+.shell.desktop-shell > nav::before { content: ''; position: absolute; z-index: -1; inset: 0 0 -28px; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-canvas) 88%, transparent) 0%, color-mix(in srgb, var(--color-bg-canvas) 50%, transparent) 60%, transparent 100%); }
+.shell.desktop-shell:has(.home-stage, .game-stage, .start-hero) > nav::before { background: linear-gradient(180deg, rgb(0 0 0 / 0.35), transparent); }
+.shell.desktop-shell > nav { position: relative; }
+.desktop-shell .nav-item::after { height: 1.5px; border-radius: 0; background: var(--color-text-primary); }
+
+/* ---------- Ambient: the page breathes the colour of the last played game, like Home. ---------- */
+.page-ambient { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+.page-ambient img { position: absolute; inset: -10%; width: 120%; height: 120%; object-fit: cover; filter: blur(110px) saturate(1.3);
+  opacity: calc(var(--home-ambient-opacity) * 0.7); transform: scale(1.1); animation: home-fade 900ms var(--ease) both; }
+.page-ambient::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, var(--color-bg-canvas) 100%); opacity: 0.45; }
+.desktop-shell > main { isolation: isolate; }
+
+/* ---------- Veils instead of grey boxes ---------- */
+.settings-card, .settings-about, .activity-chart, .stats-feature, .discover-pick, .market-panel {
+  border: 1px solid var(--home-veil-line);
+  border-radius: var(--radius-xl);
+  background: var(--home-veil);
+  backdrop-filter: blur(40px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--home-veil-highlight);
+}
+.settings-about { padding: 24px 26px; }
+
+/* ---------- Hairline tabs instead of pill tabs ---------- */
+.settings-categories { display: flex; gap: 28px; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; box-shadow: none; }
+.settings-categories button { position: relative; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--home-text-2); font: 500 14.5px/1 var(--font); }
+.settings-categories button:hover:not(:disabled) { background: none; color: var(--color-text-primary); }
+.settings-categories button[aria-current] { background: none; color: var(--color-text-primary); box-shadow: none; }
+.settings-categories button[aria-current]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 1.5px; background: var(--color-text-primary); }
+
+.segment { gap: 22px; padding: 0; border-radius: 0; background: none; }
+.segment-item { min-height: 32px; padding: 0; border-radius: 0; background: none; color: var(--home-text-2); font-weight: 500; }
+.segment-item:has(input:checked), .segment-item[aria-pressed=true] { background: none; box-shadow: inset 0 -1.5px 0 var(--color-text-primary); color: var(--color-text-primary); }
+
+/* ---------- Secondary buttons: veil, fully round; the one filled action stays the primary. ---------- */
+.stage-button { border-color: var(--home-veil-line); border-radius: var(--radius-pill); background: var(--home-veil-strong); backdrop-filter: blur(30px); }
+
+/* ---------- Ownership glyphs everywhere: ○ owned (was a dashed ring), ● installed. ---------- */
+.state.owned::before { border: 0; box-shadow: inset 0 0 0 1.3px currentColor; }
+.state.owned { color: var(--home-text-2); }
+
+/* ---------- Store markers: words with a glyph, not bordered chips. ---------- */
+.wish-badge { gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--home-text-2); font-weight: 500; }
+
+/* ---------- Covers: platform marks recede until you look at a cover (still visible; the setting can hide them). ---------- */
+.platform-badge { opacity: 0.6; transition: opacity 200ms var(--ease); }
+.game-card:hover .platform-badge, .game-card:focus-visible .platform-badge { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .platform-badge { transition: none; } }
+
+/* Section heads that were set in a bold sans (Entdecken, Store, Spielseite). */
+.section-head h2, .discover-section .section-head h2, .game-shelf > h2, .market > h2, .store-info h2, .game-history > h2 {
+  font-family: var(--font-display); font-weight: 600; font-size: clamp(20px, 1.4vw, 24px); letter-spacing: -0.015em;
+}
+/* Figures always lining and, in tables of numbers, tabular. */
+:root { font-variant-numeric: lining-nums; }
+h1, h2, h3, .stats-totals dd, .stats-rank, .chart-rank, .market-value, .bp-clock { font-variant-numeric: lining-nums tabular-nums; }
+/* Price line: discount as words beside the price, not a filled pill. */
+.store-discount { padding: 0; border-radius: 0; background: none; color: var(--color-text-secondary); font-weight: 500; }
+
+/* Game page: installed is the ● glyph in the text colour, like Home, not a green word. */
+.installation { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text-primary); }
+.installation::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+/* ---------- Settings: categories on the left, one calm column of lists on the right. ---------- */
+.desktop-shell .settings { grid-template-columns: 200px minmax(0, 880px); align-items: start; column-gap: clamp(40px, 5vw, 88px); row-gap: 0; }
+.desktop-shell .settings-categories { position: sticky; top: calc(var(--nav-height) + 24px); flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+.desktop-shell .settings-categories button { justify-content: flex-start; min-height: 38px; padding: 0 14px; border-radius: var(--radius-md); text-align: left; }
+.desktop-shell .settings-categories button:hover:not(:disabled) { background: var(--color-state-hover); }
+.desktop-shell .settings-categories button[aria-current] { background: var(--home-veil-strong); }
+.desktop-shell .settings-categories button[aria-current]::after { display: none; }
+.desktop-shell .settings-content { padding-top: 0; }
+.desktop-shell .settings-content > h2 { margin: 0 0 28px; }
+.desktop-shell .settings-content > fieldset.settings-groups, .desktop-shell .settings-groups { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
+.desktop-shell .settings-group { gap: 10px; }
+.desktop-shell .settings-group > h3 { margin: 0 0 0 2px; color: var(--home-text-2); font: 500 13px/1.3 var(--font); }
+.desktop-shell .settings-card { padding: 2px 24px; }
+.desktop-shell .settings-row { min-height: 58px; gap: 24px; border-bottom: 1px solid var(--home-hair); }
+.desktop-shell .settings-row select { width: min(300px, 45%); flex: 0 0 auto; }
+.desktop-shell .settings-about { margin-top: 36px; }
+/* Sources: one card per source; what is inside is a list, not more cards. */
+.desktop-shell .source-local, .desktop-shell .source-account { padding: 14px 0 0; border: 0; border-top: 1px solid var(--home-hair); border-radius: 0; background: none; box-shadow: none; }
+@media (max-width: 980px) {
+  .desktop-shell .settings { grid-template-columns: minmax(0, 1fr); row-gap: 20px; }
+  .desktop-shell .settings-categories { position: static; flex-direction: row; flex-wrap: wrap; }
+}
+
+/* ---------- One bar for both modes (owner 2026-12-20: the menu changed between pages and between modes).
+   Same wordmark, same text tabs, same hairline. Fullscreen only scales it up for the couch. ---------- */
+.shell .brand { font: 650 14px/1 var(--font-display); letter-spacing: 0.34em; gap: 12px; }
+.shell .signet { width: 22px; height: 1.5px; border-radius: 0; background: currentColor; }
+.shell.fullscreen-shell > nav,
+.shell.fullscreen-shell:has(.game-stage, .start-hero, .bp-home) > nav {
+  min-height: 64px; margin: 28px var(--page-gutter) 0; padding: 0;
+  border: 0; border-radius: 0; background: transparent; backdrop-filter: none; box-shadow: none;
+}
+.shell.fullscreen-shell > nav::before { content: ''; position: fixed; z-index: -1; left: 0; right: 0; top: 0; height: 150px; pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-canvas) 80%, transparent) 0%, transparent 100%); }
+.shell.fullscreen-shell .brand { font-size: 17px; }
+.shell.fullscreen-shell .signet { width: 28px; height: 2px; }
+.shell.fullscreen-shell .nav-links { gap: 6px; }
+.shell.fullscreen-shell .nav-item { position: relative; min-height: 48px; padding: 0 18px; border-radius: var(--radius-pill); background: transparent; box-shadow: none;
+  color: var(--home-text-2); font: 500 21px/1 var(--font); }
+.shell.fullscreen-shell .nav-item[aria-current] { background: transparent; color: var(--color-text-primary); }
+.shell.fullscreen-shell .nav-links .nav-item[aria-current]::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: 4px; height: 2px; border-radius: 0; background: var(--color-text-primary); transform: none; }
+/* Controller focus: the focused tab is a light pill, the only filled thing in the bar. */
+.shell.fullscreen-shell .nav-item:focus-visible { background: var(--color-primary-bg); color: var(--color-primary-text); transform: none; box-shadow: none; }
+.shell.fullscreen-shell .nav-item:focus-visible::after { display: none; }
+.shell.fullscreen-shell .bp-clock { color: var(--home-text-2); font: 500 21px/1 var(--font); }

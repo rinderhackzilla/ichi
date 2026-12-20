@@ -59,9 +59,13 @@ it('shares artwork, launch and persistent favorite actions between the library a
   expect(await grid().findByRole('img', { name: 'Favorit' })).toBeTruthy();
   expect(save).toHaveBeenCalledWith('manual', true);
 
+  // Big Picture: ↓ from the installed row to "Favoriten", X (the stage's "Spielseite") opens the game page.
   fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
-  expect(await screen.findByRole('region', { name: 'Favoriten' })).toBeTruthy();
-  fireEvent.click(within(screen.getByRole('region', { name: 'Favoriten' })).getByRole('button', { name: /Eigenes Spiel/ }));
+  await screen.findByRole('region', { name: 'Installiert' });
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+  const favorites = await screen.findByRole('region', { name: 'Favoriten' });
+  expect(favorites.querySelector('[data-game-id="manual"]')).toBeTruthy();
+  fireEvent.click(within(document.querySelector<HTMLElement>('.bp-stage')!).getByRole('button', { name: /Spielseite/ }));
   const homeDetail = within(screen.getByRole('region', { name: 'Eigenes Spiel' }));
   expect(homeDetail.getByRole('button', { name: 'Favorit' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(homeDetail.getByRole('button', { name: 'Spielen' }));

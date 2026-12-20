@@ -1,0 +1,28 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><link rel="stylesheet" href="ichi.css">
+<style>
+body { width: 1920px; height: 1080px; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
+.shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(10 10 12 / .8) 0%, rgb(10 10 12 / .3) 40%, transparent 62%), linear-gradient(0deg, rgb(10 10 12 / .9) 0%, transparent 45%); }
+.ui { position: absolute; inset: 0; color: #f4f2ee; }
+.copy { position: absolute; left: 96px; bottom: 170px; width: 700px; }
+.logo { max-width: 620px; max-height: 240px; object-fit: contain; object-position: left; filter: drop-shadow(0 8px 40px rgb(0 0 0 / .5)); }
+.line { margin: 30px 0 40px; font: 500 21px/1 var(--sans); color: rgb(244 242 238 / .78); display: flex; gap: 28px; }
+.line b { color: #f4f2ee; font-weight: 600; }
+.cb { display: inline-flex; align-items: center; gap: 14px; height: 72px; padding: 0 36px 0 20px; border-radius: 999px; font: 600 24px/1 var(--sans); background: #f4f2ee; color: #0f0f11; outline: 3px solid #f4f2ee; outline-offset: 6px; }
+.g { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 700 15px/1 var(--sans); background: #0f0f11; color: #f4f2ee; }
+.legend { position: absolute; right: 96px; bottom: 56px; display: flex; gap: 32px; font: 500 18px/1 var(--sans); color: rgb(244 242 238 / .78); }
+.legend > span { display: inline-flex; gap: 10px; align-items: center; }
+.legend .g { width: 30px; height: 30px; background: none; box-shadow: inset 0 0 0 1.6px rgb(244 242 238 / .6); }
+.clock { position: absolute; right: 96px; top: 52px; font: 500 21px/1 var(--sans); color: rgb(244 242 238 / .8); }
+.mark { position: absolute; left: 96px; top: 56px; }
+</style></head><body>
+<script src="../assets/data.js"></script><script src="common.js"></script>
+<script>
+const g = G[25];
+document.body.innerHTML = `<img class="art" src="${A(g,'hero')}"><div class="shade"></div>
+<div class="ui"><div class="mark"><i></i>ICHI</div><div class="clock">21:40</div>
+<div class="copy"><img class="logo" src="${A(g,'logo')}"><div class="line"><span><b>14 Std.</b> gespielt</span><span>zuletzt gestern</span><span>● Installiert</span></div>
+<span class="cb"><span class="g">A</span>Spielen</span></div>
+<div class="legend"><span><span class="g">A</span>Spielen</span><span><span class="g">☰</span>Optionen</span><span><span class="g">B</span>Zurück</span></div></div>
+<span class="note" style="color:rgb(244 242 238/.4)">Konzept „Stille Bühne“ · Big Picture Spielseite: so gut wie nichts · Beispieldaten</span>`;
+</script></body></html>

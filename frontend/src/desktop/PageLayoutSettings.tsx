@@ -10,12 +10,15 @@ export function PageLayoutSettings({ preferences: p, onChange }: Props) {
   const t = useTranslation();
   const pages: [PageId, string, string][] = [
     ['start', t('Start im Desktop-Modus', 'Start in desktop mode'), t('Die erste Seite im normalen Fenster.', 'The first page in the normal window.')],
-    ['home', t('Startseite im Vollbild', 'Home in fullscreen'), t('Die Regale im Vollbildmodus.', 'The shelves in fullscreen mode.')],
+    ['home', t('Startseite im Vollbild', 'Home in fullscreen'), t('Die Reihen im Vollbildmodus, eine nach der anderen mit ↑ und ↓.', 'The rows in fullscreen mode, one at a time with ↑ and ↓.')],
     ['game', t('Spielseite', 'Game page'), t('Unter dem Kopf mit Titel und Spielen-Knopf.', 'Below the header with the title and the play button.')],
   ];
   const names: Record<string, string> = {
     hero: t('Weiterspielen (großes Titelbild)', 'Continue playing (large hero)'),
     continue: t('Zuletzt gespielt', 'Recently played'),
+    installed: t('Bereit zum Spielen (installierte Spiele)', 'Ready to play (installed games)'),
+    forYou: t('Für dich: Empfehlung aus der Bibliothek, letzte 7 Tage, Gut zu wissen', 'For you: pick from your library, last 7 days, good to know'),
+    wishlist: t('Aus deiner Wunschliste', 'From your wishlist'),
     collections: t('Sammlungen', 'Collections'),
     discover: t('Entdecken: Neuerscheinungen, Topseller, Angebote, Gratis-Spiele', 'Discover: new releases, top sellers, specials, free games'),
     favorites: t('Favoriten', 'Favorites'),

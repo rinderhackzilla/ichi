@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { createMockApi, mockGame } from '../shared/ipc/mock';
 import { App } from './App';
@@ -16,12 +16,14 @@ it('renders a Steam thumbnail and Epic placeholder in the library and on Home', 
   expect(steamRow.querySelector('img')?.getAttribute('src')).toBe('http://ichi-img.localhost/stored-cover/w300');
   expect(screen.getByRole('button', { name: /Epic-Spiel/ }).querySelector('.cover-fallback')).toBeTruthy();
 
+  // Big Picture Home shows wide tiles: a game with only a cover stands on its blurred cover, one without art on a tint.
   fireEvent.click(await screen.findByRole('button', { name: 'Fullscreen' }));
-  const shelf = within(await screen.findByRole('region', { name: 'Alle Spiele' }));
-  expect(shelf.getByRole('button', { name: /Steam-Spiel/ }).querySelector('img')?.getAttribute('src')).toBe('http://ichi-img.localhost/stored-cover/w300');
-  const epicCard = shelf.getByRole('button', { name: /Epic-Spiel/ });
-  expect(epicCard.querySelector('.cover-fallback')).toBeTruthy();
-  expect(epicCard.querySelector('img')).toBeNull();
+  const row = await screen.findByRole('region', { name: 'Installiert' });
+  const steamTile = row.querySelector<HTMLElement>('.bp-tile[data-game-id="steam"]')!;
+  expect(steamTile.querySelector('.hero-from-cover img')?.getAttribute('src')).toBe('http://ichi-img.localhost/stored-cover/original');
+  const epicTile = row.querySelector<HTMLElement>('.bp-tile[data-game-id="epic"]')!;
+  expect(epicTile.querySelector('.hero-fallback')).toBeTruthy();
+  expect(epicTile.querySelector('img')).toBeNull();
 });
 
 it('falls back after an image error and can load a different cover', () => {

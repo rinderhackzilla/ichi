@@ -26,5 +26,7 @@ describe('padActions', () => {
     expect([...padActions(pad([], [0.9, -0.2]))]).toEqual(['right']);
     expect([...padActions(pad([], [0.3, 0.3]))]).toEqual([]);
     expect([...padActions(pad([PAD.b, PAD.start]))].sort()).toEqual(['back', 'menu']);
+    // X opens the focused game's page, Y searches (Big Picture Home legend).
+    expect([...padActions(pad([PAD.x, PAD.y]))].sort()).toEqual(['details', 'search']);
   });
 });

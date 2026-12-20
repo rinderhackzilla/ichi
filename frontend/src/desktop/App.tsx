@@ -16,6 +16,7 @@ import { pickRandomGame } from '../shared/library/insights';
 import { sendKey, useGamepad, useSpatialNavigation, type PadAction } from './spatial';
 import { GameGrid } from './GameGrid';
 import { Start } from './Start';
+import { artworkUrl } from '../shared/ipc/artwork';
 import { GameMedia, GameStoreInfo, StoreAppPage, type StoreCategory } from './Store';
 import { DiscoverPage, ownedByTitle } from './Discover';
 import { titleKey } from '../shared/library/select';
@@ -37,8 +38,8 @@ import { useSourceActions, type SourceActions } from './useSourceActions';
 
 type Actions = ReturnType<typeof useGameActions>;
 type View = 'library' | 'settings' | 'home' | 'store' | 'stats';
-/** Fullscreen sections in shoulder-button order (LB/RB). */
-const FULLSCREEN_TABS: View[] = ['home', 'library', 'stats', 'store', 'settings'];
+/** Fullscreen sections in shoulder-button order (LB/RB), the same order as the tabs on screen. */
+const FULLSCREEN_TABS: View[] = ['home', 'library', 'store', 'stats', 'settings'];
 
 /** Where the user is: everything the way back has to restore. */
 interface Place {
@@ -270,6 +271,12 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
     if (manual) setQueryOverride({ ...defaultLibraryQuery, sort: query.sort });
     navigate('library', keep);
   };
+  /** Home's links into the library ("23 installiert", "Ansehen"): a drill-down with these filters; back returns to Home. */
+  const visitLibrary = (filters: Partial<LibraryQuery>) => {
+    remember();
+    openLibrary(false, true);
+    setQueryOverride({ ...defaultLibraryQuery, sort: query.sort, ...filters });
+  };
   const discoverEnabled = preferences.showStore || preferences.freeGames;
   const openStore = (section: StoreCategory | null = null, keep = false) => {
     navigate('store', keep);
@@ -432,6 +439,12 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       if (next === 'settings') openSettings('general');
       else if (next === 'library') openLibrary();
       else navigate(next);
+    } else if (action === 'details') {
+      // X: the focused game's page (Home tiles, shelves, grids).
+      const id = (document.activeElement instanceof HTMLElement ? document.activeElement : null)?.closest<HTMLElement>('[data-game-id]')?.dataset.gameId;
+      if (id && id !== detailId) openGame(id);
+    } else if (action === 'search') {
+      if (onboardingDone === true && data && !document.querySelector('dialog[open], [role=dialog]')) openPalette();
     } else if (action === 'menu') exitFullscreen();
   };
   useGamepad(fullscreen, padAction);
@@ -556,6 +569,11 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
       completing.current = false;
     }
   };
+  // Stille Bühne: pages without their own stage breathe the colour of the last played game (Home draws its own).
+  const lastPlayed = !fullscreen && !selected && view !== 'home' && data
+    ? data.games.reduce<GameDto | null>((best, game) => game.lastPlayedAt && (!best?.lastPlayedAt || game.lastPlayedAt > best.lastPlayedAt) ? game : best, null)
+    : null;
+  const pageAmbient = lastPlayed && (lastPlayed.heroId ?? lastPlayed.coverId);
 
   return (
     <div ref={shell} className={fullscreen ? 'shell fullscreen-shell' : 'shell desktop-shell'}
@@ -573,6 +591,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           <span className="label">ICHI</span>
         </div>
         <div className="nav-links">
+          {fullscreen && gamepad && <span className="bp-bump" aria-hidden="true">LB</span>}
           {fullscreen && <button type="button" className="nav-item" aria-current={view === 'home' ? 'page' : undefined} title={ui.home} onClick={() => navigate('home')}><Icon name="home" /><span className="label">{ui.home}</span></button>}
           {!fullscreen && onboardingDone === true && (
             <button type="button" className="nav-item" aria-current={view === 'library' && libraryLanding ? 'page' : undefined}
@@ -605,6 +624,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
               {sourceProblem && <span className="badge" role="img" aria-label={sourceText.navBadge}>⚠</span>}
             </button>
           )}
+          {fullscreen && gamepad && <span className="bp-bump" aria-hidden="true">RB</span>}
         </div>
         <div className="nav-end">
           {onboardingDone === true && data && (
@@ -634,6 +654,7 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
         </div>
       </nav>
       <main ref={main}>
+        {pageAmbient && <div className="page-ambient" aria-hidden="true"><img key={pageAmbient} src={artworkUrl(pageAmbient, 'w300')} alt="" decoding="async" draggable={false} /></div>}
         {!selected && (view === 'settings' || view === 'home') && <div className={view === 'home' ? 'sr-only' : 'page-heading'}>
           <h1>{view === 'settings' ? t('Einstellungen', 'Settings') : ui.home}</h1>
         </div>}
@@ -681,14 +702,15 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
             {!data && storeApp === null && !failed && <Loading text={t('Bibliothek wird geladen …', 'Loading library…')} />}
           </>
         ) : selected ? renderDetails(selected) : data ? view === 'home' ? (
-          <Home api={api} games={data.games} preferences={preferences} collections={collections} onSelect={openGame} onExit={exitFullscreen} actions={actions} />
+          <Home api={api} games={data.games} preferences={preferences} collections={collections} onSelect={openGame} onExit={exitFullscreen} actions={actions}
+            gamepad={gamepad} returning={restoring.current?.view === 'home'} onLibrary={visitLibrary} />
         ) : !fullscreen && onboardingSources && !selectedId ? (
           <>
             <div className="page-heading"><h1>{t('Bibliothek', 'Library')}</h1>{addManual}</div>
             <Onboarding sources={onboardingSources} games={data.games} actions={sourceActions} onDone={() => void finishOnboarding()} onOpenSources={visitSources} completionError={completionError ? onboardingText.saveFailed : null} />
           </>
         ) : libraryLanding && !fullscreen && onboardingDone === true && selectVisibleGames(data.games, preferences, 'desktop', language).length > 0 ? (
-          <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={visitStore} />
+          <Start api={api} games={data.games} preferences={preferences} collections={collections} actions={actions} onSelect={openGame} onStoreApp={openStoreApp} onStore={visitStore} onLibrary={visitLibrary} />
         ) : (
           <Library {...data} collections={collections} preferences={preferences} actions={actions} sourceActions={sourceActions} onSelect={openGame} onOpenSources={visitSources} fullscreen={fullscreen} manualOnly={manualOnly} onClearManual={() => setManualOnly(false)} onExit={exitFullscreen} query={query} onQueryChange={setQueryOverride}
             onSearch={openPalette} onSurprise={onboardingDone === true ? surprise : undefined}
@@ -711,7 +733,8 @@ function AppContent({ api, settings }: { api: Api; settings: ReturnType<typeof u
           void reload();
         }} />
       )}
-      {fullscreen && <HintBar gamepad={gamepad} />}
+      {/* Home has its own legend that follows the focused game. */}
+      {fullscreen && !(view === 'home' && !selected) && <HintBar gamepad={gamepad} />}
       {paletteOpen && data && (
         <CommandPalette games={paletteGames} commands={paletteCommands} onClose={() => setPaletteOpen(false)}
           onOpenGame={id => { setStoreApp(null); openGame(id); }} onPlayGame={game => actions.run(game)} />
