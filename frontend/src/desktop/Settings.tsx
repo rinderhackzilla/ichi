@@ -1,3 +1,4 @@
+import { TvKeyboardSetting } from './TvSearch';
 import type { ReactNode } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { GameDto, UserPreferences } from '../shared/ipc/api';
@@ -260,6 +261,7 @@ export function Shortcuts() {
     <div className="settings-groups">
       <Group title={t('Tastatur', 'Keyboard')}><ShortcutRows rows={keyboard} /></Group>
       <Group title="Controller" note={t('Im Vollbild; Xbox-Belegung, andere Controller entsprechend.', 'In fullscreen; Xbox layout, other controllers accordingly.')}><ShortcutRows rows={pad} /></Group>
+      <Group title={t('Eingabe im Vollbild', 'Input in fullscreen')}><TvKeyboardSetting /></Group>
     </div>
   );
 }

@@ -23,9 +23,9 @@ const openTvLibrary = async () => {
   await screen.findByRole('list', { name: 'Alle Spiele' });
 };
 
-it('gives the TV library pills for the controller instead of a search field and menus', async () => {
+it('gives the TV library its own search field and pills for the controller instead of menus', async () => {
   await openTvLibrary();
-  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.getByRole('searchbox', { name: 'Bibliothek durchsuchen' })).toBeTruthy();
   expect(screen.queryByRole('combobox')).toBeNull();
   expect(screen.getByRole('list', { name: 'Alle Spiele' }).classList.contains('game-list')).toBe(false);
   expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma']);
@@ -50,6 +50,14 @@ it('gives the TV library pills for the controller instead of a search field and 
   expect(titles()[0]).toBe('Beta');
   expect(actions.getByRole('button', { name: /Sortiert nach Meistgespielt/ })).toBeTruthy();
 
-  fireEvent.click(actions.getByRole('button', { name: 'Suchen' }));
-  expect(await screen.findByRole('dialog', { name: 'Schnellsuche' })).toBeTruthy();
+  // The search field filters in place; the on-screen keyboard types into it.
+  const field = screen.getByRole('searchbox', { name: 'Bibliothek durchsuchen' });
+  fireEvent.focus(field);
+  const keyboard = within(screen.getByRole('group', { name: 'Bildschirmtastatur' }));
+  fireEvent.click(keyboard.getByRole('button', { name: 'g' }));
+  fireEvent.click(keyboard.getByRole('button', { name: 'a' }));
+  expect((field as HTMLInputElement).value).toBe('ga');
+  expect(titles()).toEqual(['Gamma']);
+  fireEvent.click(keyboard.getByRole('button', { name: 'Leeren' }));
+  expect([...titles()].sort()).toEqual(['Alpha', 'Beta', 'Gamma']);
 });

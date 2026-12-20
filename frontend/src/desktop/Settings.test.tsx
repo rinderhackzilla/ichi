@@ -52,7 +52,7 @@ it('shares sort and filters between monitor and TV, while the TV keeps its own l
   expect(grid.closest('.compact-covers')).toBeNull();
   expect(within(grid).getAllByRole('listitem').map(item => item.querySelector('.title, strong')?.textContent)).toEqual(['Beta', 'Alpha']);
   expect(within(screen.getByRole('group', { name: 'Ansicht' })).getByRole('button', { name: /Favoriten/ }).getAttribute('aria-pressed')).toBe('true');
-  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.getByRole('searchbox', { name: 'Bibliothek durchsuchen' })).toBeTruthy();
 });
 
 it('applies the Weiterspielen limit on both surfaces and lets users hide the shelf', async () => {

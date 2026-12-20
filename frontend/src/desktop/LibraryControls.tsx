@@ -1,3 +1,4 @@
+import { TvSearch } from './TvSearch';
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { Collection, GameDto } from '../shared/ipc/api';
@@ -113,7 +114,7 @@ export function LibraryToolbar({ query, onChange }: { query: LibraryQuery; onCha
  * platforms as a single choice, then "installed", the sort order (each press takes the next one), search and
  * "Überrasch mich". A search typed on the monitor stays visible as a chip that clears it.
  */
-export function TvLibraryControls({ games, collections = [], query, onChange, onSearch, onSurprise }: {
+export function TvLibraryControls({ games, collections = [], query, onChange, onSurprise }: {
   games: GameDto[];
   collections?: Collection[];
   query: LibraryQuery;
@@ -138,6 +139,7 @@ export function TvLibraryControls({ games, collections = [], query, onChange, on
 
   return (
     <div className="tv-library-controls">
+      <TvSearch value={query.search ?? ''} onChange={search => onChange({ ...query, search })} />
       <div className="tv-pills" role="group" aria-label={t('Ansicht', 'View')}>
         <button type="button" aria-pressed={!query.favoritesOnly && !query.collection} onClick={() => view(false, null)}>{ui.allGames}</button>
         <button type="button" aria-pressed={query.favoritesOnly} onClick={() => view(!query.favoritesOnly, null)}>
@@ -167,7 +169,6 @@ export function TvLibraryControls({ games, collections = [], query, onChange, on
             aria-label={t(`Sortiert nach ${sorts[sortIndex][1]}. Drücken für ${sorts.find(([id]) => id === nextSort)![1]}.`, `Sorted by ${sorts[sortIndex][1]}. Press for ${sorts.find(([id]) => id === nextSort)![1]}.`)}>
             <span className="tv-sort-label">{ui.sortBy}</span><b>{sorts[sortIndex][1]}</b>
           </button>
-          {onSearch && <button type="button" onClick={onSearch}><Icon name="search" />{t('Suchen', 'Search')}</button>}
           {onSurprise && <button type="button" onClick={onSurprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}
           {search && (
             <button type="button" className="tv-search-chip" onClick={() => onChange({ ...query, search: '' })}

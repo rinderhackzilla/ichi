@@ -247,7 +247,7 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
       {deals.length > 0 && (
         <DiscoverSection id={anchor('specials')} title={t('Angebote für dich', 'Deals for you')} className="shop-deals" note={hasTaste ? t('Nach deinem Geschmack ausgewählt', 'Picked for your taste') : undefined}>
           <ul className="shop-bento" aria-label={t('Steam-Angebote', 'Steam deals')}>
-            {deals.map((rec, index) => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} deal size={index === 0 ? 'large' : undefined} /></li>)}
+            {deals.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} deal size={index === 0 ? 'large' : undefined} /></li>)}
           </ul>
         </DiscoverSection>
       )}
@@ -268,7 +268,7 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
         {placeholders ? <SkeletonRail label={t('Für dich', 'For you')} size="large" />
           : plan && top.length > 0 ? (
             <ul className="shop-grid" aria-label={t('Für dich', 'For you')}>
-              {top.map((rec, index) => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} size={index === 0 ? 'large' : undefined} /></li>)}
+              {top.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} size={index === 0 ? 'large' : undefined} /></li>)}
             </ul>
           ) : state === 'ready' && !loading ? <ColdNote hasTaste={hasTaste} seeds={seeds} />
             : state === 'ready' ? <SkeletonRail label={t('Für dich', 'For you')} size="large" /> : null}
@@ -461,6 +461,40 @@ function RecCard({ rec, handlers, size, upcoming = false, fresh = false, deal = 
           <strong className="rec-name">{rec.item.name}</strong>
           {why && <span className="rec-why" data-fresh={fresh || undefined}>{!fresh && !deal && rec.anchor && <Icon name="sparkle" />}{why}</span>}
           <span className="rec-price">{upcoming ? <span className="rec-date">{rec.details.releaseDate ?? t('Termin offen', 'Date to be announced')}</span> : <StorePrice item={rec.item} />}</span>
+        </span>
+      </button>
+      <CardActions item={rec.item} handlers={handlers} />
+    </article>
+  );
+}
+
+/**
+ * Shop card (owner 2026-12-20): made for a grid, not a rail. It fills its cell; the large one carries its copy on the
+ * artwork. The price reads first: final price large, the original crossed out, the saving in words.
+ */
+function ShopCard({ rec, handlers, size, deal = false }: { rec: Recommendation; handlers: CardHandlers; size?: 'large'; deal?: boolean }) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const art = rec.details.headerImage ?? rec.item.image;
+  const why = deal && !(rec.shared.length > 0 && rec.score > 0.12) ? rec.details.genres.slice(0, 3).join(' · ') : reasonOf(rec, t) || rec.details.genres.slice(0, 3).join(' · ');
+  const { finalPrice, originalPrice, currency, discountPercent } = rec.item;
+  const format = (cents: number) => currency ? new Intl.NumberFormat(language, { style: 'currency', currency }).format(cents / 100) : '';
+  const saving = discountPercent > 0 && originalPrice != null && finalPrice != null ? originalPrice - finalPrice : 0;
+  return (
+    <article className="shop-card" data-size={size} data-app-id={rec.item.appId} aria-label={rec.item.name}>
+      <button type="button" className="shop-open" onClick={() => handlers.onOpen(rec.item.appId)} aria-label={t(`${rec.item.name}: Details`, `${rec.item.name}: details`)}>
+        <span className="shop-art">{art ? <Img src={art} /> : <span className="capsule-name">{rec.item.name}</span>}</span>
+        <span className="shop-copy">
+          <strong className="shop-name">{rec.item.name}</strong>
+          {why && <span className="shop-why">{why}</span>}
+          {finalPrice != null && currency && (
+            <span className="shop-price">
+              {discountPercent > 0 && <span className="shop-cut">−{discountPercent} %</span>}
+              <b>{finalPrice === 0 ? t('Kostenlos', 'Free') : format(finalPrice)}</b>
+              {discountPercent > 0 && originalPrice != null && <s>{format(originalPrice)}</s>}
+              {saving > 0 && <span className="shop-save">{t(`Du sparst ${format(saving)}`, `You save ${format(saving)}`)}</span>}
+            </span>
+          )}
         </span>
       </button>
       <CardActions item={rec.item} handlers={handlers} />
