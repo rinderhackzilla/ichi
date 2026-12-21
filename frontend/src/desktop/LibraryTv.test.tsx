@@ -30,17 +30,25 @@ it('gives the TV library its own search field and pills for the controller inste
   expect(screen.getByRole('list', { name: 'Alle Spiele' }).classList.contains('game-list')).toBe(false);
   expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma']);
 
-  // Platforms are one choice at a time; pressing the chosen one again shows all.
-  const platforms = within(screen.getByRole('group', { name: 'Plattformen' }));
-  fireEvent.click(platforms.getByRole('button', { name: 'Epic Games' }));
+  // Filter opens a panel (a dialog for the D-pad); platforms add up, every active filter shows as a chip under the bar.
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  const panel = within(screen.getByRole('dialog', { name: 'Filter' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Epic Games' }));
   expect(titles()).toEqual(['Beta']);
-  fireEvent.click(platforms.getByRole('button', { name: 'Epic Games' }));
+  fireEvent.click(panel.getByRole('button', { name: 'GOG' }));
+  expect(titles()).toEqual(['Beta', 'Gamma']);
+  fireEvent.click(panel.getByRole('button', { name: /Installiert/ }));
+  expect(titles()).toEqual(['Beta']);
+  expect(panel.getByRole('button', { name: '1 Spiel zeigen' })).toBeTruthy();
+  const chips = within(screen.getByRole('group', { name: 'Aktive Filter' }));
+  fireEvent.click(chips.getByRole('button', { name: 'Installiert entfernen' }));
+  expect(titles()).toEqual(['Beta', 'Gamma']);
+  fireEvent.click(chips.getByRole('button', { name: 'Alle entfernen' }));
   expect(titles()).toEqual(['Alpha', 'Beta', 'Gamma']);
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Filter' }), { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Filter' })).toBeNull();
 
-  const actions = within(screen.getByRole('group', { name: 'Anzeigen und sortieren' }));
-  fireEvent.click(actions.getByRole('button', { name: 'Installiert' }));
-  expect(titles()).toEqual(['Alpha', 'Beta']);
-  fireEvent.click(actions.getByRole('button', { name: 'Installiert' }));
+  const actions = within(screen.getByRole('group', { name: 'Filtern und sortieren' }));
 
   // Each press of the sort pill takes the next order.
   fireEvent.click(actions.getByRole('button', { name: /Sortiert nach Name/ }));

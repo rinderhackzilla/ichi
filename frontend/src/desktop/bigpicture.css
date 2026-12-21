@@ -167,7 +167,6 @@
 .fullscreen-shell .library-heading h1 { font-size: clamp(32px, 3vw, 48px); }
 .fullscreen-shell .library-title .count { font-size: 18px; }
 .tv-library-controls { display: grid; gap: 14px; margin: 20px 0 36px; }
-.tv-library-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; }
 .tv-pills { display: flex; flex-wrap: wrap; gap: 10px; }
 .fullscreen-shell .tv-pills button {
   display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 22px;
@@ -182,7 +181,6 @@
 .tv-sort-label { color: var(--color-text-tertiary); font-weight: 500; }
 .tv-sort b { color: var(--color-text-primary); font-weight: 650; }
 .fullscreen-shell .tv-sort:focus-visible .tv-sort-label, .fullscreen-shell .tv-sort:focus-visible b { color: var(--color-primary-text); }
-.fullscreen-shell .tv-search-chip { border-style: dashed; }
 .fullscreen-shell .tv-library { --tile-width: clamp(220px, 15vw, 310px); }
 .fullscreen-shell .tv-library .game-grid { gap: 40px 30px; }
 .fullscreen-shell .segment-item, .fullscreen-shell .text-menu, .fullscreen-shell .text-menu select { min-height: 44px; font-size: 16px; }

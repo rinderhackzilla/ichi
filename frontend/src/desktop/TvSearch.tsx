@@ -17,7 +17,8 @@ export function useTvKeyboard(): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
-const ROWS = ['1234567890', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnmß-\''];
+// Eleven keys per row, so the keyboard is an even grid; ":" and "-" are common in game titles.
+const ROWS = ['1234567890ß', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnm.-:\''];
 
 /**
  * Big Picture library search (owner 2026-12-20): a real field in the main area that filters as you type, and an
@@ -51,10 +52,10 @@ export function TvSearch({ value, onChange }: { value: string; onChange: (value:
             </div>
           ))}
           <div className="tv-key-row">
-            <button type="button" className="tv-key wide" onClick={() => type(' ')}>{t('Leerzeichen', 'Space')}</button>
-            <button type="button" className="tv-key" onClick={() => onChange(value.slice(0, -1))} aria-label={t('Löschen', 'Backspace')}>⌫</button>
-            <button type="button" className="tv-key" onClick={() => onChange('')}>{t('Leeren', 'Clear')}</button>
-            <button type="button" className="tv-key done" onClick={() => close(true)}>{t('Fertig', 'Done')}</button>
+            <button type="button" className="tv-key action space" onClick={() => type(' ')}>{t('Leerzeichen', 'Space')}</button>
+            <button type="button" className="tv-key action" onClick={() => onChange(value.slice(0, -1))} aria-label={t('Löschen', 'Backspace')}>⌫</button>
+            <button type="button" className="tv-key action" onClick={() => onChange('')}>{t('Leeren', 'Clear')}</button>
+            <button type="button" className="tv-key action done" onClick={() => close(true)}>{t('Fertig', 'Done')}</button>
           </div>
         </div>
       )}

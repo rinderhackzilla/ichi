@@ -9,7 +9,7 @@ const item = (appId: number, name: string, over: Partial<StoreItem> = {}): Store
 const details = (appId: number, name: string, genres: string[], over: Partial<StoreDetails> = {}): StoreDetails => ({
   appId, name, shortDescription: null, developers: ['Studio'], publishers: [], genres, features: [], releaseDate: null, comingSoon: false,
   metacritic: null, recommendations: null, headerImage: null, background: null, screenshots: [`https://example.invalid/${appId}-shot.jpg`],
-  isFree: false, price: null, discountPercent: 0, website: null, ...over,
+  isFree: false, price: null, discountPercent: 0, originalPrice: null, finalPrice: null, currency: null, website: null, ...over,
 });
 const session = (gameId: string) => ({ gameId, startedAt: '2026-12-10T18:00:00Z', endedAt: '2026-12-10T19:00:00Z', durationMinutes: 60 }) as never;
 

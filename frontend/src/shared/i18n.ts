@@ -199,7 +199,7 @@ export const sources = {
   detect: 'Installierte Spiele erkennen',
   folder: (path: string, manual: boolean) => `Ordner: ${path} · ${manual ? 'von dir gewählt' : 'automatisch erkannt'}`,
   scanning: 'wird eingelesen …',
-  lastScan: (ago: string) => `zuletzt eingelesen ${ago}`,
+  lastScan: (ago: string) => `Zuletzt eingelesen ${ago}`,
   off: 'Ausgeschaltet',
   rescan: 'Erneut einlesen',
   changeFolder: 'Ordner ändern …',

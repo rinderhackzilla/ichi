@@ -64,7 +64,7 @@ export function Start({ api, games, preferences, collections = [], actions, onSe
         <div className="home-head">
           <h2>{t('Bereit zum Spielen', 'Ready to play')}</h2>
           <button type="button" className="home-link" onClick={() => onLibrary({ installedOnly: true, sort: 'lastPlayed' })}>
-            {t(`${ready.total} installiert`, `${ready.total} installed`)}<Icon name="arrow" />
+            {t(`Alle ${ready.total} installierten Spiele`, `All ${ready.total} installed games`)}<Icon name="arrow" />
           </button>
         </div>
         <ul className="home-covers" aria-label={t('Installierte Spiele', 'Installed games')}>

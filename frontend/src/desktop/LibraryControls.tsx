@@ -1,8 +1,8 @@
 import { TvSearch } from './TvSearch';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../shared/i18n';
 import type { Collection, GameDto } from '../shared/ipc/api';
-import { isInstalled, isUnplayed, type LibraryQuery, type LibrarySortMode } from '../shared/library/select';
+import { isInstalled, isUnplayed, queryLibrary, type LibraryQuery, type LibrarySortMode } from '../shared/library/select';
 import { useLanguage, useTranslation } from '../shared/locale';
 import { Icon } from './Icons';
 import { PlatformLogo } from './PlatformLogo';
@@ -109,10 +109,10 @@ export function LibraryToolbar({ query, onChange }: { query: LibraryQuery; onCha
 }
 
 /**
- * Library controls on the TV (Joe, 2026-12-15: monitor and TV may differ). No text field, no drop-down, no pop-up:
- * every choice is a large pill that the controller reaches with the D-pad and sets with A. Views first, then the
- * platforms as a single choice, then "installed", the sort order (each press takes the next one), search and
- * "Überrasch mich". A search typed on the monitor stays visible as a chip that clears it.
+ * Library controls on the TV (Joe, 2026-12-15: monitor and TV may differ; 2026-12-20: "ordentliche Suchfunktion mit
+ * Filtern"). One quiet bar: a short search field, "Filter", the sort order (each press takes the next one) and
+ * "Überrasch mich". Filter opens a panel the controller walks (a dialog, so the D-pad stays inside and B closes it);
+ * every active filter stays visible under the bar as a chip that removes it.
  */
 export function TvLibraryControls({ games, collections = [], query, onChange, onSurprise }: {
   games: GameDto[];
@@ -124,6 +124,10 @@ export function TvLibraryControls({ games, collections = [], query, onChange, on
 }) {
   const { sourceName, status, ui } = useI18n();
   const t = useTranslation();
+  const language = useLanguage();
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const platforms = (['steam', 'epic', 'gog', 'ubisoft', 'ea', 'battlenet', 'local'] as const).filter(platform => games.some(game => game.platform === platform));
   const sorts: [LibrarySortMode, string][] = [
     ['name', ui.sortName],
@@ -133,49 +137,93 @@ export function TvLibraryControls({ games, collections = [], query, onChange, on
   ];
   const sortIndex = Math.max(0, sorts.findIndex(([id]) => id === query.sort));
   const nextSort = sorts[(sortIndex + 1) % sorts.length][0];
-  const view = (favoritesOnly: boolean, collection: string | null) => onChange({ ...query, favoritesOnly, collection });
-  const onlyPlatform = query.platforms.length === 1 ? query.platforms[0] : null;
-  const search = query.search?.trim();
+  const number = (value: number) => value.toLocaleString(language);
+  const count = (value: number) => <span className="tv-count" aria-hidden="true">{number(value)}</span>;
+  const togglePlatform = (platform: GameDto['platform']) => onChange({
+    ...query, platforms: query.platforms.includes(platform) ? query.platforms.filter(item => item !== platform) : [...query.platforms, platform],
+  });
+  const collection = collections.find(item => item.id === query.collection);
+  const clearFilters = () => onChange({ ...query, platforms: [], installedOnly: false, favoritesOnly: false, unplayedOnly: false, collection: null });
+  // Every active filter as a chip; the search lives in its own field, the sort order is not a filter.
+  const active: [string, () => void][] = [
+    ...(query.installedOnly ? [[status.installed, () => onChange({ ...query, installedOnly: false })] as [string, () => void]] : []),
+    ...(query.unplayedOnly ? [[t('Ungespielt', 'Unplayed'), () => onChange({ ...query, unplayedOnly: false })] as [string, () => void]] : []),
+    ...(query.favoritesOnly ? [[ui.favorites, () => onChange({ ...query, favoritesOnly: false })] as [string, () => void]] : []),
+    ...(collection ? [[collection.name, () => onChange({ ...query, collection: null })] as [string, () => void]] : []),
+    ...query.platforms.map(platform => [sourceName[platform], () => togglePlatform(platform)] as [string, () => void]),
+  ];
+  const results = open ? queryLibrary(games, query, language, collections).length : 0;
+  const close = () => { setOpen(false); opener.current?.focus(); };
+  useEffect(() => { if (open) panel.current?.querySelector<HTMLElement>('button')?.focus(); }, [open]);
 
   return (
     <div className="tv-library-controls">
-      <TvSearch value={query.search ?? ''} onChange={search => onChange({ ...query, search })} />
-      <div className="tv-pills" role="group" aria-label={t('Ansicht', 'View')}>
-        <button type="button" aria-pressed={!query.favoritesOnly && !query.collection} onClick={() => view(false, null)}>{ui.allGames}</button>
-        <button type="button" aria-pressed={query.favoritesOnly} onClick={() => view(!query.favoritesOnly, null)}>
-          <span className="view-star" aria-hidden="true">★</span>{ui.favorites}
-        </button>
-        {collections.map(collection => (
-          <button key={collection.id} type="button" aria-pressed={query.collection === collection.id}
-            onClick={() => view(false, query.collection === collection.id ? null : collection.id)}>{collection.name}</button>
-        ))}
-      </div>
-      <div className="tv-library-row">
-        {platforms.length > 1 && (
-          <div className="tv-pills" role="group" aria-label={ui.platforms}>
-            <button type="button" aria-pressed={query.platforms.length === 0} onClick={() => onChange({ ...query, platforms: [] })}>{t('Alle Plattformen', 'All platforms')}</button>
-            {platforms.map(platform => (
-              <button key={platform} type="button" aria-pressed={onlyPlatform === platform} aria-label={sourceName[platform]} title={sourceName[platform]}
-                onClick={() => onChange({ ...query, platforms: onlyPlatform === platform ? [] : [platform] })}>
-                <PlatformLogo platform={platform} size={22} /><span className="tv-pill-text">{sourceName[platform]}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="tv-pills tv-library-actions" role="group" aria-label={t('Anzeigen und sortieren', 'Show and sort')}>
-          <button type="button" aria-pressed={query.installedOnly} onClick={() => onChange({ ...query, installedOnly: !query.installedOnly })}>{status.installed}</button>
-          <button type="button" aria-pressed={!!query.unplayedOnly} onClick={() => onChange({ ...query, unplayedOnly: !query.unplayedOnly })}>{t('Ungespielt', 'Unplayed')}</button>
+      <div className="tv-library-bar">
+        <TvSearch value={query.search ?? ''} onChange={search => onChange({ ...query, search })} />
+        <div className="tv-pills" role="group" aria-label={t('Filtern und sortieren', 'Filter and sort')}>
+          <button ref={opener} type="button" className="tv-filter-open" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon name="sliders" />{t('Filter', 'Filter')}{active.length > 0 && <span className="tv-badge">{active.length}</span>}
+          </button>
           <button type="button" className="tv-sort" onClick={() => onChange({ ...query, sort: nextSort })}
             aria-label={t(`Sortiert nach ${sorts[sortIndex][1]}. Drücken für ${sorts.find(([id]) => id === nextSort)![1]}.`, `Sorted by ${sorts[sortIndex][1]}. Press for ${sorts.find(([id]) => id === nextSort)![1]}.`)}>
             <span className="tv-sort-label">{ui.sortBy}</span><b>{sorts[sortIndex][1]}</b>
           </button>
           {onSurprise && <button type="button" onClick={onSurprise}><Icon name="dice" />{t('Überrasch mich', 'Surprise me')}</button>}
-          {search && (
-            <button type="button" className="tv-search-chip" onClick={() => onChange({ ...query, search: '' })}
-              aria-label={t(`Suche „${search}“ aufheben`, `Clear search “${search}”`)}>„{search}“ ×</button>
-          )}
         </div>
       </div>
+      {active.length > 0 && (
+        <div className="tv-active" role="group" aria-label={t('Aktive Filter', 'Active filters')}>
+          {active.map(([label, remove]) => (
+            <button key={label} type="button" className="tv-chip" onClick={remove} aria-label={t(`${label} entfernen`, `Remove ${label}`)}>{label}<span aria-hidden="true">×</span></button>
+          ))}
+          {active.length > 1 && <button type="button" className="tv-chip quiet" onClick={clearFilters}>{t('Alle entfernen', 'Remove all')}</button>}
+        </div>
+      )}
+      {open && (
+        <div ref={panel} className="tv-filter-panel" role="dialog" aria-label={t('Filter', 'Filter')}
+          onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}
+          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget) setOpen(false); }}>
+          <section className="tv-filter-group" role="group" aria-label={t('Anzeigen', 'Show')}>
+            <h2>{t('Anzeigen', 'Show')}</h2>
+            <div className="tv-pills">
+              <button type="button" aria-pressed={query.installedOnly} onClick={() => onChange({ ...query, installedOnly: !query.installedOnly })}>{status.installed}{count(games.filter(isInstalled).length)}</button>
+              <button type="button" aria-pressed={!!query.unplayedOnly} onClick={() => onChange({ ...query, unplayedOnly: !query.unplayedOnly })}>{t('Ungespielt', 'Unplayed')}{count(games.filter(isUnplayed).length)}</button>
+              <button type="button" aria-pressed={query.favoritesOnly} onClick={() => onChange({ ...query, favoritesOnly: !query.favoritesOnly, collection: null })}>
+                <span className="view-star" aria-hidden="true">★</span>{ui.favorites}{count(games.filter(game => game.favorite).length)}
+              </button>
+            </div>
+          </section>
+          {platforms.length > 1 && (
+            <section className="tv-filter-group" role="group" aria-label={ui.platforms}>
+              <h2>{ui.platforms}</h2>
+              <div className="tv-pills">
+                {platforms.map(platform => (
+                  <button key={platform} type="button" aria-pressed={query.platforms.includes(platform)} aria-label={sourceName[platform]} onClick={() => togglePlatform(platform)}>
+                    <PlatformLogo platform={platform} size={22} />{sourceName[platform]}{count(games.filter(game => game.platform === platform).length)}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {collections.length > 0 && (
+            <section className="tv-filter-group" role="group" aria-label={t('Sammlungen', 'Collections')}>
+              <h2>{t('Sammlungen', 'Collections')}</h2>
+              <div className="tv-pills">
+                {collections.map(item => (
+                  <button key={item.id} type="button" aria-pressed={query.collection === item.id}
+                    onClick={() => onChange({ ...query, favoritesOnly: false, collection: query.collection === item.id ? null : item.id })}>{item.name}{count(item.gameIds.length)}</button>
+                ))}
+              </div>
+            </section>
+          )}
+          <footer className="tv-filter-foot">
+            <button type="button" onClick={clearFilters} disabled={!active.length}>{t('Zurücksetzen', 'Reset')}</button>
+            <button type="button" className="primary" onClick={close}>
+              {results === 1 ? t('1 Spiel zeigen', 'Show 1 game') : t(`${number(results)} Spiele zeigen`, `Show ${number(results)} games`)}
+            </button>
+          </footer>
+        </div>
+      )}
     </div>
   );
 }

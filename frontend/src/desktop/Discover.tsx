@@ -22,6 +22,7 @@ import { toggle, useDiscoverFeedback, useStoreDetailsBatch, type DetailRequest }
 import { Icon } from './Icons';
 import { FreeGameList } from './Modules';
 import { PlatformLogo } from './PlatformLogo';
+import { formatMoney } from './Market';
 import { Rail } from './Rail';
 import { StorePrice, useFeatured, useStoreValue, type StoreCategory } from './Store';
 import { primaryAction, type useGameActions } from './useGameActions';
@@ -171,14 +172,14 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
       : { ...current, wishlist: [{ appId: item.appId, name: item.name, image: item.image }, ...current.wishlist], dismissed: current.dismissed.filter(id => id !== item.appId) }),
   };
 
-  // Big Picture: the first recommendation takes the focus once, so the controller starts in "Für dich".
+  // Big Picture: the first card takes the focus once, so the controller starts in the deals.
   const focused = useRef(false);
-  const firstPick = plan?.top[0]?.item.appId;
+  const firstPick = plan ? true : undefined;
   useEffect(() => {
     if (!fullscreen || hidden || focused.current || firstPick === undefined) return;
     focused.current = true;
     if (!document.activeElement || document.activeElement === document.body) {
-      document.querySelector<HTMLElement>('#discover-for-you .rec-open')?.focus({ preventScroll: true });
+      document.querySelector<HTMLElement>('.discover-page:not([hidden]) .shop-open')?.focus({ preventScroll: true });
     }
   }, [fullscreen, hidden, firstPick]);
 
@@ -190,6 +191,7 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
   const [more, setMore] = useState(() => !!section && folded.has(section));
   const [tasteOpen, setTasteOpen] = useState(false);
   const [stageId, setStageId] = useState<number | null>(null);
+  const [allOffers, setAllOffers] = useState(false);
 
   // Start's "Alle anzeigen" names a section: open the fold it lives in and bring it into view as soon as it exists.
   const jumped = useRef<StoreCategory | null>(null);
@@ -229,42 +231,80 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
 
   const state = featured === undefined ? 'loading' : featured === null ? 'failed' : 'ready';
   const placeholders = state === 'loading' || (state === 'ready' && !plan);
-  const [firstAnchor, ...otherAnchors] = plan?.anchors ?? [];
   const showTaste = seeds.length > 0 && seedsDone;
-  // Deals lead the Shop; without Steam specials for this taste, the discounted picks move up (no game shown twice).
-  const deals = plan ? (plan.deals.length > 0 ? plan.deals : plan.top.filter(rec => rec.item.discountPercent > 0)).slice(0, 5) : [];
-  const dealIds = new Set(deals.map(rec => rec.item.appId));
-  const top = plan ? plan.top.filter(rec => !dealIds.has(rec.item.appId)) : [];
-  const folds = plan ? otherAnchors.length + (plan.genre.length > 0 ? 1 : 0) + (plan.outside.length > 0 ? 1 : 0)
+  // Shop (owner 2026-12-20: "wenige Infos und Angebote"): every deal there is, best for the user first. Wished games
+  // on sale lead, then discounted recommendations in the order of fit, then the rest of Steam's specials. No game twice.
+  const pickOf = (rec: Recommendation): ShopPick => ({ item: rec.item, details: rec.details, why: reasonOf(rec, t) || rec.details.genres.slice(0, 3).join(' · ') });
+  const localWish = new Set(feedback.wishlist.map(entry => entry.appId));
+  const wishWhy = (appId: number) => steamWished.has(appId)
+    ? localWish.has(appId) ? t('Wunschliste · Steam und ICHI', 'Wishlist · Steam and ICHI') : t('Steam-Wunschliste', 'Steam wishlist')
+    : t('In ICHI gemerkt', 'Kept in ICHI');
+  const special = new Map((featured?.specials ?? []).map(item => [item.appId, item]));
+  const wishPicks: ShopPick[] = [...steamEntries.map(entry => entry.appId), ...feedback.wishlist.map(entry => entry.appId).filter(appId => !steamWished.has(appId))]
+    .map(appId => {
+      const details = app(appId);
+      const local = feedback.wishlist.find(entry => entry.appId === appId);
+      const item = special.get(appId) ?? (details ? detailsItem(details)
+        : { appId, name: local?.name || t('Steam-Spiel', 'Steam game'), image: local?.image ?? null, discountPercent: 0, originalPrice: null, finalPrice: null, currency: null });
+      return { item, details, why: wishWhy(appId), wish: true };
+    });
+  const onSale = (entry: ShopPick) => entry.item.discountPercent > 0 && entry.item.finalPrice != null;
+  const seen = new Set<number>();
+  const once = (entry: ShopPick) => !seen.has(entry.item.appId) && !!seen.add(entry.item.appId);
+  const offers: ShopPick[] = plan ? [
+    ...wishPicks.filter(onSale).sort((a, b) => b.item.discountPercent - a.item.discountPercent),
+    ...[...plan.top, ...plan.anchors.flatMap(shelf => shelf.items), ...plan.genre, ...plan.deals, ...plan.outside, ...plan.newReleases].map(pickOf).filter(onSale),
+    ...(featured?.specials ?? []).filter(item => !isOwned(item) && !feedback.dismissed.includes(item.appId) && !giveawayMatches(item, giveaways))
+      .flatMap(item => { const details = app(item.appId); return details ? [{ item, details, why: details.genres.slice(0, 3).join(' · ') }] : []; }).filter(onSale),
+  ].filter(once) : [];
+  const offerIds = new Set(offers.map(entry => entry.item.appId));
+  const wishOnSale = offers.filter(entry => entry.wish).length;
+  const wishRest = wishPicks.filter(entry => !offerIds.has(entry.item.appId));
+  const top = plan ? [...plan.top, ...plan.genre].filter(rec => !offerIds.has(rec.item.appId)).slice(0, 6) : [];
+  const shownIds = new Set([...offerIds, ...top.map(rec => rec.item.appId)]);
+  const fresh = (recs: Recommendation[]) => recs.filter(rec => !shownIds.has(rec.item.appId));
+  const shelves = (plan?.anchors ?? []).map(shelf => ({ ...shelf, items: fresh(shelf.items) })).filter(shelf => shelf.items.length > 0);
+  const [firstAnchor, ...otherAnchors] = shelves;
+  const genreRecs = plan ? fresh(plan.genre) : [];
+  const stagePick = [...offers, ...top.map(pickOf), ...wishRest].find(entry => entry.item.appId === stageId) ?? offers[0] ?? (top[0] && pickOf(top[0]));
+  const offerCard = (entry: ShopPick, index: number) => (
+    <li key={entry.item.appId}>
+      <ShopCard pick={entry} handlers={handlers} api={api} react={!entry.wish} size={tv ? undefined : index === 0 ? 'feature' : index < 3 ? 'side' : undefined} onFocus={() => setStageId(entry.item.appId)} />
+    </li>
+  );
+  const folds = plan ? otherAnchors.length + (genreRecs.length > 0 ? 1 : 0) + (plan.outside.length > 0 ? 1 : 0)
     + (plan.newReleases.length > 0 ? 1 : 0) + (plan.comingSoon.length > 0 ? 1 : 0) + (plan.chart.length > 0 ? 1 : 0) : 0;
   return (
     <div className="discover-page" data-layout={tv ? 'tv' : 'monitor'} hidden={hidden}>
       <header className="discover-header">
         <h1>{t('Shop', 'Shop')}</h1>
+        {offers.length > 0 && (
+          <p className="shop-summary">{t(`${offers.length} Angebote`, `${offers.length} deals`)}{wishOnSale > 0 && t(` · ${wishOnSale} von deiner Wunschliste`, ` · ${wishOnSale} from your wishlist`)}</p>
+        )}
         <LoadState state={state} done={batch.done} total={batch.total} onRetry={() => setAttempt(attempt + 1)} />
       </header>
-      {tv && (() => {
-        const rec = [...deals, ...top].find(candidate => candidate.item.appId === stageId) ?? deals[0] ?? top[0];
-        return rec ? <ShopStage rec={rec} /> : null;
-      })()}
+      {tv && stagePick && <ShopStage pick={stagePick} api={api} />}
 
-      {/* Shop (owner 2026-12-20): curated deals first, as a composition rather than one more row. */}
-      {deals.length > 0 && (
-        <DiscoverSection id={anchor('specials')} title={t('Angebote für dich', 'Deals for you')} className="shop-deals" note={hasTaste ? t('Nach deinem Geschmack ausgewählt', 'Picked for your taste') : undefined}>
+      {offers.length > 0 && (
+        <DiscoverSection id={anchor('specials')} title={t('Angebote für dich', 'Deals for you')} className="shop-deals"
+          note={wishOnSale > 0 ? t('Deine Wunschliste zuerst, dann nach deinem Geschmack', 'Your wishlist first, then by your taste') : hasTaste ? t('Nach deinem Geschmack sortiert', 'Sorted by your taste') : undefined}>
           {tv ? (
-            <Rail className="rec-rail shop-rail" label={t('Steam-Angebote', 'Steam deals')}>
-              {deals.map(rec => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} deal onFocus={() => setStageId(rec.item.appId)} /></li>)}
-            </Rail>
+            <Rail className="rec-rail shop-rail" label={t('Steam-Angebote', 'Steam deals')}>{offers.slice(0, 30).map(offerCard)}</Rail>
           ) : (
-            <ul className="shop-bento" aria-label={t('Steam-Angebote', 'Steam deals')}>
-              {deals.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} deal size={index === 0 ? 'large' : undefined} /></li>)}
-            </ul>
+            <>
+              <ul className="shop-offers" aria-label={t('Steam-Angebote', 'Steam deals')}>{(allOffers ? offers : offers.slice(0, 11)).map(offerCard)}</ul>
+              {offers.length > 11 && (
+                <button type="button" className="shelf-link shop-all" aria-expanded={allOffers} onClick={() => setAllOffers(!allOffers)}>
+                  {allOffers ? t('Angebote einklappen', 'Collapse deals') : t(`Alle ${offers.length} Angebote zeigen`, `Show all ${offers.length} deals`)}
+                </button>
+              )}
+            </>
           )}
         </DiscoverSection>
       )}
 
       <DiscoverSection id="discover-for-you" title={t('Für dich', 'For you')} className="discover-lead"
-        note={plan?.top.length ? t('Ähnlich wie das, was du spielst', 'Similar to what you play') : undefined}
+        note={top.length ? t('Ähnlich wie das, was du spielst', 'Similar to what you play') : undefined}
         action={showTaste && (
           <button type="button" className="shelf-link taste-toggle" aria-expanded={tasteOpen} aria-controls="discover-taste" onClick={() => setTasteOpen(!tasteOpen)}>
             <Icon name="sliders" />{t('Geschmack anpassen', 'Adjust taste')}
@@ -280,11 +320,11 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
           : plan && top.length > 0 ? (
             tv ? (
               <Rail className="rec-rail shop-rail" label={t('Für dich', 'For you')}>
-                {top.map(rec => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} onFocus={() => setStageId(rec.item.appId)} /></li>)}
+                {top.map(rec => <li key={rec.item.appId}><ShopCard pick={pickOf(rec)} handlers={handlers} onFocus={() => setStageId(rec.item.appId)} /></li>)}
               </Rail>
             ) : (
-              <ul className="shop-grid" aria-label={t('Für dich', 'For you')}>
-                {top.map((rec, index) => <li key={rec.item.appId}><ShopCard rec={rec} handlers={handlers} size={index === 0 ? 'large' : undefined} /></li>)}
+              <ul className="shop-picks" aria-label={t('Für dich', 'For you')}>
+                {top.map(rec => <li key={rec.item.appId}><ShopCard pick={pickOf(rec)} handlers={handlers} size="row" /></li>)}
               </ul>
             )
           ) : state === 'ready' && !loading ? <ColdNote hasTaste={hasTaste} seeds={seeds} />
@@ -296,7 +336,7 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
         )}
       </DiscoverSection>
 
-      <Wishlist local={feedback.wishlist} steam={steamWish} steamEntries={steamEntries} details={app} handlers={handlers} />
+      <Wishlist picks={wishRest} onSale={wishOnSale} steam={steamWish} tv={tv} handlers={handlers} onFocus={setStageId} />
 
       {firstAnchor && <AnchorSection shelf={firstAnchor} handlers={handlers} />}
 
@@ -315,10 +355,10 @@ export function DiscoverPage({ api, games, collections = NO_COLLECTIONS, prefere
       {more && plan && (
         <>
           {otherAnchors.map(shelf => <AnchorSection key={shelf.seed.game.gameId} shelf={shelf} handlers={handlers} />)}
-          {plan.genre.length > 0 && (
+          {genreRecs.length > 0 && (
             <DiscoverSection id="discover-genres" title={t('Aus deinen Genres', 'From your genres')} note={topGenres(profile).join(' · ')}>
               <Rail className="rec-rail" label={t('Aus deinen Genres', 'From your genres')}>
-                {plan.genre.map(rec => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} /></li>)}
+                {genreRecs.map(rec => <li key={rec.item.appId}><RecCard rec={rec} handlers={handlers} /></li>)}
               </Rail>
             </DiscoverSection>
           )}
@@ -485,69 +525,164 @@ function RecCard({ rec, handlers, size, upcoming = false, fresh = false, deal = 
   );
 }
 
-/**
- * Shop card (owner 2026-12-20): made for a grid, not a rail. It fills its cell; the large one carries its copy on the
- * artwork. The price reads first: final price large, the original crossed out, the saving in words.
- */
-function ShopCard({ rec, handlers, size, deal = false, onFocus }: { rec: Recommendation; handlers: CardHandlers; size?: 'large'; deal?: boolean; onFocus?: () => void }) {
+/** What a shop card shows: Steam's list entry (prices in cents), its app page once loaded, and one line why. */
+interface ShopPick { item: StoreItem; details: StoreDetails | null | undefined; why: string; wish?: boolean }
+
+const CDN = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps';
+// Steam's key art without text (3840 px) and the game's logo, as on Home. Not every app has them, so each falls back.
+const heroOf = (appId: number) => `${CDN}/${appId}/library_hero.jpg`;
+const logoOf = (appId: number) => `${CDN}/${appId}/logo.png`;
+
+/** The first source that loads; a broken one hands over to the next, none leaves the card's fallback gradient. */
+function Art({ sources }: { sources: (string | null | undefined)[] }) {
+  const list = sources.filter((src): src is string => !!src);
+  const key = list.join('|');
+  const [failed, setFailed] = useState({ key, count: 0 });
+  const count = failed.key === key ? failed.count : 0;
+  const src = list[count];
+  return src ? <img src={src} alt="" decoding="async" draggable={false} onError={() => setFailed({ key, count: count + 1 })} /> : null;
+}
+
+/** The game's logo, or its name set in type where Steam has none. */
+function Logo({ appId, name, className }: { appId: number; name: string; className: string }) {
+  const [broken, setBroken] = useState<number | null>(null);
+  return broken === appId ? <span className={`${className} as-text`}>{name}</span>
+    : <img className={className} src={logoOf(appId)} alt={name} decoding="async" draggable={false} onError={() => setBroken(appId)} />;
+}
+
+/** A store app as a list entry, from its app page (wishlist games are not in Steam's lists). */
+const detailsItem = (details: StoreDetails): StoreItem => ({
+  appId: details.appId, name: details.name, discountPercent: details.discountPercent, image: details.headerImage,
+  originalPrice: details.originalPrice ?? null, finalPrice: details.finalPrice ?? null, currency: details.currency ?? null,
+});
+
+const PLAY_MODES = /koop|co-op|mehrspieler|multi-?player|pvp|controller/i;
+
+/** What the game is in a few words: ratings, studio, year; for the stage also how it is played. */
+function factsOf(details: StoreDetails | null | undefined, t: T, language: string, modes = false): string[] {
+  if (!details) return [];
+  const year = details.comingSoon ? null : details.releaseDate?.match(/\d{4}/)?.[0];
+  return [
+    details.metacritic ? `Metacritic ${details.metacritic}` : null,
+    details.recommendations ? t(`${details.recommendations.toLocaleString(language)} Bewertungen`, `${details.recommendations.toLocaleString(language)} reviews`) : null,
+    details.developers[0] ?? null,
+    year ?? null,
+    ...(modes ? details.features.filter(feature => PLAY_MODES.test(feature)).slice(0, 2) : []),
+  ].filter((fact): fact is string => !!fact);
+}
+
+/** The price reads first: final price large, the original crossed out, the saving in words. */
+function Price({ pick }: { pick: ShopPick }) {
   const t = useTranslation();
   const language = useLanguage();
-  const art = rec.details.headerImage ?? rec.item.image;
-  const why = deal && !(rec.shared.length > 0 && rec.score > 0.12) ? rec.details.genres.slice(0, 3).join(' · ') : reasonOf(rec, t) || rec.details.genres.slice(0, 3).join(' · ');
-  const { finalPrice, originalPrice, currency, discountPercent } = rec.item;
-  const format = (cents: number) => currency ? new Intl.NumberFormat(language, { style: 'currency', currency }).format(cents / 100) : '';
-  const saving = discountPercent > 0 && originalPrice != null && finalPrice != null ? originalPrice - finalPrice : 0;
+  const { item, details } = pick;
+  const { finalPrice, originalPrice, currency, discountPercent } = item;
+  if (finalPrice == null || !currency) {
+    const text = details === undefined ? t('Preis wird geladen …', 'Loading price…') : !details ? t('Preis gerade nicht abrufbar', 'Price not available right now')
+      : details.comingSoon ? details.releaseDate ?? t('Erscheint bald', 'Coming soon') : details.isFree ? t('Kostenlos', 'Free') : details.price;
+    return text ? <span className="shop-price"><b className="shop-price-text">{text}</b></span> : null;
+  }
+  const money = (cents: number) => formatMoney(cents, currency, language);
+  const saving = discountPercent > 0 && originalPrice != null ? originalPrice - finalPrice : 0;
   return (
-    <article className="shop-card" data-size={size} data-app-id={rec.item.appId} aria-label={rec.item.name}>
-      <button type="button" className="shop-open" onClick={() => handlers.onOpen(rec.item.appId)} onFocus={onFocus} onMouseEnter={onFocus} aria-label={t(`${rec.item.name}: Details`, `${rec.item.name}: details`)}>
-        <span className="shop-art">{art ? <Img src={art} /> : <span className="capsule-name">{rec.item.name}</span>}</span>
+    <span className="shop-price">
+      {discountPercent > 0 && <span className="shop-cut">−{discountPercent} %</span>}
+      <b>{finalPrice === 0 ? t('Kostenlos', 'Free') : money(finalPrice)}</b>
+      {discountPercent > 0 && originalPrice != null && <s>{money(originalPrice)}</s>}
+      {saving > 0 && <span className="shop-save">{t(`Du sparst ${money(saving)}`, `You save ${money(saving)}`)}</span>}
+    </span>
+  );
+}
+
+/** A value that follows `value` once it has stood still for `ms` (the stage asks CheapShark only where focus rests). */
+function useSettled<V>(value: V, ms: number): V {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+
+/**
+ * What CheapShark adds to a Steam price, without mixing currencies (its prices are in dollars): whether Steam's price
+ * is the lowest yet, and a store that takes more off.
+ */
+function MarketLine({ api, item }: { api: Api; item: StoreItem }) {
+  const t = useTranslation();
+  const appId = useSettled(item.appId, 450);
+  const info = useStoreValue(() => api.store.market({ appId }), `market:app:${appId}`);
+  const prices = appId === item.appId && info?.enabled ? info.prices : null;
+  if (!prices) return null;
+  const steam = prices.deals.find(deal => deal.store === 'Steam');
+  const record = !!steam && item.discountPercent > 0 && prices.historicLowCents != null && steam.priceCents <= prices.historicLowCents;
+  const other = prices.deals.filter(deal => deal.store !== 'Steam' && Math.round(deal.savingsPercent) > item.discountPercent)
+    .sort((a, b) => b.savingsPercent - a.savingsPercent)[0];
+  if (!record && !other) return null;
+  return (
+    <span className="shop-market" title={t('Laut CheapShark, ohne Gewähr', 'According to CheapShark, without guarantee')}>
+      {record && <span className="shop-low">{t('Tiefster Preis bisher', 'Lowest price yet')}</span>}
+      {other && <span>{t(`Bei ${other.store} −${Math.round(other.savingsPercent)} %`, `At ${other.store} −${Math.round(other.savingsPercent)} %`)}</span>}
+    </span>
+  );
+}
+
+/**
+ * Shop card (owner 2026-12-20: "schlechte Bilder, wenige Infos"). Feature and side cards carry Steam's key art and
+ * logo; grid cards Steam's header at its own proportions (no crop, no blur); row cards add genres and facts.
+ */
+function ShopCard({ pick, handlers, size, react = true, api, onFocus }: {
+  pick: ShopPick; handlers: CardHandlers; size?: 'feature' | 'side' | 'row'; react?: boolean; api?: Api; onFocus?: () => void;
+}) {
+  const t = useTranslation();
+  const language = useLanguage();
+  const { item, details } = pick;
+  const name = item.name || details?.name || "";
+  const header = details?.headerImage ?? item.image;
+  const big = size === 'feature' || size === 'side';
+  const facts = factsOf(details, t, language);
+  return (
+    <article className="shop-card" data-size={size} data-app-id={item.appId} aria-label={name}>
+      <button type="button" className="shop-open" onClick={() => handlers.onOpen(item.appId)} onFocus={onFocus} onMouseEnter={onFocus} aria-label={t(`${name}: Details`, `${name}: details`)}>
+        <span className="shop-art">
+          {big ? <Art sources={[heroOf(item.appId), details?.screenshots[0], header]} /> : header ? <Img src={header} /> : <span className="capsule-name">{name}</span>}
+          {!big && item.discountPercent > 0 && <span className="shop-flag">−{item.discountPercent} %</span>}
+        </span>
         <span className="shop-copy">
-          <strong className="shop-name">{rec.item.name}</strong>
-          {why && <span className="shop-why">{why}</span>}
-          {finalPrice != null && currency && (
-            <span className="shop-price">
-              {discountPercent > 0 && <span className="shop-cut">−{discountPercent} %</span>}
-              <b>{finalPrice === 0 ? t('Kostenlos', 'Free') : format(finalPrice)}</b>
-              {discountPercent > 0 && originalPrice != null && <s>{format(originalPrice)}</s>}
-              {saving > 0 && <span className="shop-save">{t(`Du sparst ${format(saving)}`, `You save ${format(saving)}`)}</span>}
-            </span>
-          )}
+          {big && pick.why && <span className="shop-tag">{pick.wish && <span aria-hidden="true">◇ </span>}{pick.why}</span>}
+          {big ? <Logo appId={item.appId} name={name} className="shop-logo" /> : <strong className="shop-name">{name}</strong>}
+          {!big && pick.why && <span className="shop-why">{pick.wish && <span aria-hidden="true">◇ </span>}{pick.why}</span>}
+          {size === 'row' && details && details.genres.length > 0 && <span className="shop-genres">{details.genres.slice(0, 3).join(' · ')}</span>}
+          <Price pick={pick} />
+          {size === 'feature' && api && <MarketLine api={api} item={item} />}
+          {size !== 'side' && facts.length > 0 && <span className="shop-facts">{facts.join(' · ')}</span>}
         </span>
       </button>
-      <CardActions item={rec.item} handlers={handlers} />
+      <CardActions item={{ ...item, name }} handlers={handlers} react={react} />
     </article>
   );
 }
 
 /**
  * Big Picture shop stage (owner 2026-12-20: the TV needs its own shop): the focused game fills the screen like on the
- * TV Home; the rails below only choose. Price, saving and what the game is, readable from the couch.
+ * TV Home, with its key art and logo; the rails below only choose. Price, saving and what the game is, from the couch.
  */
-function ShopStage({ rec }: { rec: Recommendation }) {
+function ShopStage({ pick, api }: { pick: ShopPick; api: Api }) {
   const t = useTranslation();
   const language = useLanguage();
-  const { finalPrice, originalPrice, currency, discountPercent } = rec.item;
-  const format = (cents: number) => currency ? new Intl.NumberFormat(language, { style: 'currency', currency }).format(cents / 100) : '';
-  const saving = discountPercent > 0 && originalPrice != null && finalPrice != null ? originalPrice - finalPrice : 0;
-  // Screenshots are 1920 px and sharp; the header (460 px) and Steam's blurred page background would look muddy on a TV.
-  const art = rec.details.screenshots[0] ?? rec.details.background ?? rec.details.headerImage ?? rec.item.image;
-  const why = reasonOf(rec, t) || rec.details.genres.slice(0, 3).join(' · ');
+  const { item, details } = pick;
+  const name = item.name || details?.name || "";
+  const facts = [...factsOf(details, t, language, true), ...(details?.genres.slice(0, 3) ?? [])];
   return (
-    <section className="tv-shop-stage" aria-label={rec.item.name} aria-live="polite">
-      {art && <span className="tv-shop-art" key={art}><Img src={art} /></span>}
+    <section className="tv-shop-stage" aria-label={name} aria-live="polite">
+      <span className="tv-shop-art" key={item.appId}><Art sources={[heroOf(item.appId), details?.screenshots[0], details?.background, details?.headerImage ?? item.image]} /></span>
       <div className="tv-shop-copy">
-        <p className="tv-shop-why">{why}</p>
-        <h2 className="tv-shop-name">{rec.item.name}</h2>
-        {rec.details.shortDescription && <p className="tv-shop-lead">{rec.details.shortDescription}</p>}
-        {finalPrice != null && currency && (
-          <p className="tv-shop-price">
-            {discountPercent > 0 && <span className="shop-cut">−{discountPercent} %</span>}
-            <b>{finalPrice === 0 ? t('Kostenlos', 'Free') : format(finalPrice)}</b>
-            {discountPercent > 0 && originalPrice != null && <s>{format(originalPrice)}</s>}
-            {saving > 0 && <span className="shop-save">{t(`Du sparst ${format(saving)}`, `You save ${format(saving)}`)}</span>}
-          </p>
-        )}
-        {rec.details.genres.length > 0 && <p className="tv-shop-genres">{rec.details.genres.slice(0, 4).join(' · ')}</p>}
+        {pick.why && <p className="tv-shop-why">{pick.wish && <span aria-hidden="true">◇ </span>}{pick.why}</p>}
+        <h2 className="tv-shop-name"><Logo key={item.appId} appId={item.appId} name={name} className="tv-shop-logo" /></h2>
+        {details?.shortDescription && <p className="tv-shop-lead">{details.shortDescription}</p>}
+        <Price pick={pick} />
+        <MarketLine api={api} item={item} />
+        {facts.length > 0 && <p className="tv-shop-facts">{facts.join(' · ')}</p>}
       </div>
     </section>
   );
@@ -607,67 +742,48 @@ function TasteStrip({ profile, seeds, feedback, onCycle, onRestore }: {
 // ---------- Wunschliste ----------
 
 /**
- * "Deine Wunschliste": the Steam wishlist (read through the Steam connection) and what was marked in ICHI, one row,
- * each card saying where it is kept. ICHI cannot add to the Steam wishlist; the Steam button opens the store page.
+ * "Deine Wunschliste": the Steam wishlist (read through the Steam connection) and what was marked in ICHI, each card
+ * saying where it is kept. Wished games on sale already lead the Shop, so they are not shown twice. ICHI cannot add
+ * to the Steam wishlist; the Steam button opens the store page.
  */
-function Wishlist({ local, steam, steamEntries, details, handlers }: {
-  local: DiscoverFeedback['wishlist'];
+function Wishlist({ picks, onSale, steam, tv, handlers, onFocus }: {
+  picks: ShopPick[];
+  onSale: number;
   steam: SteamWish;
-  steamEntries: SteamWishEntry[];
-  details: (appId: number) => StoreDetails | null | undefined;
+  tv: boolean;
   handlers: CardHandlers;
+  onFocus: (appId: number) => void;
 }) {
   const t = useTranslation();
-  const localIds = new Set(local.map(entry => entry.appId));
-  const entries = [
-    ...steamEntries.map(entry => ({ appId: entry.appId, name: details(entry.appId)?.name ?? '', image: null as string | null, steam: true, ichi: localIds.has(entry.appId) })),
-    ...local.filter(entry => !handlers.steamWished.has(entry.appId)).map(entry => ({ ...entry, steam: false, ichi: true })),
-  ];
+  const [all, setAll] = useState(false);
   const steamNote = steam.state === 'failed'
     ? steam.private ? t('Steam-Wunschliste privat, daher nicht lesbar', 'Steam wishlist private, so not readable') : t('Steam-Wunschliste gerade nicht lesbar', 'Steam wishlist not readable right now')
     : steam.state === 'off' ? t('Steam-Konto nicht verbunden, nur ICHI', 'Steam account not connected, ICHI only')
       : steam.state === 'ready' ? t('Steam und in ICHI gemerkt', 'Steam and kept in ICHI') : undefined;
+  const note = [steamNote, onSale > 0 ? t(`${onSale} im Angebot, oben`, `${onSale} on sale, above`) : null].filter(Boolean).join(' · ');
+  // Inside the wishlist "Steam-Wunschliste" on every card says nothing; only ICHI-kept games say where they are kept.
+  const steamOnly = t('Steam-Wunschliste', 'Steam wishlist');
+  const card = (pick: ShopPick) => <li key={pick.item.appId}><ShopCard pick={pick.why === steamOnly ? { ...pick, why: '' } : pick} handlers={handlers} react={false} onFocus={() => onFocus(pick.item.appId)} /></li>;
+  const shown = all || tv ? picks : picks.slice(0, 8);
   return (
-    <DiscoverSection id="discover-wishlist" title={t('Deine Wunschliste', 'Your wishlist')} note={steamNote}>
-      {entries.length === 0 ? (
-        <p className="discover-empty">{steam.state === 'loading' ? t('Wird geladen …', 'Loading…') : t('Noch leer. Merk dir Spiele mit dem Herz auf einer Karte.', 'Empty so far. Keep games with the heart on a card.')}</p>
+    <DiscoverSection id="discover-wishlist" title={t('Deine Wunschliste', 'Your wishlist')} note={note || undefined}>
+      {picks.length === 0 ? (
+        <p className="discover-empty">{steam.state === 'loading' ? t('Wird geladen …', 'Loading…')
+          : onSale > 0 ? t('Alles darauf ist gerade im Angebot, siehe oben.', 'Everything on it is on sale right now, see above.')
+            : t('Noch leer. Merk dir Spiele mit dem Herz auf einer Karte.', 'Empty so far. Keep games with the heart on a card.')}</p>
+      ) : tv ? (
+        <Rail className="rec-rail shop-rail" label={t('Deine Wunschliste', 'Your wishlist')}>{shown.map(card)}</Rail>
       ) : (
-        <Rail className="rec-rail" label={t('Deine Wunschliste', 'Your wishlist')}>
-          {entries.map(entry => <li key={entry.appId}><WishCard entry={entry} details={details(entry.appId)} handlers={handlers} /></li>)}
-        </Rail>
+        <>
+          <ul className="shop-grid" aria-label={t('Deine Wunschliste', 'Your wishlist')}>{shown.map(card)}</ul>
+          {picks.length > 8 && (
+            <button type="button" className="shelf-link shop-all" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? t('Wunschliste einklappen', 'Collapse wishlist') : t(`Alle ${picks.length} zeigen`, `Show all ${picks.length}`)}
+            </button>
+          )}
+        </>
       )}
     </DiscoverSection>
-  );
-}
-
-/** A wishlist entry with today's price from Steam's app page. */
-function WishCard({ entry, details, handlers }: { entry: { appId: number; name: string; image: string | null; steam: boolean; ichi: boolean }; details: StoreDetails | null | undefined; handlers: CardHandlers }) {
-  const t = useTranslation();
-  const name = details?.name || entry.name || t('Steam-Spiel', 'Steam game');
-  const art = details?.headerImage ?? entry.image;
-  const item: StoreItem = { appId: entry.appId, name, image: art, discountPercent: details?.discountPercent ?? 0, originalPrice: null, finalPrice: null, currency: null };
-  const price = details === undefined ? t('Preis wird geladen …', 'Loading price…')
-    : details === null ? t('Preis gerade nicht abrufbar', 'Price not available right now')
-      : details.comingSoon ? details.releaseDate ?? t('Erscheint bald', 'Coming soon')
-        : details.isFree ? t('Kostenlos', 'Free') : details.price ?? '';
-  return (
-    <article className="rec-card rec-wish" data-app-id={entry.appId} aria-label={name}>
-      <button type="button" className="rec-open" onClick={() => handlers.onOpen(entry.appId)} aria-label={t(`${name}: Details`, `${name}: details`)}>
-        <span className="rec-art">
-          {art ? <Img src={art} /> : <span className="capsule-name">{name}</span>}
-          {item.discountPercent > 0 && <span className="deal-flag">−{item.discountPercent} %</span>}
-        </span>
-        <span className="rec-copy">
-          <strong className="rec-name">{name}</strong>
-          <span className="rec-why wish-source">
-            {entry.steam && <span className="wish-badge"><PlatformLogo platform="steam" size={12} />Steam</span>}
-            {entry.ichi && <span className="wish-badge">ICHI</span>}
-          </span>
-          <span className="rec-price"><span className="store-price"><strong>{price}</strong></span></span>
-        </span>
-      </button>
-      <CardActions item={item} handlers={handlers} react={false} wish={entry.ichi || !entry.steam} />
-    </article>
   );
 }
 

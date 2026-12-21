@@ -13,7 +13,7 @@ const item = (appId: number, name: string, over: Partial<StoreItem> = {}): Store
 const details: StoreDetails = {
   appId: 7, name: 'Store Game', shortDescription: 'Ein Abenteuer.', developers: ['Dev'], publishers: ['Pub'], genres: ['Action'],
   features: ['Einzelspieler'], releaseDate: '1. Jan. 2020', comingSoon: false, metacritic: 88, recommendations: 1200,
-  headerImage: null, background: null, screenshots: [], isFree: false, price: '9,99 €', discountPercent: 0, website: null,
+  headerImage: null, background: null, screenshots: [], isFree: false, price: '9,99 €', discountPercent: 0, originalPrice: null, finalPrice: null, currency: null, website: null,
 };
 const featured = {
   // Store Game is a top seller and a deal at once; Start shows the deals and links to the other lists.

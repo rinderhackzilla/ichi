@@ -56,9 +56,9 @@ h1 { font-weight: 700; letter-spacing: -0.02em; }
 .primary.secondary { background: var(--color-stage-control); color: var(--color-text-primary); border-color: var(--glass-line); }
 /* iOS switch */
 :where(input[type=checkbox][role=switch]) { width: 46px; height: 28px; border: 0; background: var(--color-line-strong); }
-:where(input[type=checkbox][role=switch])::before { top: 3px; left: 3px; width: 22px; height: 22px; background: var(--color-primary-bg); box-shadow: var(--shadow-e1); }
+:where(input[type=checkbox][role=switch])::before { top: 3px; left: 3px; width: 22px; height: 22px; background: var(--color-text-secondary); box-shadow: var(--shadow-e1); }
 :where(input[type=checkbox][role=switch]):checked { background: var(--color-accent); }
-:where(input[type=checkbox][role=switch]):checked::before { transform: translateX(18px); background: var(--color-primary-bg); }
+:where(input[type=checkbox][role=switch]):checked::before { transform: translateX(18px); background: var(--color-on-accent); }
 .stage-button {
   border-color: var(--glass-line);
   background: var(--color-stage-control);
@@ -1019,9 +1019,6 @@ button.platform-pill:hover { border-color: var(--color-accent-line); background:
 .discover-page .discover-lead .taste-strip { margin: 4px 0 16px; }
 .discover-page .discover-lead .taste-restore { margin-top: 4px; color: var(--color-text-tertiary); font-size: 12.5px; }
 /* The wishlist is a reminder, not a stage: small cards, no reason line. */
-#discover-wishlist .rec-rail > li { width: clamp(168px, 11.5vw, 206px); }
-#discover-wishlist .rec-name { font-size: 13px; }
-#discover-wishlist .wish-badge { font-size: 10.5px; }
 /* "Mehr entdecken": one quiet pill in the middle of the page. */
 .discover-more { display: flex; justify-content: center; margin: clamp(8px, 2dvh, 24px) 0 clamp(48px, 7dvh, 80px); }
 .discover-more-toggle {

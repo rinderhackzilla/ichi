@@ -36,7 +36,7 @@ it('combines platform, installed and favorite filters and preserves the query in
   await screen.findByRole('heading', { name: 'Home' });
   fireEvent.click(screen.getByRole('button', { name: 'Bibliothek' }));
   expect(titles(grid())).toEqual(['Gamma']);
-  expect(screen.getByRole('button', { name: 'Favoriten' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Favoriten entfernen' })).toBeTruthy();
 });
 
 it('shares artwork, launch and persistent favorite actions between the library and Home', async () => {

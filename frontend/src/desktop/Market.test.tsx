@@ -9,7 +9,7 @@ afterEach(cleanup);
 const steam = {
   appId: 7, name: 'Game', shortDescription: null, developers: [], publishers: [], genres: [], features: [], releaseDate: null,
   comingSoon: false, metacritic: null, recommendations: null, headerImage: null, background: null, screenshots: [],
-  isFree: false, price: '19,99 €', discountPercent: 20, website: null,
+  isFree: false, price: '19,99 €', discountPercent: 20, originalPrice: null, finalPrice: null, currency: null, website: null,
 } satisfies StoreDetails;
 
 it('shows the Steam price and links every store offer', async () => {

@@ -51,7 +51,7 @@ it('shares sort and filters between monitor and TV, while the TV keeps its own l
   expect(grid.classList.contains('game-list')).toBe(false);
   expect(grid.closest('.compact-covers')).toBeNull();
   expect(within(grid).getAllByRole('listitem').map(item => item.querySelector('.title, strong')?.textContent)).toEqual(['Beta', 'Alpha']);
-  expect(within(screen.getByRole('group', { name: 'Ansicht' })).getByRole('button', { name: /Favoriten/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(within(screen.getByRole('group', { name: 'Aktive Filter' })).getByRole('button', { name: 'Favoriten entfernen' })).toBeTruthy();
   expect(screen.getByRole('searchbox', { name: 'Bibliothek durchsuchen' })).toBeTruthy();
 });
 

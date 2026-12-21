@@ -21,7 +21,7 @@ const details = (appId: number, name: string, genres: string[], over: Partial<St
   appId, name, shortDescription: `Über ${name}.`, developers: ['Studio'], publishers: ['Verlag'], genres,
   features: [], releaseDate: '1. Dez. 2026', comingSoon: false, metacritic: null, recommendations: null,
   headerImage: null, background: null, screenshots: [`https://example.invalid/${appId}-shot.jpg`], isFree: false, price: '20,00 €',
-  discountPercent: 0, website: null, ...over,
+  discountPercent: 0, originalPrice: null, finalPrice: null, currency: null, website: null, ...over,
 });
 const giveaway = { id: 42, title: 'Gratis Abenteuer', worth: '$19.99', stores: ['Epic Games Store'], endsAt: '2026-12-24T23:59:00Z' };
 
@@ -169,10 +169,13 @@ it('shows the Steam wishlist beside the ICHI one and says when it is private', a
   const api = personalApi({ steamWishlist: [{ appId: 22, priority: 1, addedAt: null }] });
   render(<App api={api} />);
   const page = await openDiscover();
+  // A wished game on sale leads the deals, saying where it is wished, and is not repeated in the wishlist.
+  const deals = within(await page.findByRole('region', { name: 'Angebote für dich' }));
+  const card = within(await deals.findByRole('article', { name: 'Feldherr' }));
+  expect(card.getByText('Steam-Wunschliste')).toBeTruthy();
+  expect(card.getByText('−60 %')).toBeTruthy();
   const wish = within(page.getByRole('region', { name: 'Deine Wunschliste' }));
-  const card = within(await wish.findByRole('article', { name: 'Feldherr' }));
-  expect(card.getByText('Steam')).toBeTruthy();
-  expect(wish.getByText('Steam und in ICHI gemerkt')).toBeTruthy();
+  expect(wish.getByText('Steam und in ICHI gemerkt · 1 im Angebot, oben')).toBeTruthy();
   // A wished game is not recommended again.
   await within(document.getElementById('discover-for-you')!).findByRole('button', { name: 'Zellen: Details' });
   expect(page.getAllByRole('article', { name: 'Feldherr' })).toHaveLength(1);

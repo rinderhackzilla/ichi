@@ -915,6 +915,9 @@ export type StoreDetailsDto_Deserialize = {
 	isFree: boolean,
 	price?: string | null,
 	discountPercent: number,
+	originalPrice?: number | null,
+	finalPrice?: number | null,
+	currency?: string | null,
 	website?: string | null,
 };
 
@@ -936,6 +939,9 @@ export type StoreDetailsDto_Serialize = {
 	isFree: boolean,
 	price: string | null,
 	discountPercent: number,
+	originalPrice: number | null,
+	finalPrice: number | null,
+	currency: string | null,
 	website: string | null,
 };
 

@@ -52,6 +52,9 @@ pub struct StoreDetailsDto {
     pub is_free: bool,
     pub price: Option<String>,
     pub discount_percent: u32,
+    pub original_price: Option<u32>,
+    pub final_price: Option<u32>,
+    pub currency: Option<String>,
     pub website: Option<String>,
 }
 
@@ -89,6 +92,9 @@ impl From<StoreDetails> for StoreDetailsDto {
             is_free: d.is_free,
             price: d.price,
             discount_percent: d.discount_percent,
+            original_price: d.original_price,
+            final_price: d.final_price,
+            currency: d.currency,
             website: d.website,
         }
     }

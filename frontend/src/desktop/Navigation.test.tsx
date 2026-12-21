@@ -12,7 +12,7 @@ const item = (appId: number, name: string): StoreItem => ({
 const details: StoreDetails = {
   appId: 2, name: 'Store Game', shortDescription: 'Ein Abenteuer.', developers: ['Dev'], publishers: ['Pub'], genres: ['Action'],
   features: [], releaseDate: '1. Jan. 2020', comingSoon: false, metacritic: null, recommendations: null,
-  headerImage: null, background: null, screenshots: [], isFree: false, price: '9,99 €', discountPercent: 0, website: null,
+  headerImage: null, background: null, screenshots: [], isFree: false, price: '9,99 €', discountPercent: 0, originalPrice: null, finalPrice: null, currency: null, website: null,
 };
 const featured = { specials: [item(1, 'Deal A'), item(2, 'Deal B'), item(3, 'Deal C')], topSellers: [], newReleases: [], comingSoon: [] };
 const played = mockGame({ gameId: 'played', displayTitle: 'Gespielt', lastPlayedAt: '2026-12-10T12:00:00Z' });

@@ -62,6 +62,10 @@ pub struct StoreDetails {
     pub is_free: bool,
     pub price: Option<String>,
     pub discount_percent: u32,
+    /// `price_overview` in the smallest currency unit, so a wishlist deal can show what it saves.
+    pub original_price: Option<u32>,
+    pub final_price: Option<u32>,
+    pub currency: Option<String>,
     pub website: Option<String>,
 }
 
@@ -356,6 +360,9 @@ pub fn parse_details(app: u32, value: &Value) -> Option<StoreDetails> {
         discount_percent: price
             .and_then(|p| number(p.get("discount_percent")))
             .unwrap_or(0),
+        original_price: price.and_then(|p| number(p.get("initial"))),
+        final_price: price.and_then(|p| number(p.get("final"))),
+        currency: price.and_then(|p| text(p.get("currency"))),
         website: text(data.get("website")).filter(|w| w.starts_with("https://")),
     })
 }
@@ -410,12 +417,13 @@ mod tests {
             "genres": [{"description": "Action"}], "categories": [{"description": "Single-player"}],
             "release_date": {"coming_soon": false, "date": "1 Jan, 2020"}, "metacritic": {"score": 88},
             "recommendations": {"total": 1234}, "screenshots": [{"path_full": "https://cdn.akamai.steamstatic.com/s.jpg"}],
-            "price_overview": {"final_formatted": "9,99€", "discount_percent": 50}, "website": "http://plain.example"
+            "price_overview": {"final_formatted": "9,99€", "discount_percent": 50, "initial": 1999, "final": 999, "currency": "EUR"}, "website": "http://plain.example"
         }}});
         let details = parse_details(5, &value).expect("details");
         assert_eq!(details.genres, ["Action"]);
         assert_eq!(details.metacritic, Some(88));
         assert_eq!(details.price.as_deref(), Some("9,99€"));
+        assert_eq!((details.original_price, details.final_price, details.currency.as_deref()), (Some(1999), Some(999), Some("EUR")));
         assert_eq!(details.screenshots.len(), 1);
         assert_eq!(details.website, None);
     }

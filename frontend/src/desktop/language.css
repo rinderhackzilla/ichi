@@ -145,72 +145,6 @@ h1, h2, h3, .stats-totals dd, .stats-rank, .chart-rank, .market-value, .bp-clock
 .window-button.close:hover:not(:disabled) { background: #c42b1c; color: #fff; }
 .window-button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
-/* ---------- Shop: compositions instead of rows. ---------- */
-.discover-page .shop-bento, .discover-page .shop-grid { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
-.discover-page .shop-bento { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
-.discover-page .shop-bento > li:first-child { grid-column: span 2; grid-row: span 2; }
-.discover-page .shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.discover-page .shop-grid > li:first-child { grid-column: span 2; grid-row: span 2; }
-.discover-page .shop-bento .rec-card[data-size=large] .rec-art, .discover-page .shop-grid .rec-card[data-size=large] .rec-art { aspect-ratio: 16 / 9; }
-.discover-page .shop-bento .rec-card[data-size=large] .rec-name, .discover-page .shop-grid .rec-card[data-size=large] .rec-name { font: 600 20px/1.25 var(--font-display); }
-/* Price and saving read first in the deals. */
-.discover-page .shop-deals .rec-price, .discover-page .shop-deals .rec-price .store-price { font-size: 16px; font-weight: 650; }
-.discover-page .shop-deals .rec-card[data-size=large] .rec-price, .discover-page .shop-deals .rec-card[data-size=large] .rec-price .store-price { font-size: 24px; }
-.discover-page .shop-deals .rec-card[data-size=large] .deal-flag { padding: 6px 12px; font-size: 16px; }
-/* Wishlist and "Weil du …": grids, larger tiles; rails stay rails in Big Picture. */
-.desktop-shell #discover-wishlist .rail-track, .desktop-shell .discover-anchor .rail-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 22px; overflow: visible; scroll-snap-type: none; }
-.desktop-shell #discover-wishlist .rail-track > li, .desktop-shell .discover-anchor .rail-track > li { width: auto; }
-.desktop-shell #discover-wishlist .rail-track > li:nth-child(n+13), .desktop-shell .discover-anchor .rail-track > li:nth-child(n+9) { display: none; }
-.desktop-shell #discover-wishlist .rail-arrow, .desktop-shell .discover-anchor .rail-arrow { display: none; }
-.desktop-shell #discover-wishlist .rec-price, .desktop-shell #discover-wishlist .rec-price .store-price { font-size: 15px; font-weight: 650; }
-.discover-page > section + section, .discover-page > .discover-section { margin-top: 56px; }
-@media (max-width: 1100px) {
-  .discover-page .shop-bento, .discover-page .shop-grid, .desktop-shell #discover-wishlist .rail-track, .desktop-shell .discover-anchor .rail-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.discover-page .shop-bento > li, .discover-page .shop-grid > li { width: auto; min-width: 0; }
-.discover-page .shop-bento .rec-card, .discover-page .shop-grid .rec-card { width: 100%; max-width: none; }
-
-/* ---------- Shop cards: fill the grid cell; the large card carries its copy on the artwork. ---------- */
-.discover-page .shop-bento, .discover-page .shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 26px 22px; }
-.shop-card { position: relative; height: 100%; min-width: 0; }
-.shop-open { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 16px; background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
-.shop-open:hover:not(:disabled), .shop-open:focus-visible { background: none; }
-.shop-art { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); box-shadow: var(--home-shadow); transition: transform 240ms var(--ease), box-shadow 240ms var(--ease); }
-.shop-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.shop-open:hover .shop-art, .shop-open:focus-visible .shop-art { transform: translateY(-3px); box-shadow: var(--lift-shadow); }
-.shop-open:focus-visible .shop-art { outline: 2px solid var(--color-focus); outline-offset: 4px; }
-.shop-copy { display: grid; gap: 4px; min-width: 0; padding: 12px 2px 0; }
-.shop-name { overflow: hidden; font: 600 15px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.shop-why { overflow: hidden; color: var(--home-text-2); font: 500 12.5px/1.4 var(--font); text-overflow: ellipsis; white-space: nowrap; }
-.shop-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; }
-.shop-price b { font: 650 18px/1 var(--font-display); letter-spacing: -0.01em; }
-.shop-price s { color: var(--home-text-3); font: 500 13px/1 var(--font); }
-.shop-cut { align-self: center; padding: 4px 7px; border-radius: 6px; background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 12.5px/1 var(--font); }
-.shop-save { color: var(--home-text-2); font: 500 13px/1 var(--font); }
-/* Large: the artwork fills both rows, copy on a shade at the bottom. */
-.shop-card[data-size=large] .shop-open { position: relative; }
-.shop-card[data-size=large] .shop-art { flex: 1 1 auto; aspect-ratio: auto; min-height: 320px; }
-.shop-card[data-size=large] .shop-art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(10 10 12 / 0.9) 0%, rgb(10 10 12 / 0.45) 38%, transparent 65%); }
-.shop-card[data-size=large] .shop-copy { position: absolute; left: 28px; right: 28px; bottom: 24px; padding: 0; color: var(--home-on-art); }
-.shop-card[data-size=large] .shop-name { font: 600 28px/1.15 var(--font-display); letter-spacing: -0.02em; white-space: normal; }
-.shop-card[data-size=large] .shop-why { color: var(--home-on-art-2); font-size: 14px; }
-.shop-card[data-size=large] .shop-price { margin-top: 12px; }
-.shop-card[data-size=large] .shop-price b { font-size: 38px; }
-.shop-card[data-size=large] .shop-price s { color: rgb(244 242 238 / 0.55); font-size: 16px; }
-.shop-card[data-size=large] .shop-cut { padding: 6px 10px; font-size: 15px; }
-.shop-card[data-size=large] .shop-save { color: var(--home-on-art); font-size: 15px; font-weight: 600; }
-.shop-card .card-actions { top: 10px; right: 10px; }
-/* Big Picture: same composition, larger type, focus ring like everywhere on the TV. */
-.fullscreen-shell .shop-name { font-size: 18px; }
-.fullscreen-shell .shop-why { font-size: 15px; }
-.fullscreen-shell .shop-price b { font-size: 22px; }
-.fullscreen-shell .shop-card[data-size=large] .shop-name { font-size: 36px; }
-.fullscreen-shell .shop-card[data-size=large] .shop-price b { font-size: 46px; }
-.fullscreen-shell .shop-open:focus-visible .shop-art { outline: 4px solid var(--color-focus); outline-offset: 5px; transform: scale(1.02); }
-.fullscreen-shell .shop-card .card-actions { opacity: 0; }
-.fullscreen-shell .shop-card:focus-within .card-actions { opacity: 1; }
-@media (max-width: 1100px) { .discover-page .shop-bento, .discover-page .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
 /* ---------- Big Picture library search + on-screen keyboard ---------- */
 .tv-search { position: relative; margin-bottom: 22px; }
 .tv-search-field { display: flex; align-items: center; gap: 16px; height: 68px; padding: 0 24px; border: 1px solid var(--home-veil-line); border-radius: 999px;
@@ -229,43 +163,6 @@ h1, h2, h3, .stats-totals dd, .stats-rank, .chart-rank, .market-value, .bp-clock
 .tv-key:hover:not(:disabled) { background: var(--color-state-selected); }
 .tv-key:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; background: var(--color-primary-bg); color: var(--color-primary-text); transform: scale(1.06); }
 @media (prefers-reduced-motion: reduce) { .tv-key:focus-visible { transform: none; } }
-/* Few deals: the composition adapts instead of leaving a hole. */
-.discover-page .shop-bento:has(> li:only-child) > li { grid-column: 1 / -1; grid-row: auto; }
-.discover-page .shop-bento:has(> li:only-child) .shop-art { min-height: clamp(300px, 34vw, 520px); }
-.discover-page .shop-bento:has(> li:nth-child(2):last-child) > li { grid-column: span 2; grid-row: auto; }
-.discover-page .shop-bento:has(> li:nth-child(2):last-child) .shop-card { --x: 0; }
-.discover-page .shop-bento:has(> li:nth-child(2):last-child) > li:last-child .shop-card .shop-art { aspect-ratio: auto; min-height: 320px; }
-.discover-page .shop-bento:has(> li:nth-child(3):last-child) > li:not(:first-child) { grid-column: span 2; }
-.shell .shop-open { align-items: stretch; justify-content: flex-start; text-align: start; }
-.shell .shop-art { width: 100%; }
-.shell .shop-copy { justify-items: start; text-align: start; }
-/* One deal: wide but capped; Steam's header art is 460 px wide and blurs when stretched further. */
-.discover-page .shop-bento:has(> li:only-child) > li { grid-column: 1 / span 3; }
-.discover-page .shop-bento:has(> li:only-child) .shop-art { flex: none; aspect-ratio: 460 / 215; min-height: 0; max-height: 520px; }
-.shop-card[data-size=large] .shop-art img { position: absolute; inset: 0; }
-
-
-/* ---------- Big Picture shop: a stage for the focused game, rails below to choose (Home's pattern). ---------- */
-.tv-shop-stage { position: relative; height: clamp(380px, 50dvh, 640px); margin: 0 calc(-1 * var(--page-gutter)) 28px; }
-.tv-shop-art { position: absolute; inset: 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%), linear-gradient(0deg, transparent 0%, #000 40%); -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 0%, #000 40%), linear-gradient(0deg, transparent 0%, #000 40%); mask-composite: intersect; }
-.tv-shop-art img { width: 100%; height: 100%; object-fit: cover; object-position: right 30%; animation: home-fade 600ms var(--ease) both; }
-.tv-shop-copy { position: absolute; left: var(--page-gutter); bottom: 28px; width: min(46vw, 820px); display: grid; gap: 14px; }
-.tv-shop-why { margin: 0; color: var(--home-text-2); font: 500 20px/1.3 var(--font); }
-.tv-shop-name { margin: 0; font: 600 clamp(40px, 3.2vw, 64px)/1.05 var(--font-display); letter-spacing: -0.02em; }
-.tv-shop-lead { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--home-text-2); font: 400 20px/1.45 var(--font); }
-.tv-shop-price { display: flex; align-items: baseline; gap: 16px; margin: 6px 0 0; }
-.tv-shop-price b { font: 650 clamp(44px, 3.4vw, 64px)/1 var(--font-display); letter-spacing: -0.02em; }
-.tv-shop-price s { color: var(--home-text-3); font: 500 22px/1 var(--font); }
-.tv-shop-price .shop-cut { padding: 8px 12px; font-size: 20px; }
-.tv-shop-price .shop-save { color: var(--color-text-primary); font: 600 22px/1 var(--font); }
-.tv-shop-genres { margin: 0; color: var(--home-text-3); font: 500 17px/1 var(--font); }
-.fullscreen-shell .shop-rail > li { width: clamp(300px, 16vw, 400px); }
-.fullscreen-shell .shop-rail .shop-copy { padding-top: 12px; }
-.fullscreen-shell .shop-rail .shop-why { display: none; }
-.fullscreen-shell .discover-page > .discover-header h1 { font-size: 28px; }
-
 /* ---------- Big Picture readability: pages built for the desk get the couch distance. ---------- */
 @media (min-width: 1700px) { .fullscreen-shell .stats-page, .fullscreen-shell .settings, .fullscreen-shell main > .page-heading { zoom: 1.25; } }
 @media (min-width: 2400px) { .fullscreen-shell .stats-page, .fullscreen-shell .settings, .fullscreen-shell main > .page-heading { zoom: 1.55; } }
@@ -278,8 +175,202 @@ h1, h2, h3, .stats-totals dd, .stats-rank, .chart-rank, .market-value, .bp-clock
 .side-scope button[aria-pressed=true] { background: none; box-shadow: inset 0 -1.5px 0 var(--color-text-primary); color: var(--color-text-primary); }
 .side-group button { justify-content: flex-start; font-weight: 500; text-align: start; }
 .side-group button[aria-pressed=true] { background: var(--home-veil-strong); font-weight: 600; }
-/* The stage stays; the focused rail scrolls to just below it (console pattern). */
+
+/* ---------- Shop (owner 2026-12-20, round 3: "simple Reihen, schlechte Bilder, wenige Infos und Angebote"). ----------
+   Feature cards carry Steam's key art and logo; grid cards Steam's header at its own proportions (no crop, no blur);
+   every card says what it costs, what it saves, and what the game is. */
+.discover-page > .discover-section { margin-top: 56px; }
+.shop-summary { margin: 6px 0 0; color: var(--home-text-2); font: 500 14px/1.4 var(--font); }
+.shell .shop-all { margin-top: 18px; }
+
+.shop-card { position: relative; height: 100%; min-width: 0; }
+.shell .shop-open { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; height: 100%; min-height: 0; padding: 0;
+  border: 0; border-radius: 16px; background: none; color: var(--color-text-primary); font-weight: 400; text-align: start; }
+.shell .shop-open:hover:not(:disabled), .shell .shop-open:focus-visible { background: none; }
+.shop-art { position: relative; display: block; width: 100%; aspect-ratio: 460 / 215; overflow: hidden; border-radius: 14px;
+  background: linear-gradient(165deg, var(--color-fallback-top), var(--color-fallback-bottom)); box-shadow: var(--home-shadow); transition: transform 240ms var(--ease), box-shadow 240ms var(--ease); }
+.shop-art img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.shop-open:hover .shop-art, .shop-open:focus-visible .shop-art { transform: translateY(-3px); box-shadow: var(--lift-shadow); }
+.shop-open:focus-visible .shop-art { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+.shop-flag { position: absolute; left: 10px; bottom: 10px; padding: 5px 8px; border-radius: 7px; background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 13px/1 var(--font); }
+.shell .shop-copy { display: grid; gap: 5px; justify-items: start; min-width: 0; padding: 12px 2px 0; text-align: start; }
+.shop-name { max-width: 100%; overflow: hidden; font: 600 15px/1.3 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.shop-why, .shop-genres, .shop-facts { max-width: 100%; overflow: hidden; color: var(--home-text-2); font: 500 12.5px/1.4 var(--font); text-overflow: ellipsis; white-space: nowrap; }
+.shop-genres, .shop-facts { color: var(--home-text-3); }
+.shop-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 4px; }
+.shop-price b { font: 650 18px/1 var(--font-display); letter-spacing: -0.01em; }
+.shop-price .shop-price-text { font: 600 14px/1.2 var(--font); }
+.shop-price s { color: var(--home-text-3); font: 500 13px/1 var(--font); }
+.shop-cut { align-self: center; padding: 4px 7px; border-radius: 6px; background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 12.5px/1 var(--font); }
+.shop-save { color: var(--home-text-2); font: 600 13px/1 var(--font); }
+.shop-market { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 500 13.5px/1.3 var(--font); }
+.shop-low { padding: 5px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.16); backdrop-filter: blur(12px); font-weight: 600; }
+.shop-card .card-actions { top: 10px; right: 10px; }
+.shop-card:hover .card-actions, .shop-card:focus-within .card-actions { opacity: 1; }
+
+/* Feature and side cards: key art, the logo, the copy on the art. */
+.shop-card:is([data-size=feature], [data-size=side]) .shop-art { position: absolute; inset: 0; aspect-ratio: auto; height: 100%; border-radius: 20px; }
+.shop-card:is([data-size=feature], [data-size=side]) .shop-art::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(0deg, rgb(10 10 12 / 0.9) 0%, rgb(10 10 12 / 0.42) 44%, transparent 70%), linear-gradient(90deg, rgb(10 10 12 / 0.5), transparent 55%); }
+.shell .shop-card:is([data-size=feature], [data-size=side]) .shop-copy { position: absolute; z-index: 1; inset: 22px 30px 26px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end;
+  gap: 10px; padding: 0; color: var(--home-on-art); }
+.shop-tag { margin-bottom: auto; color: var(--home-on-art-2); font: 500 13px/1.3 var(--font); text-shadow: 0 1px 10px rgb(0 0 0 / 0.6); }
+.shop-logo { display: block; max-width: min(360px, 70%); max-height: 130px; margin-bottom: 6px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.5)); }
+.shop-logo.as-text { max-width: 100%; font: 600 34px/1.1 var(--font-display); letter-spacing: -0.02em; text-shadow: 0 2px 16px rgb(0 0 0 / 0.5); }
+.shop-card:is([data-size=feature], [data-size=side]) .shop-price b { font-size: 44px; }
+.shop-card:is([data-size=feature], [data-size=side]) .shop-price s { color: rgb(244 242 238 / 0.6); font-size: 17px; }
+.shop-card:is([data-size=feature], [data-size=side]) .shop-cut { padding: 7px 10px; font-size: 15px; }
+.shop-card:is([data-size=feature], [data-size=side]) .shop-save { color: var(--home-on-art); font-size: 15px; }
+.shop-card:is([data-size=feature], [data-size=side]) .shop-facts { color: var(--home-on-art-2); font-size: 13px; }
+.shell .shop-card[data-size=side] .shop-copy { inset: 16px 20px 18px; gap: 6px; }
+.shop-card[data-size=side] .shop-tag { font-size: 12px; }
+.shop-card[data-size=side] .shop-logo { max-width: min(220px, 70%); max-height: 70px; margin-bottom: 2px; }
+.shop-card[data-size=side] .shop-logo.as-text { font-size: 22px; }
+.shop-card[data-size=side] .shop-price b { font-size: 28px; }
+.shop-card[data-size=side] .shop-price s, .shop-card[data-size=side] .shop-save { font-size: 13.5px; }
+.shop-card[data-size=side] .shop-cut { padding: 5px 8px; font-size: 13px; }
+
+/* Deals: one large, two beside it, then four to a row. */
+.discover-page .shop-offers { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 30px 22px; margin: 0; padding: 0; list-style: none; }
+.shop-offers > li { grid-column: span 3; min-width: 0; }
+.shop-offers > li:nth-child(1) { grid-column: 1 / span 8; grid-row: 1 / span 2; height: clamp(420px, 36vw, 640px); }
+.shop-offers > li:nth-child(2) { grid-column: 9 / span 4; grid-row: 1; }
+.shop-offers > li:nth-child(3) { grid-column: 9 / span 4; grid-row: 2; }
+.shop-offers:has(> li:only-child) > li { grid-column: 1 / -1; }
+.shop-offers:has(> li:nth-child(2):last-child) > li:nth-child(2) { grid-row: 1 / span 2; }
+
+/* Wishlist: four to a row with prices. "Für dich": rows with the reason, genres and facts beside the art. */
+.discover-page .shop-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 22px; margin: 0; padding: 0; list-style: none; }
+.discover-page .shop-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; margin: 0; padding: 0; list-style: none; }
+.shell .shop-card[data-size=row] .shop-open { flex-direction: row; align-items: center; gap: 18px; padding: 12px; border: 1px solid var(--home-veil-line); border-radius: 18px;
+  background: var(--home-veil); backdrop-filter: blur(30px) saturate(1.3); }
+.shell .shop-card[data-size=row] .shop-open:hover:not(:disabled), .shell .shop-card[data-size=row] .shop-open:focus-visible { background: var(--home-veil-strong); }
+.shop-card[data-size=row] .shop-art { flex: 0 0 44%; border-radius: 10px; box-shadow: none; }
+.shop-card[data-size=row] .shop-open:hover .shop-art { transform: none; }
+.shell .shop-card[data-size=row] .shop-copy { flex: 1; padding: 0; }
+.shop-card[data-size=row] .card-actions { top: 18px; right: auto; left: 18px; }
+
+/* "Weil du … spielst" on the desktop: a grid, not a rail. */
+.desktop-shell .discover-anchor .rail-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 22px; overflow: visible; scroll-snap-type: none; }
+.desktop-shell .discover-anchor .rail-track > li { width: auto; }
+.desktop-shell .discover-anchor .rail-track > li:nth-child(n+9) { display: none; }
+.desktop-shell .discover-anchor .rail-arrow { display: none; }
+.discover-page .rec-card { width: 100%; max-width: none; }
+
+@media (min-width: 1500px) { .discover-page .shop-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1100px) {
+  .shop-offers > li, .shop-offers > li:nth-child(2), .shop-offers > li:nth-child(3) { grid-column: span 6; grid-row: auto; }
+  .shop-offers > li:nth-child(1) { grid-column: 1 / -1; grid-row: auto; height: 420px; }
+  .shop-offers > li:nth-child(2), .shop-offers > li:nth-child(3) { height: 240px; }
+  .discover-page .shop-grid, .desktop-shell .discover-anchor .rail-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .discover-page .shop-picks { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Big Picture shop: a stage for the focused game with its key art and logo, rails below to choose. ---------- */
 .fullscreen-shell .discover-page:has(.tv-shop-stage) > .discover-header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.tv-shop-stage { position: sticky; top: calc(-1 * (var(--nav-height) + var(--page-top))); z-index: 4; margin-top: calc(-1 * (var(--nav-height) + var(--page-top))); height: clamp(460px, 56dvh, 760px);
+.tv-shop-stage { position: sticky; z-index: 4; top: calc(-1 * (var(--nav-height) + var(--page-top))); height: clamp(520px, 62dvh, 900px);
+  margin: calc(-1 * (var(--nav-height) + var(--page-top))) calc(-1 * var(--page-gutter)) 28px;
   background: linear-gradient(180deg, var(--color-bg-canvas) 0%, var(--color-bg-canvas) 94%, transparent 100%); }
-.fullscreen-shell > main:has(.tv-shop-stage) { scroll-padding-top: calc(clamp(460px, 56dvh, 760px) - var(--nav-height)); }
+.fullscreen-shell > main:has(.tv-shop-stage) { scroll-padding-top: calc(clamp(520px, 62dvh, 900px) - var(--nav-height)); }
+.tv-shop-art { position: absolute; inset: 0 0 0 22%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%), linear-gradient(0deg, transparent 0%, #000 34%); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 34%), linear-gradient(0deg, transparent 0%, #000 34%); mask-composite: intersect; }
+.tv-shop-art img { width: 100%; height: 100%; object-fit: cover; object-position: center 30%; animation: home-fade 600ms var(--ease) both; }
+.tv-shop-copy { position: absolute; left: var(--page-gutter); bottom: 34px; width: min(44vw, 900px); display: grid; justify-items: start; gap: 16px; }
+.tv-shop-why { margin: 0; color: var(--home-text-2); font: 500 20px/1.3 var(--font); }
+.tv-shop-name { margin: 0; }
+.tv-shop-logo { display: block; max-width: min(620px, 100%); max-height: clamp(120px, 14dvh, 220px); object-fit: contain; object-position: left bottom; filter: drop-shadow(0 6px 24px rgb(0 0 0 / 0.55)); }
+.tv-shop-logo.as-text { font: 600 clamp(44px, 3.4vw, 72px)/1.05 var(--font-display); letter-spacing: -0.02em; }
+.tv-shop-lead { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--home-text-2); font: 400 20px/1.45 var(--font); }
+.tv-shop-copy .shop-price { gap: 6px 16px; margin: 4px 0 0; }
+.tv-shop-copy .shop-price b { font-size: clamp(46px, 3.4vw, 68px); }
+.tv-shop-copy .shop-price .shop-price-text { font-size: 26px; }
+.tv-shop-copy .shop-price s { font-size: 22px; }
+.tv-shop-copy .shop-cut { padding: 8px 12px; font-size: 20px; }
+.tv-shop-copy .shop-save { color: var(--color-text-primary); font-size: 22px; }
+.tv-shop-copy .shop-market { font-size: 19px; }
+.tv-shop-copy .shop-low { background: var(--home-veil-strong); }
+.tv-shop-facts { margin: 0; color: var(--home-text-3); font: 500 18px/1.4 var(--font); }
+.fullscreen-shell .shop-rail > li { width: clamp(320px, 17vw, 440px); }
+.fullscreen-shell .shop-rail .shop-why, .fullscreen-shell .shop-rail .shop-facts { display: none; }
+.fullscreen-shell .shop-name { font-size: 18px; }
+.fullscreen-shell .shop-price b { font-size: 22px; }
+.fullscreen-shell .shop-flag { padding: 6px 10px; font-size: 16px; }
+.fullscreen-shell .shop-open:focus-visible .shop-art { outline: 4px solid var(--color-focus); outline-offset: 5px; transform: scale(1.03); }
+.fullscreen-shell .shop-card .card-actions { opacity: 0; }
+.fullscreen-shell .shop-card:focus-within .card-actions { opacity: 1; }
+
+/* Wide screens: Steam's header art is 460 px; more columns instead of stretching it blurry. */
+@media (min-width: 2000px) {
+  .discover-page .shop-offers { grid-template-columns: repeat(24, minmax(0, 1fr)); }
+  .shop-offers > li:nth-child(1) { grid-column: 1 / span 16; }
+  .shop-offers > li:nth-child(2), .shop-offers > li:nth-child(3) { grid-column: 17 / span 8; }
+  .discover-page .shop-picks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.discover-page .shop-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+@media (min-width: 2000px) { .discover-page .shop-grid { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); } }
+.shop-card[data-size=feature] .shop-logo { max-width: min(560px, 46%); max-height: 190px; }
+.shop-card[data-size=feature] .shop-logo.as-text { font-size: 44px; }
+/* The answers on a card show where the pointer or focus is, also on wished games (their heart is pressed). */
+.discover-page .shop-card .card-actions { opacity: 0; }
+.discover-page .shop-card:is(:hover, :focus-within) .card-actions { opacity: 1; }
+/* Big Picture: the stage's price outranks the rail cards' rules; texts instead of prices stay card-sized. */
+.fullscreen-shell .tv-shop-stage .shop-price b { font-size: clamp(46px, 3.4vw, 68px); }
+.fullscreen-shell .tv-shop-stage .shop-price .shop-price-text { font-size: 26px; }
+.fullscreen-shell .shop-rail .shop-price-text { font-size: 17px; }
+.desktop-shell .discover-anchor .rail-track { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+@media (min-width: 2000px) { .desktop-shell .discover-anchor .rail-track { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); } }
+
+/* ---------- Big Picture keyboard, round 2 (owner 2026-12-20: "größer und ohne die Bildfehler"). ----------
+   The field draws the only focus ring (the input's own ring and glow made a second pill inside it); the keyboard is an
+   opaque panel (covers no longer show through) with an even grid of eleven keys per row. */
+.fullscreen-shell .tv-search-field input:focus-visible { outline: none; box-shadow: none; }
+.fullscreen-shell .tv-search-field input { min-height: 0; border: 0; border-radius: 0; background: transparent; }
+.tv-search-field { height: 76px; }
+.tv-search-field:focus-within { border-color: var(--color-focus); box-shadow: none; outline: 2px solid var(--color-focus); outline-offset: 0; }
+.tv-keyboard { right: 0; max-width: 1240px; gap: 12px; padding: 24px; border-radius: 28px; background: var(--color-bg-overlay); backdrop-filter: none; box-shadow: 0 40px 100px rgb(0 0 0 / 0.6); }
+.tv-key-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 12px; }
+.fullscreen-shell .tv-key { min-width: 0; height: 88px; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 0.07); box-shadow: none; color: var(--color-text-primary); font: 500 32px/1 var(--font); }
+.fullscreen-shell .tv-key.action { grid-column: span 2; font: 600 21px/1 var(--font); }
+.fullscreen-shell .tv-key.space { grid-column: span 5; }
+.fullscreen-shell .tv-key.done { background: var(--color-primary-bg); color: var(--color-primary-text); }
+.fullscreen-shell .tv-key:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+.fullscreen-shell .tv-key:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus); background: var(--color-primary-bg); color: var(--color-primary-text); transform: scale(1.05); }
+
+/* ---------- Big Picture library bar (owner 2026-12-20: "die Suchleiste muss nicht so lang sein", "Suchfunktion mit Filtern").
+   One row: a short search field, Filter, sort, surprise. Active filters sit under it as chips; the panel is opaque. ---------- */
+.fullscreen-shell .tv-library-controls { position: relative; gap: 16px; }
+.tv-library-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 12px; }
+.tv-library-bar .tv-search { flex: 0 1 560px; min-width: 320px; margin: 0; }
+.tv-search-field { height: 56px; gap: 14px; padding: 0 12px 0 20px; }
+.tv-search-field .icon { width: 22px; height: 22px; }
+.tv-search-field input { font-size: 20px; }
+.fullscreen-shell .tv-search-clear { width: 36px; height: 36px; font-size: 20px; }
+.tv-keyboard { right: auto; width: min(1120px, calc(100vw - 2 * var(--page-gutter))); }
+.fullscreen-shell .tv-library-bar .tv-pills button { min-height: 56px; }
+.tv-badge { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px;
+  background: var(--color-primary-bg); color: var(--color-primary-text); font: 700 14px/1 var(--font); }
+.fullscreen-shell .tv-filter-open:focus-visible .tv-badge { background: var(--color-primary-text); color: var(--color-primary-bg); }
+.tv-count { color: var(--home-text-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.fullscreen-shell .tv-pills button:focus-visible .tv-count { color: inherit; opacity: 0.6; }
+
+.tv-active { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fullscreen-shell .tv-chip { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px 0 18px; border: 0; border-radius: 999px;
+  background: var(--home-veil-strong); box-shadow: none; color: var(--color-text-primary); font: 600 16px/1 var(--font); }
+.tv-chip span { color: var(--home-text-2); font-size: 20px; font-weight: 400; }
+.fullscreen-shell .tv-chip.quiet { padding: 0 14px; background: none; color: var(--home-text-2); }
+.fullscreen-shell .tv-chip:hover:not(:disabled) { background: var(--color-state-selected); color: var(--color-text-primary); }
+.fullscreen-shell .tv-chip:focus-visible { outline: none; box-shadow: none; background: var(--color-primary-bg); color: var(--color-primary-text); }
+.fullscreen-shell .tv-chip:focus-visible span { color: inherit; }
+
+.tv-filter-panel { position: absolute; z-index: 30; top: 72px; left: 0; display: grid; gap: 30px; width: min(1120px, 100%); padding: 32px;
+  border-radius: 28px; background: var(--color-bg-overlay); box-shadow: 0 40px 100px rgb(0 0 0 / 0.6); }
+.tv-filter-group { display: grid; gap: 14px; }
+.tv-filter-group h2 { margin: 0; color: var(--home-text-2); font: 600 16px/1.2 var(--font); }
+.fullscreen-shell .tv-filter-panel .tv-pills button { gap: 12px; border-color: transparent; background: rgb(255 255 255 / 0.06); backdrop-filter: none; color: var(--color-text-primary); }
+.fullscreen-shell .tv-filter-panel .tv-pills button:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
+.fullscreen-shell .tv-filter-panel .tv-pills button[aria-pressed=true] { background: rgb(255 255 255 / 0.16); box-shadow: inset 0 0 0 2px var(--color-text-primary); }
+.fullscreen-shell .tv-filter-panel .tv-pills button:focus-visible { background: var(--color-primary-bg); color: var(--color-primary-text); box-shadow: none; transform: scale(1.04); }
+.tv-filter-foot { display: flex; justify-content: flex-end; gap: 12px; padding-top: 24px; border-top: 1px solid var(--home-veil-line); }
+.fullscreen-shell .tv-filter-foot button { min-height: 56px; padding: 0 28px; border-radius: 999px; font: 600 17px/1 var(--font); }
+.fullscreen-shell .tv-filter-foot button:disabled { opacity: 0.4; }

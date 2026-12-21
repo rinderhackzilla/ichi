@@ -6,7 +6,7 @@ import type { TasteSeed } from './taste';
 
 const details = (genres: string[], developers: string[] = []): StoreDetails => ({
   appId: 1, name: '', shortDescription: null, developers, publishers: [], genres, features: [], releaseDate: null, comingSoon: false,
-  metacritic: null, recommendations: null, headerImage: null, background: null, screenshots: [], isFree: false, price: null, discountPercent: 0, website: null,
+  metacritic: null, recommendations: null, headerImage: null, background: null, screenshots: [], isFree: false, price: null, discountPercent: 0, originalPrice: null, finalPrice: null, currency: null, website: null,
 });
 
 it('lists only installed games as ready to play, the last played first, without the stage game', () => {
